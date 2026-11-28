@@ -227,7 +227,7 @@ export class RideTogether {
     r.root.updateMatrixWorld(true);
     const head = r.rig ? r.rig.b.Head : r.head, p = this.crown.position;
     head.getWorldPosition(p);
-    p.y += r.rig ? 0.35 : 0.22;
+    p.y += r.rig ? 0.27 : 0.22;
     this.crown.rotation.y += dt * 1.2;
     this.crown.visible = true;
   }

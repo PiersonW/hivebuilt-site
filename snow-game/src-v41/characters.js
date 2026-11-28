@@ -1,5 +1,5 @@
-// The riders you can be: eight 3D models (four men, four women), each with their own outfit and board
-// colours. (The beanie code below is only for the built-in fallback rider.) In a room or a race no two riders wear the same one: whoever joined first keeps
+// The riders you can be: eight angular 3D models (four men, four women), each with their own outfit and
+// board colours. (The beanie code below is only for the built-in fallback rider.) In a room or a race no two riders wear the same one: whoever joined first keeps
 // theirs, and anyone else with it is moved to the next free one (see freeCharacter).
 import * as THREE from 'three';
 import { useModel } from './skinrig.js';
@@ -8,17 +8,18 @@ import { useModel } from './skinrig.js';
 // model's own, used for its board and the menu dots, and for the built-in rider shown if a model can't load.
 const M = (f) => 'assets/characters/' + f + '.glb';
 export const CHARACTERS = [
-  { id: 'alpine',   name: 'Alpine',   model: M('male_alpine_red'),   jacket: 0xd33c35, pants: 0x3c424d, hat: 'helmet', hatColor: 0x50555d, skin: 0xd1a481, board: 0x90242c, top: 0xf1d350, accent: 0xf1d350, glove: 0x2c2f33, lens: 0xd38435 },
-  { id: 'berry',    name: 'Berry',    model: M('female_berry'),      jacket: 0xc24281, pants: 0x483c59, hat: 'helmet', hatColor: 0xf1e8e6, skin: 0xdaaf93, board: 0x8b2c59, top: 0xf9c4d7, accent: 0xf9c4d7, glove: 0x2c2f33, lens: 0x9961c0 },
-  { id: 'glacier',  name: 'Glacier',  model: M('male_glacier_blue'), jacket: 0x3c76d3, pants: 0x656f7c, hat: 'helmet', hatColor: 0xe1e6eb, skin: 0xaf8665, board: 0x2c4b95, top: 0xedf1f6, accent: 0xedf1f6, glove: 0x2c2f33, lens: 0x59b8d7 },
-  { id: 'lavender', name: 'Lavender', model: M('female_lavender'),   jacket: 0xa481d6, pants: 0x596181, hat: 'helmet', hatColor: 0xeaedf6, skin: 0xb88e6f, board: 0x7355a0, top: 0xd3f3eb, accent: 0xd3f3eb, glove: 0x2c2f33, lens: 0x50b5c5 },
-  { id: 'teal',     name: 'Teal',     model: M('teal_rider'),        jacket: 0x35999e, pants: 0x424b61, hat: 'helmet', hatColor: 0xebe6d4, skin: 0xd1a481, board: 0x2c797e, top: 0xd3eb2c, accent: 0xd3eb2c, glove: 0x2c2f33, lens: 0x35a6d7 },
-  { id: 'sunset',   name: 'Sunset',   model: M('female_sunset'),     jacket: 0xeb814b, pants: 0x4d5561, hat: 'helmet', hatColor: 0x61656f, skin: 0xe5c0a2, board: 0xac502c, top: 0xf9de8b, accent: 0xf9de8b, glove: 0x2c2f33, lens: 0xc86184 },
-  { id: 'forest',   name: 'Forest',   model: M('male_forest'),       jacket: 0x48905b, pants: 0x846f57, hat: 'helmet', hatColor: 0x575d55, skin: 0xe1ba99, board: 0x2c653f, top: 0xf39938, accent: 0xf39938, glove: 0x2c2f33, lens: 0xb38645 },
-  { id: 'mint',     name: 'Mint',     model: M('female_ice_mint'),   jacket: 0x81d6bd, pants: 0x50737e, hat: 'helmet', hatColor: 0xf3f5f0, skin: 0xcb9e7e, board: 0x489986, top: 0xf6f0b5, accent: 0xf6f0b5, glove: 0x2c2f33, lens: 0x458ecb },
+  { id: 'summit',    name: 'Summit',    model: M('angular_male_summit'),      jacket: 0x164b5c, pants: 0x292e3c, hat: 'helmet', hatColor: 0xe4e4e4, skin: 0xd1a481, board: 0x0f3a48, top: 0xed811f, accent: 0xed811f, glove: 0x22262c, lens: 0x258ac1 },
+  { id: 'ember',     name: 'Ember',     model: M('angular_female_ember'),     jacket: 0x94334f, pants: 0x303038, hat: 'helmet', hatColor: 0xe9e3da, skin: 0xd1a481, board: 0x75273d, top: 0xd5839a, accent: 0xd5839a, glove: 0x22262c, lens: 0xc9749c },
+  { id: 'avalanche', name: 'Avalanche', model: M('angular_male_avalanche'),   jacket: 0xa82e29, pants: 0x212328, hat: 'helmet', hatColor: 0x343840, skin: 0xd1a481, board: 0x85221e, top: 0xe2a43b, accent: 0xe2a43b, glove: 0x22262c, lens: 0xd99336 },
+  { id: 'aurora',    name: 'Aurora',    model: M('angular_female_aurora'),    jacket: 0x9678bf, pants: 0x292d4a, hat: 'helmet', hatColor: 0x222429, skin: 0xd1a481, board: 0x775e98, top: 0xbde1d7, accent: 0xbde1d7, glove: 0x22262c, lens: 0x6e98d9 },
+  { id: 'glacier',   name: 'Glacier',   model: M('angular_male_glacier'),     jacket: 0x245fc1, pants: 0x606d7e, hat: 'helmet', hatColor: 0xaabac8, skin: 0xd1a481, board: 0x1a4a99, top: 0xcbd6e1, accent: 0xcbd6e1, glove: 0x22262c, lens: 0x447da8 },
+  { id: 'solstice',  name: 'Solstice',  model: M('angular_female_solstice'),  jacket: 0xd7a029, pants: 0x26292f, hat: 'helmet', hatColor: 0x686c73, skin: 0xd1a481, board: 0xab7f1e, top: 0xe6e1d7, accent: 0xe6e1d7, glove: 0x22262c, lens: 0xd99336 },
+  { id: 'timber',    name: 'Timber',    model: M('angular_male_timber'),      jacket: 0x34543d, pants: 0xb39b74, hat: 'helmet', hatColor: 0x24282b, skin: 0xd1a481, board: 0x27412f, top: 0xd6c5a4, accent: 0xd6c5a4, glove: 0x22262c, lens: 0xd99336 },
+  { id: 'frost',     name: 'Frost',     model: M('angular_female_frost'),     jacket: 0x80b6a5, pants: 0x31505b, hat: 'helmet', hatColor: 0xf2f3f4, skin: 0xd1a481, board: 0x659083, top: 0xe5dfcf, accent: 0xe5dfcf, glove: 0x22262c, lens: 0x258ac1 },
 ];
-// the riders before the models (saved picks, or friends on an old page): the closest new one
-const OLD = { blaze: 'sunset', frost: 'glacier', pine: 'forest', ruby: 'alpine', violet: 'lavender', sunny: 'mint', midnight: 'teal', coral: 'berry' };
+// earlier riders (saved picks, or friends on an old page): the closest current one
+const OLD = { alpine: 'avalanche', berry: 'ember', lavender: 'aurora', teal: 'summit', sunset: 'solstice', forest: 'timber', mint: 'frost',
+  blaze: 'solstice', pine: 'timber', ruby: 'avalanche', violet: 'aurora', sunny: 'solstice', midnight: 'summit', coral: 'ember' };
 export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
 export const charOf = (id) => CHAR_BY_ID[OLD[id] || id] || CHARACTERS[0];
 export const cssColor = (hex) => '#' + hex.toString(16).padStart(6, '0');
