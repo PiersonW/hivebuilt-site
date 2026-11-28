@@ -349,8 +349,9 @@ export class Rider {
     const sh = [neck.clone().add(new THREE.Vector3(0.21, -0.06, 0)), neck.clone().add(new THREE.Vector3(-0.21, -0.06, 0))];
     const lead = sig > 0 ? 0 : 1; // regular: body +x is the nose side
     const t = [
-      sh[0].clone().add(new THREE.Vector3(0.38, -0.32 + 0.1 * this.crouch, 0.12)),
-      sh[1].clone().add(new THREE.Vector3(-0.38, -0.32 + 0.1 * this.crouch, 0.12)),
+      // relaxed: hands a little out from the hips (they swing wider in turns, on edges and in the air)
+      sh[0].clone().add(new THREE.Vector3(0.14, -0.44 + 0.14 * this.crouch, 0.1)),
+      sh[1].clone().add(new THREE.Vector3(-0.14, -0.44 + 0.14 * this.crouch, 0.1)),
     ];
     // turning swings the arms
     t[0].z += this.lean * 0.4; t[1].z -= this.lean * 0.4;

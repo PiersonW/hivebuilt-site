@@ -16,6 +16,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const SCALE = 0.94;          // model metres -> rider metres (puts the helmet where the built-in one is)
 const ANKLE = 0.09;          // model: ankle joint above the sole
 const RIDER_LEG = 0.92;      // rider.js thigh + shin
+const GLOW = 0.8;            // fill light on the riders' outfits (the scene is exposed for bright snow, which
+                             // left jackets nearly black in the shade); the sun still shades the facets
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), NZ = new THREE.Vector3(0, 0, -1);
 
 const loader = new GLTFLoader();
@@ -97,7 +99,15 @@ class SkinRig {
     this.b = {};
     this.obj.traverse((o) => {
       if (o.isBone) this.b[o.name] = o;
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) {
+        o.castShadow = true; o.frustumCulled = false;
+        // brighter, truer colours (shared by every copy of this model, so only once)
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m.userData.brightened) continue;
+          m.userData.brightened = true; m.envMapIntensity = 1.6;
+          if (m.emissive && m.name !== 'lens') m.emissive.copy(m.color).multiplyScalar(GLOW);
+        }
+      }
     });
     const b = this.b;
     const need = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
@@ -148,19 +158,37 @@ class SkinRig {
     if (r.gear.visible && r.phantomT < 0 && r._bodyInv) t.up.set(0, 1, 0).transformDirection(r.gear.matrix).transformDirection(r._bodyInv);
     else t.up.copy(UP);
 
-    // 2. hips: the model's legs are shorter, so the hips sit lower over the feet by the same proportion
-    t.A.copy(t.foot[0]).add(t.foot[1]).multiplyScalar(0.5);
-    const k = this.modelLeg / (RIDER_LEG / s);
-    // (except where the feet hang free -- on the chair, in the wingsuit -- so you still sit on the seat)
-    if (r.state === 'lift' || r.state === 'fly') t.H.copy(t.hipC);
-    else t.H.subVectors(t.hipC, t.A).multiplyScalar(k).add(t.A).addScaledVector(t.up, ANKLE);
-    t.delta.subVectors(t.H, t.hipC);                   // everything above the hips moves down with them
-
-    // 3. body: hips take half the forward lean, the chest the rest (chest turns with the shoulders)
+    // 3a. body directions: hips take half the forward lean, the chest the rest (chest turns with the shoulders)
     const torsoUp = t.tmp.subVectors(t.neck, t.hipC).normalize();
     t.left.subVectors(t.hip[0], t.hip[1]).normalize();
     t.tmp2.copy(UP).add(torsoUp).normalize();
     aim(t.tmp2, t.left, I.body, t.qH);
+
+    // 2. hips over the feet. The rider's legs are a little bent even standing tall; the model stands
+    // straighter (a tall, trim stance) and only really bends as the rider crouches: a leg that is
+    // x short of straight on the rider is ~1.4 x^1.6 short on the model (5% -> 1%, 40% -> 33%).
+    if (r.state === 'lift' || r.state === 'fly') t.H.copy(t.hipC);   // feet hang free: stay on the seat
+    else {
+      t.A.copy(t.foot[0]).add(t.foot[1]).multiplyScalar(0.5);
+      let ext = 0;
+      for (let i = 0; i < 2; i++) ext = Math.max(ext, t.hip[i].distanceTo(t.foot[i]) / (RIDER_LEG / s));
+      const x = Math.max(0, 1 - ext), want = (1 - Math.min(x, 1.4 * Math.pow(x, 1.6))) * this.modelLeg * 0.995;
+      t.fwd.subVectors(t.hipC, t.A).normalize();          // hips sit the same way over the feet as the rider's
+      t.A.addScaledVector(t.up, ANKLE);
+      let d = want;
+      for (let it = 0; it < 3; it++) {                     // the longer leg ends up exactly `want` long
+        t.H.copy(t.A).addScaledVector(t.fwd, d);
+        let longest = 0;
+        for (let i = 0; i < 2; i++) {
+          t.E.copy(R[SIDES[i] + 'UpLeg']).applyQuaternion(t.qH).add(t.H);
+          longest = Math.max(longest, t.E.distanceTo(t.ank.copy(t.foot[i]).addScaledVector(t.up, ANKLE)));
+        }
+        d *= want / Math.max(longest, 1e-3);
+      }
+      t.H.copy(t.A).addScaledVector(t.fwd, d);
+    }
+    t.delta.subVectors(t.H, t.hipC);                   // everything above the hips moves with them
+
     t.left.subVectors(t.sh[0], t.sh[1]).normalize();
     aim(torsoUp, t.left, I.body, t.qC);
     t.qS.slerpQuaternions(t.qH, t.qC, 0.5);
