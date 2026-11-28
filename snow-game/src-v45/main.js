@@ -28,6 +28,7 @@ import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
 import { preloadModel } from './skinrig.js';
+import { SnowTracks } from './tracks.js';
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
 import { Comps, COMPS, COMP_BY_ID, PRIZES, FINISH_PRIZE, ACH_PRIZE, fmtValue, ordinal, money } from './comps.js';
@@ -146,6 +147,10 @@ const blob = (() => {
   return m;
 })();
 
+// ---------- tracks in the snow (yours and friends' last all session; the skiers' fade out sooner) ----------
+const tracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 8000 : 16000 });
+const npcTracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 1500 : 4000, strength: 0.75 });
+
 // ---------- snow spray particles ----------
 const MAXP = 600;
 const pGeo = new THREE.BufferGeometry();
@@ -222,7 +227,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 
 function setStance(regular) {
   game.regular = regular;
@@ -1736,6 +1741,10 @@ function tick(dt, now) {
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);
   ride.updateCrown(dt, rider);
+  if (game.mode === 'run') tracks.mark('me', rider);
+  for (const f of ride.friends.values()) if (!f.off) tracks.mark(f.id, f.rider);
+  for (const n of npcs.riders) if (n.active) npcTracks.mark(n, n.rider);
+  tracks.flush(); npcTracks.flush();
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setMode(open ? 'off' : m === 'run' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
