@@ -334,3 +334,14 @@ body.touch .lb-hints { display: none; }
 .lb-slot small { opacity: 0.6; font-size: 11px; }
 #ride-badge .crown-line { margin-top: 4px; font-weight: bold; color: #ffd75a; }
 #ride-badge .crown-line.muted { color: rgba(255, 255, 255, 0.7); font-weight: normal; }
+
+/* friends on the mountain: name + distance, at the screen edge with an arrow when out of view */
+#friend-marks { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+.fmark { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border-radius: 14px;
+  background: rgba(10, 25, 50, 0.72); color: #fff; font: 600 13px/1.2 'Trebuchet MS', sans-serif; white-space: nowrap; }
+.fmark b { font-weight: 700; }
+.fmark .fm-d { opacity: 0.8; font-weight: 400; }
+.fmark .fm-dot { width: 9px; height: 9px; border-radius: 50%; }
+.fmark .fm-arrow { display: none; font-size: 11px; color: #ffd75a; }
+.fmark.edge .fm-arrow { display: inline-block; }
+.fmark.it { background: rgba(214, 40, 40, 0.88); }

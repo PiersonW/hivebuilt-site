@@ -29,6 +29,8 @@ import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
 import { preloadModel } from './skinrig.js';
 import { SnowTracks } from './tracks.js';
+import { FriendMarkers } from './friendmarkers.js';
+const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
 import { Comps, COMPS, COMP_BY_ID, PRIZES, FINISH_PRIZE, ACH_PRIZE, fmtValue, ordinal, money } from './comps.js';
@@ -1745,6 +1747,8 @@ function tick(dt, now) {
   for (const f of ride.friends.values()) if (!f.off) tracks.mark(f.id, f.rider);
   for (const n of npcs.riders) if (n.active) npcTracks.mark(n, n.rider);
   tracks.flush(); npcTracks.flush();
+  // where your friends are: name + distance over them, or at the screen edge pointing their way
+  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setMode(open ? 'off' : m === 'run' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
