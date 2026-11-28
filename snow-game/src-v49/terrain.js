@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { fbm, noise2, rng, smoothstep } from './noise.js';
 import { tex } from './art.js';
 import { SbxCourse } from './sbxcourse.js';
+import { Mine } from './mine.js';
 import { makeRuns, DIFF, RUN_STEP } from './runs.js';
 
 export const CELL = 3;                     // grid spacing (m)
@@ -164,6 +165,10 @@ export class Terrain {
     this.trees = [];
     this._buildElevationTable();
     this._buildHeights();
+    // The Mines: lay out the tunnel under the mountain and dig its cutting into the slope (before the mesh)
+    this.mine = new Mine(this);
+    this.mine.carve();
+    this.under = null;          // set while the player is in the mine (see heightAt)
     this._buildMesh();
     this._buildKickers();
     this._buildPark();
@@ -176,6 +181,7 @@ export class Terrain {
     this._bakeShadows();
     this._buildRocks();
     this._buildSigns();
+    this.mine.build(this.scene, this.rockTex);
   }
 
   // ---------- shape of the mountain ----------
@@ -555,9 +561,9 @@ export class Terrain {
     return u > -6 - m && u < J.L + m && Math.abs(l) < this.jumpHW(Math.max(0, u)) + this.jumpBW(u) + m;
   }
   // on the inrun above the takeoff lip?
-  onJumpInrun(x, z) { const w = this.jumpWeight(x, z); return !!(w && w.u < LONG_JUMP.edgeU + 1 && Math.abs(w.l) < 4.5); }
+  onJumpInrun(x, z) { if (this.under) return false; const w = this.jumpWeight(x, z); return !!(w && w.u < LONG_JUMP.edgeU + 1 && Math.abs(w.l) < 4.5); }
   // on the takeoff table (where a launch counts as a long jump)?
-  onJumpTable(x, z) { const w = this.jumpWeight(x, z); return !!(w && w.u > LONG_JUMP.edgeU - 14 && w.u < LONG_JUMP.edgeU + 3 && Math.abs(w.l) < 4.5); }
+  onJumpTable(x, z) { if (this.under) return false; const w = this.jumpWeight(x, z); return !!(w && w.u > LONG_JUMP.edgeU - 14 && w.u < LONG_JUMP.edgeU + 3 && Math.abs(w.l) < 4.5); }
 
   // Smooth ground height for riding (Catmull-Rom across the grid, so no bumps at triangle edges).
   terrainHeight(x, z) {
@@ -584,6 +590,8 @@ export class Terrain {
 
   // Ground height including kickers.
   heightAt(x, z) {
+    // in the mine: the tunnel floor (the mountain is overhead)
+    if (this.under) { const m = this.mine.floorNear(x, z, this.under); if (m !== null) return m; }
     let h = this.terrainHeight(x, z) + this.bumpAt(x, z);
     if (this.jump) { const w = this.jumpWeight(x, z); if (w) h += (w.h - h) * w.k; }
     if (this.sbx) { const w = this.sbx.weight(x, z); if (w) h += (w.h - h) * w.k; }
@@ -674,6 +682,7 @@ export class Terrain {
   }
 
   snowRockNear(x, z) {
+    if (this.under) return null;
     for (const b of this.snowRocks || []) if ((x - b.x) ** 2 + (z - b.z) ** 2 < b.R2) return b;
     return null;
   }
@@ -693,6 +702,7 @@ export class Terrain {
 
   // In the halfpipe? -> { l (across, + = right wall), u (along), cx, cz (across unit), onWall } or null
   pipeAt(x, z) {
+    if (this.under) return null;
     const P = this.pipe;
     if (!P) return null;
     const dx = x - P.ox, dz = z - P.oz, u = dx * P.ax + dz * P.az;
@@ -707,6 +717,7 @@ export class Terrain {
     const hx = this.heightAt(x + e, z) - this.heightAt(x - e, z);
     const hz = this.heightAt(x, z + e) - this.heightAt(x, z - e);
     out.set(-hx, 2 * e, -hz).normalize();
+    if (out.y < 0.55 && this.under) return out.set(0, 1, 0);    // (the edge of a shaft in the mine)
     if (out.y < 0.55 && !this.pipeAt(x, z)) {   // kicker side walls are vertical; use the snow under them
       const tx = this.terrainHeight(x + e, z) - this.terrainHeight(x - e, z);
       const tz = this.terrainHeight(x, z + e) - this.terrainHeight(x, z - e);
@@ -727,7 +738,7 @@ export class Terrain {
     const across = new THREE.Vector3(sx * 2 * e, hr - hl, sz * 2 * e);
     out.crossVectors(across, along).normalize();
     if (out.y < 0) out.negate();
-    if (out.y < 0.55 && !this.pipeAt(x, z)) return this.normalAt(x, z, out);
+    if (out.y < 0.55 && (this.under || !this.pipeAt(x, z))) return this.normalAt(x, z, out);
     return out;
   }
 
@@ -763,11 +774,25 @@ export class Terrain {
     const blank = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType); blank.needsUpdate = true;
     this.bakedUniforms = { shadowTex: { value: blank }, shadowArea: { value: new THREE.Vector4(WORLD.x0, WORLD.zTop, 1, 1) }, rockMap: { value: this.rockTex } };
     const U = this.bakedUniforms;
+    const MC = this.mine.portalCutters();
+    U.mcA = { value: MC.A }; U.mcB = { value: MC.B }; U.mcC = { value: MC.C };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 shadowArea;\nvarying vec2 vBakedUv;\nattribute float groomed;\nvarying float vGroom;\nvarying vec3 vSnowW;\nattribute float rocky;\nvarying float vRocky;\nvarying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 bwp = modelMatrix * vec4(transformed, 1.0);\nvBakedUv = vec2((bwp.x - shadowArea.x) / shadowArea.z, (shadowArea.y - bwp.z) / shadowArea.w);\nvGroom = groomed; vSnowW = bwp.xyz; vRocky = rocky; vWN = normalize(mat3(modelMatrix) * objectNormal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D shadowTex;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+// The Mines: no snow over the cutting or across the mouth of the tunnel
+for (int k = 0; k < 2; k++) {
+  vec3 q = vSnowW - mcA[k].xyz;
+  float u = q.x * mcB[k].x + q.z * mcB[k].y;
+  if (u < 0.0 || u > mcA[k].w) continue;
+  float v = -q.x * mcB[k].y + q.z * mcB[k].x, w = q.y + mcB[k].z * u, hw = mcB[k].w;
+  if (w < -2.5) continue;
+  float hlf;
+  if (u >= mcC[k].z && u <= mcC[k].w) hlf = hw + 0.3;
+  else { if (w > mcC[k].x) continue; float wh = mcC[k].y; hlf = w < wh ? hw : hw * sqrt(max(0.0, 1.0 - pow((w - wh) / (mcC[k].x - wh), 2.0))); }
+  if (abs(v) < hlf) discard;
+}`).replace('#include <common>', '#include <common>\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 // bare rock on the steep faces: a rock photo projected from three sides so cliffs don't look stretched
 if (vRocky > 0.01) {
@@ -786,7 +811,7 @@ float tw = fract(hsh * 17.0 + dot(toCam, vec3(3.1, 5.7, 2.3)) * 2.0);
 float glint = step(0.993, hsh) * step(0.55, tw) * (1.0 - vGroom) * smoothstep(45.0, 6.0, length(cameraPosition - vSnowW));
 diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
     };
-    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock';
+    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock-mine';
     // untracked powder is bright and soft; the groomed runs are a touch flatter and greyer (packed corduroy)
     const snow = new THREE.Color(0.97, 0.98, 1.0), powder = new THREE.Color(0.93, 0.955, 0.995), groomed = new THREE.Color(0.9, 0.915, 0.94);
     const rock = new THREE.Color(0.38, 0.36, 0.35), rockLight = new THREE.Color(0.55, 0.52, 0.49), c = new THREE.Color();
@@ -837,13 +862,14 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
 
   // How deep the soft powder looks off the groomed runs (visual only: you ride on the packed base below it).
   powderDepth(x, z, g = this.groomAt(x, z)) {
+    if (this.under) return 0;
     // (the base area is packed down by everyone walking around the lifts and lodge)
     const wild = (1 - smoothstep(0.05, 0.5, g)) * smoothstep(BASE_Z - 10, BASE_Z + 60, z);
     if (wild <= 0) return 0;
     return wild * Math.max(0, 0.1 + 0.12 * fbm(x / 6, z / 6, 2) + 0.04 * noise2(x / 2.1, z / 2.1));
   }
 
-  groomAt(x, z) { return this.groom[this._q(x, z)]; }
+  groomAt(x, z) { return this.under ? 1 : this.groom[this._q(x, z)]; }
 
   _buildKickers() {
     const mat = new THREE.MeshStandardMaterial({ color: 0xeef4fb, roughness: 0.8, side: THREE.DoubleSide, normalMap: this.material.normalMap, normalScale: new THREE.Vector2(0.4, 0.4) });
@@ -1088,6 +1114,12 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       rock.position.set(rx, this.terrainHeight(rx, rz) + H * 0.3, rz);
       rock.scale.set(r * 0.75, H * 0.55, r * 0.45); rock.rotation.y = Math.atan2(dx, dz); rock.castShadow = true;
       this.scene.add(rock);
+      // the rock showing on the downhill face is solid: come off the lip too slowly, or ride into it from below
+      // or the side, and you hit it (launching off the ramp clears it)
+      for (const sv of [-1, 1]) {
+        const ox = x + dx * r * 0.55 - dz * sv * r * 0.3, oz = z + dz * r * 0.55 + dx * sv * r * 0.3;
+        this.trees.push({ x: ox, z: oz, y: this.terrainHeight(ox, oz), r: r * 0.42, h: H * 0.8, kind: 'rock' });
+      }
     }
     this.mapMarks = { cliffs: CLIFF_F.map(c => [[c.ax, c.az], [c.ax + c.ex * c.len, c.az + c.ez * c.len]]), rocks: SNOW_ROCKS.map(([x, z]) => [x, z]) };
   }
@@ -1268,6 +1300,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       if (this.kickers.some(k => Math.hypot(tx - k.x, tz - k.z) < k.len + 8)) continue;
       if (this.inFeature(tx, tz, 2)) continue;
       if (Math.hypot(tx - YETI.x, tz - YETI.z) < 9) continue;
+      if (this.mine.nearOpen(tx, tz, 2)) continue;
       if (this.rails.some(rl => distToSeg(tx, tz, rl.p0, rl.p1) < 6)) continue;
       if (lifts.some(([a, b]) => distToSeg(tx, tz, a, b) < 8)) continue;
       // every tree different: which model, how big, how tall and thin or short and wide
@@ -1333,6 +1366,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
   }
 
   treeNear(x, z) {
+    if (this.under) return this.mine.obstacleNear(x, z);     // (the trees are up on the surface)
     const bx = Math.floor(x / 10), bz = Math.floor(z / 10);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const list = this.treeGrid.get(`${bx + a},${bz + b}`);
@@ -1351,27 +1385,33 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       if (this._inGullyOrPipe(x, z)) continue;
       spots.push([x, z, 0.8 + r() * 2.2]);
     }
+    const cliffFrom = spots.length;     // (rocks on the Rocky Chute cliff face stay soft: you drop past them)
     // rocks along the cliff face
     const run = this.runById[CLIFF.run];
     for (let n = 0; n < 24; n++) {
       const a = run.at(run.cliffS + 1 + r() * 1.5), v = (r() - 0.5) * (run.width + 6);
       spots.push([a.x - a.tz * v, a.z + a.tx * v, 0.8 + r() * 1.4]);
     }
+    const cliffTo = spots.length;
     // and along the natural cliff bands
     for (const c of CLIFF_F) for (let n = 0; n < c.len / 1.6; n++) {
       const u = r() * c.len, v = 0.6 + r() * 1.6;
       spots.push([c.ax + c.ex * u + c.nx * v, c.az + c.ez * u + c.nz * v, 0.9 + r() * 1.5]);
     }
     // keep the long jump's inrun, table and landing hill clear of rocks
-    for (let k = spots.length - 1; k >= 0; k--) if (this.nearJump(spots[k][0], spots[k][1], 5 + spots[k][2]) || this.sbx.near(spots[k][0], spots[k][1], 3 + spots[k][2])) spots.splice(k, 1);
+    spots.forEach((p, k) => { p[3] = k < cliffFrom || k >= cliffTo; });
+    for (let k = spots.length - 1; k >= 0; k--) if (this.nearJump(spots[k][0], spots[k][1], 5 + spots[k][2]) || this.sbx.near(spots[k][0], spots[k][1], 3 + spots[k][2]) || (this.mine && this.mine.nearOpen(spots[k][0], spots[k][1], 4 + spots[k][2]))) spots.splice(k, 1);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, map: tex('rock_face_03_diff_1k.jpg', { srgb: true, repeat: [0.6, 0.6] }), normalMap: tex('rock_face_03_nor_gl_1k.jpg', { repeat: [0.6, 0.6] }) });
     const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat, spots.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    spots.forEach(([x, z, sz], i) => {
+    spots.forEach(([x, z, sz, solid], i) => {
       e.set(r() * 3, r() * 3, r() * 3); q.setFromEuler(e);
       m.compose(new THREE.Vector3(x, this.terrainHeight(x, z) - sz * 0.35, z), q, new THREE.Vector3(sz * 1.4, sz * 0.8, sz));
       im.setMatrixAt(i, m);
+      // solid: ride (or fly low) into one and you go down; it sticks up about half its size out of the slope
+      if (solid) this.trees.push({ x, z, y: this.terrainHeight(x, z), r: sz * 0.95, h: sz * 0.55, kind: 'rock' });
     });
+    this._rebuildTreeGrid();
     im.castShadow = true; im.receiveShadow = true;
     this.scene.add(im);
     // orange warning poles above the cliff

@@ -65,7 +65,7 @@ export function buildRange(scene, terrain) {
     const d = Math.hypot(x - ex, z - ez);                       // distance outside the resort area
     const edge = terrain.terrainHeight(ex, ez);
     let h;
-    if (d === 0) h = edge - 25;                                  // hidden under the resort
+    if (d === 0) h = baseH - 400;                                // hidden deep under the resort (and under The Mines)
     else {
       const range = 1100 * Math.pow(ridged(x / 2600 + 7, z / 2600 - 3, 5), 1.6) + 140 * fbm(x / 700, z / 700, 4);
       const behind = smoothstep(-200, 1500, z - WORLD.zTop) * 500;   // higher peaks behind the summit

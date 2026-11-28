@@ -49,6 +49,9 @@ export const TUNE = {
   crashMaxSpeed: 14,      // m/s, tumble speed right after a crash
 };
 
+// what you hit, by obstacle kind
+const HIT = { tower: 'Hit a lift tower!', lodge: 'Hit the lodge!', yeti: 'Ran into the yeti!', rock: 'Hit a rock!', pillar: 'Hit a stone pillar!', prop: 'Crashed into the old mine gear!' };
+
 // Skiers use the same four grab buttons with ski grab names.
 export const SKI_GRABS = { 'Indy': 'Safety', 'Melon': 'Mute', 'Method': 'Japan', 'Nose Grab': 'Tail Grab' };
 
@@ -538,7 +541,19 @@ export class Rider {
     this.grab = null; this.phantomT = -1; this.crouch = 0; this.lean = 0; this.brakeAmt = 0;
   }
 
+  // One physics step. For the player, the mine takes over the ground while you're in it (terrain.under).
   step(dt, input) {
+    const M = this.isPlayer && this.terrain.mine;
+    if (!M) { this._step(dt, input); return; }
+    const T = this.terrain;
+    T.under = M.locate(this.pos);
+    this.onIce = !!T.under;
+    this._step(dt, input);
+    if (T.under && this.state !== 'lift' && this.state !== 'heli' && this.state !== 'fly') M.collide(this);
+    T.under = M.locate(this.pos);
+  }
+
+  _step(dt, input) {
     if (this.state === 'lift' || this.state === 'heli') return;
     if (this.state === 'fly') {
       this._fly(dt, input);
@@ -568,8 +583,10 @@ export class Rider {
       const t = this.terrain.treeNear(this.pos.x, this.pos.z);
       if (t && this.pos.y < t.y + t.h) {
         if (this.state === 'ride' && (this.safeT > 0 || this.speed < 4)) this._bumpOff(t.x, t.z, t.r + 0.25);
-        else this.doCrash({ tower: 'Hit a lift tower!', lodge: 'Hit the lodge!', yeti: 'Ran into the yeti!' }[t.kind] || 'Hit a tree!');
+        else this.doCrash(HIT[t.kind] || 'Hit a tree!');
       }
+      // the chairs on the lifts are solid too (the lift line and loading are handled by the game)
+      if (this.lifts && this.state !== 'crash') this._chairHits();
     }
   }
 
@@ -667,10 +684,13 @@ export class Rider {
     // friction + drag
     const sp = this.vel.length();
     // holding jump crouches you low too: the longer you charge, the more speed you carry into the pop
-    const drag = tuck || input.jump ? T.tuckDrag : stand ? T.standDrag : T.drag;
-    let dec = T.snowFriction * G * n.y + drag * sp * sp + (brake ? T.brakeDecel : 0) + (stand ? 1.2 : 0);
+    // (in the mine: slick ice and no wind, so you keep your speed through the tunnels)
+    const drag = (tuck || input.jump ? T.tuckDrag : stand ? T.standDrag : T.drag) * (this.onIce ? 0.55 : 1);
+    let dec = T.snowFriction * (this.onIce ? 0.15 : 1) * G * n.y + drag * sp * sp + (brake ? T.brakeDecel : 0) + (stand ? 1.2 : 0);
     if (sp > T.maxSpeed) dec += (sp - T.maxSpeed) * 1.5;   // soft speed limit
     if (sp > 1e-3) this.vel.multiplyScalar(Math.max(0, sp - dec * dt) / sp);
+    // mine ice: you glide, and the gentle tunnels keep carrying you along up to about 30 mph
+    if (this.onIce && !brake && sp > 0.5 && sp < 13.5) this.vel.multiplyScalar(1 + 1.1 * dt / sp);
     // skating push when nearly stopped (flats and lift lines only, never up a real slope)
     if (sp < 4 && !brake && !pushing && f.y < T.skateMaxUphill) this.vel.addScaledVector(f, 2.5 * dt);
     // push stroke: the first ~55% of each cycle drives you forward, the rest is the foot / poles coming back
@@ -884,6 +904,25 @@ export class Rider {
     }
     // once we've stopped sliding, get back up
     if ((onGround && this.vel.length() < 1.5 && this.crashT > 0.9) || this.crashT > TUNE.crashTime) this._startGetup();
+  }
+
+  // chairlift chairs: bump off one if you're barely moving against it, otherwise it takes you out
+  _chairHits() {
+    for (const L of this.lifts) {
+      const h = L.chairHit(this.pos);
+      if (!h) continue;
+      const rx = this.vel.x - h.vx, rz = this.vel.z - h.vz, rel = Math.hypot(rx, rz, this.vel.y);
+      if (rel < 5 || this.safeT > 0) {
+        this.pos.x += h.px; this.pos.z += h.pz;
+        const vin = rx * h.nx + rz * h.nz;
+        if (vin < 0) { this.vel.x -= h.nx * vin * 1.2; this.vel.z -= h.nz * vin * 1.2; }
+        if (this.state === 'ride') this.pos.y = this.terrain.heightAt(this.pos.x, this.pos.z);
+      } else {
+        this.doCrash('Hit a chairlift chair!');
+        this.vel.x = h.vx * 0.6 + h.nx * 3; this.vel.z = h.vz * 0.6 + h.nz * 3;
+      }
+      return;
+    }
   }
 
   // stopped by something solid: step back out of it and lose the speed heading into it
@@ -1107,7 +1146,7 @@ export class Rider {
         this.vel.x *= 0.7; this.vel.z *= 0.7;
         if (Math.hypot(this.vel.x, this.vel.z) > 0.3) this.flyYaw = headingOf(this.vel);
         else this.flyYaw = Math.atan2(dx, -dz);
-      } else { this._endFlight(); this.doCrash(t.kind === 'tree' ? 'Flew into a tree!' : 'Flew into something!'); return; }
+      } else { this._endFlight(); this.doCrash(t.kind === 'tree' ? 'Flew into a tree!' : t.kind === 'rock' ? 'Flew into a rock!' : 'Flew into something!'); return; }
     }
     if (this.pos.y <= gh + 0.05) {
       this.pos.y = gh;

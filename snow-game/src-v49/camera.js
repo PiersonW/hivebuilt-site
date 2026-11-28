@@ -63,6 +63,7 @@ export class ChaseCam {
     if (!crash) this.crashAnchor.copy(rider.pos);
     else this.crashAnchor.lerp(rider.pos, 1 - Math.exp(-2 * dt));
     this.pos.y = Math.max(this.pos.y, this.terrain.heightAt(this.pos.x, this.pos.z) + 1.2);
+    if (this.terrain.under) this.terrain.mine.clampCamera(this.pos, rider.pos);     // stay inside the tunnel
 
     const lookWant = rider.pos.clone().addScaledVector(this.dir, crash ? 0 : 3.5)
       .addScaledVector(side, this.shift * (1 - this.swing));

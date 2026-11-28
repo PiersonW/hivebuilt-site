@@ -30,6 +30,7 @@ import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './charac
 import { preloadModel } from './skinrig.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
+import { RELIC_COUNT } from './mine.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -90,6 +91,8 @@ const trailMap = new TrailMap(terrain, lifts);
 document.getElementById('map-wrap').appendChild(trailMap.canvas);
 
 const rider = new Rider(scene, terrain);
+rider.isPlayer = true;      // (the mine takes over the ground for you while you're in it)
+rider.lifts = lifts;        // chairs you can hit
 const heli = new Helicopter(scene);
 const race = new Race(scene, terrain);
 const sbx = new SbxRace(scene, terrain);    // snowboard cross: you and 5 bots out of the start gate
@@ -150,6 +153,59 @@ const blob = (() => {
 })();
 
 // ---------- tracks in the snow (yours and friends' last all session; the skiers' fade out sooner) ----------
+// ---------- The Mines ----------
+const mine = terrain.mine;
+const MINE_RUN = { id: 'mines', name: 'The Mines', diff: 'black' };
+const mineLight = new THREE.PointLight(0xffa04a, 0, 26, 1.7);      // torchlight on you underground
+scene.add(mineLight);
+const smoothstepK = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let envBase = null, bgBase = null, relicsFound = new Set(), restrictedT = 0;
+try { relicsFound = new Set(JSON.parse(localStorage.getItem('snowRelics') || '[]')); } catch {}
+function updateMine(dt) {
+  const run = game.mode === 'run' && !replayer.active;
+  const evs = mine.update(dt, camera, rider, run);
+  // underground: the sun and sky fade out and the torches take over
+  const k = mine.dark;
+  if (k < 0.002 || envBase === null) envBase = scene.environmentIntensity;
+  sun.intensity = 4.2 * (1 - 0.97 * k);
+  hemi.intensity = 0.3 * (1 - 0.8 * k);
+  scene.environmentIntensity = envBase * (1 - 0.86 * k);
+  // deep inside, anything behind the rock (the sky) is black
+  if (k < 0.002 || bgBase === null) bgBase = scene.backgroundIntensity;
+  scene.backgroundIntensity = bgBase * (1 - 0.995 * smoothstepK(0.5, 0.9, k));
+  const who = replayer.active ? replayer.pos : rider.pos;
+  const t = k > 0.01 ? mine.nearestTorch(who) : null;
+  if (t) { if (mineLight.intensity < 0.01) mineLight.position.set(t.x, t.y, t.z); else mineLight.position.lerp(new THREE.Vector3(t.x, t.y, t.z), 1 - Math.exp(-4 * dt)); }
+  mineLight.intensity = 38 * k;
+  if (!run) return;
+  for (const ev of evs) {
+    if (ev.type === 'relic') {
+      const r = ev.relic, isNew = !relicsFound.has(r.id);
+      relicsFound.add(r.id);
+      try { localStorage.setItem('snowRelics', JSON.stringify([...relicsFound])); } catch {}
+      const pts = isNew ? 5000 : 2500;
+      game.score += pts;
+      hud.popup(`⛏ ${r.name}${isNew ? ' <small>new!</small>' : ''}<span class="pts">relics found: ${relicsFound.size} / ${RELIC_COUNT}</span>`, pts);
+      sfx.click();
+      ach.unlock('relic');
+      ach.addToSet('relics', r.id);
+    } else if (ev.type === 'gap') {
+      game.score += ev.pts;
+      hud.popup(ev.name, ev.pts);
+    } else if (ev.type === 'respawn') {
+      chase.snap(rider);
+    } else if (ev.type === 'through') {
+      hud.popup('⛏ Made it through The Mines!', 3000);
+      game.score += 3000;
+      ach.unlock('mines');
+    }
+  }
+  // riding into the restricted area
+  const nearIn = mine.nearOpen(rider.pos.x, rider.pos.z, 30) && !terrain.under;
+  restrictedT = nearIn ? restrictedT + dt : 0;
+  if (nearIn && restrictedT > 0 && restrictedT <= dt + 1e-6 && !game.saidRestricted) { game.saidRestricted = true; hud.popup('⚠ Restricted area', 0, true); }
+}
+
 const tracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 8000 : 16000 });
 const npcTracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 1500 : 4000, strength: 0.75 });
 
@@ -314,11 +370,12 @@ function startRun(at = null, yaw = 0) {
   // drop keyboard focus from the menu (a focused button or the name box would eat the arrow keys)
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   race.reset(); raceHudEl.classList.add('hidden');
-  game.paused = false; game.runsVisited = []; game.score = 0; game.time = 0; game.crashes = 0; game.bestTrick = null; game.tricksLanded = 0; game.started = false;
+  game.paused = false; game.saidRestricted = false; game.runsVisited = []; game.score = 0; game.time = 0; game.crashes = 0; game.bestTrick = null; game.tricksLanded = 0; game.started = false;
   rider.topSpeed = 0;
   rider.reset(at || terrain.spawnPoint(), yaw);
   rider.events.length = 0;
   tricks.reset();
+  terrain.mine.resetRun();
   recorder.reset();
   recorder.sport = game.sport; recorder.regular = game.regular; recorder.char = game.char;
   replayer.stop();
@@ -405,6 +462,7 @@ function applyStickLook(dt, inp, skip) {
   off.set(off.x / (hd || 1) * Math.cos(e) * d, Math.sin(e) * d, off.z / (hd || 1) * Math.cos(e) * d);
   camera.position.copy(t).add(off);
   camera.position.y = Math.max(camera.position.y, terrain.heightAt(camera.position.x, camera.position.z) + 0.8);
+  if (terrain.under) terrain.mine.clampCamera(camera.position, rider.pos);
   camera.lookAt(t);
 }
 
@@ -430,6 +488,7 @@ function applyFreeLook(dt) {
   const D = rider.state === 'fly' ? 11 : 7.5, t = rider.pos.clone(); t.y += 1;
   const cp = t.clone().add(new THREE.Vector3(Math.sin(freeLook.yaw) * Math.cos(freeLook.pitch), Math.sin(freeLook.pitch), Math.cos(freeLook.yaw) * Math.cos(freeLook.pitch)).multiplyScalar(D));
   cp.y = Math.max(cp.y, terrain.heightAt(cp.x, cp.z) + 1);
+  if (terrain.under) terrain.mine.clampCamera(cp, rider.pos);
   const chasePos = camera.position.clone(), chaseQ = camera.quaternion.clone();
   camera.position.copy(cp); camera.lookAt(t);
   const e = freeLook.blend * freeLook.blend * (3 - 2 * freeLook.blend);
@@ -966,7 +1025,7 @@ function trackAch(dt) {
   }
   if (Math.hypot(rider.pos.x - YETI.x, rider.pos.z - YETI.z) < 14) ach.unlock('yeti');
   const last = game.runsVisited[game.runsVisited.length - 1];
-  if (last && last.t > 3) ach.addToSet('runs', last.id);
+  if (last && last.t > 3 && last.id !== 'mines') ach.addToSet('runs', last.id);
 }
 
 // ---------- chairlift ride ----------
@@ -1244,6 +1303,7 @@ function unload() {
   const f = curLift.f;
   startRun(p, Math.atan2(f.x, -f.z));
   rider.vel.set(f.x, 0, f.z).multiplyScalar(2.5);
+  rider.safeT = 2;          // (the chairs swinging round the top wheel only nudge you as you ride away)
   rider.beginStand(fromPos, fromQ);
   rider.updateVisual(0, {});
   runCamBlend = { t: 0, pos: camPos, quat: camQ };
@@ -1494,7 +1554,7 @@ function handleEvents() {
     } else if (ev.type === 'crash') {
       const res = tricks.finish(false, rider.airTime);
       if (/tree/i.test(ev.reason)) ach.addCount('trees', 1);
-      if (/tree|tower|lodge|yeti/i.test(ev.reason)) sfx.hit();
+      if (/tree|tower|lodge|yeti|rock|chair|pillar|wall|gear/i.test(ev.reason)) sfx.hit();
       sfx.crash();
       if (longJump.armed) { longJump.crashed(); hud.popup('Fell on the long jump: no distance', 0, true); if (comp && comp.id === 'jump' && comp.state !== 'done') finishComp(null, 'Fell on the landing'); }
       airCtx = null;
@@ -1599,6 +1659,7 @@ function tick(dt, now) {
     const stepInp = looking ? { ...inp, steer: 0, up: false, down: false, jump: false } : game.holdJump ? { ...inp, jump: false } : inp;
     updateFreeLook(dt, inp, looking);
     const sbxOn = comp && comp.id === 'sbx' && sbx.state !== 'idle';
+    terrain.under = mine.locate(rider.pos);       // in the mine? (rider.step keeps this up to date as you move)
     while (acc >= STEP) {
       prevPos.copy(rider.pos);
       if (sbxOn && sbx.state === 'gate') sbx.hold(); else rider.step(STEP, stepInp);
@@ -1643,8 +1704,8 @@ function tick(dt, now) {
     hud.update({ score: game.score, time: game.time, speed: rider.state === 'crash' ? 0 : rider.speed, live: rider.state === 'air' || rider.state === 'grind' ? tricks.liveName() : '' });
 
     // which run are we on? (for the HUD and the run summary)
-    const ra = terrain.runAt(rider.pos.x, rider.pos.z);
-    const onRun = ra && ra.d < ra.run.hw + 4 ? ra.run : null;
+    const ra = terrain.under ? null : terrain.runAt(rider.pos.x, rider.pos.z);
+    const onRun = terrain.under ? MINE_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : null;
     hud.setRun(onRun);
     if (onRun && rider.state !== 'crash') {
       const last = game.runsVisited[game.runsVisited.length - 1];
@@ -1685,6 +1746,7 @@ function tick(dt, now) {
     const showHint = pushHint.t > 1.2;
     if (showHint) pushHintEl.textContent = input.padName ? 'Left stick up to push along (or climb a hill) · hold LT + left stick to look around' : 'Hold ↑ to push along (or climb a hill) · hold Shift + arrows to look around';
     pushHintEl.classList.toggle('hidden', !showHint);
+    terrain.under = null;      // (the rest of the frame is about the mountain: other riders, tracks)
   }
 
   else if (game.mode === 'liftwait' || game.mode === 'lift') {
@@ -1732,6 +1794,7 @@ function tick(dt, now) {
   }
   updateParticles(dt);
   updatePowder(dt);
+  updateMine(dt);
   // shadow box follows the rider (or the replay)
   const focus = replayer.active ? replayer.pos : rider.pos;
   sun.position.copy(focus).add(SUN_OFFSET);

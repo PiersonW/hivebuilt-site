@@ -324,6 +324,8 @@ export class Chairlift {
       this.chairs.push(c);
     }
     this._tmpP = new THREE.Vector3(); this._tmpD = new THREE.Vector3();
+    // the solid part of a chair (seat, back, footrest) in chair space, and where its hanger comes down
+    this.chairBox = { x0: -0.8, x1: 0.8, y0: -HANG - 0.55, y1: -HANG + 0.75, z0: -0.6, z1: 0.45, hx: 0, hz: 0.32 };
     loadLiftArt().then(art => this._useArt(art)).catch(e => console.warn('lift models failed to load; keeping simple lift', e));
   }
 
@@ -337,6 +339,9 @@ export class Chairlift {
       m.position.x = t.x; m.position.z = t.z;
       g.add(m); this._towerObjs.push(m);
     }
+    if (!art.chairGeo.boundingBox) art.chairGeo.computeBoundingBox();
+    const bb = art.chairGeo.boundingBox;
+    Object.assign(this.chairBox, { x0: bb.min.x, x1: bb.max.x, y0: bb.min.y, y1: Math.min(bb.max.y, -HANG + 0.9), z0: bb.min.z, z1: bb.max.z, hx: 0, hz: 0 });
     for (const c of this.chairs) {
       for (const o of [...c.children]) if (o.userData.chairPart) c.remove(o);    // (keep anyone sitting on it)
       const m = new THREE.Mesh(art.chairGeo, art.chairMat); m.castShadow = true; m.userData.chairPart = true;
@@ -383,6 +388,38 @@ export class Chairlift {
       c.position.copy(this._tmpP);
       c.rotation.y = Math.atan2(-this._tmpD.x, -this._tmpD.z);
     }
+  }
+
+  // Is a rider standing at p (feet) inside one of the chairs? -> { i, px, pz (push out), nx, nz, vx, vz (chair velocity) } or null.
+  // The chair is a box in its own space (x across, y up from the grip, z back) plus its hanger.
+  chairHit(p) {
+    const ld = this.laneCoords(p.x, p.z);
+    if (ld.d < -12 || ld.d > this.length + 12 || Math.abs(ld.l) > WHEEL_R + 3) return null;
+    const B = this.chairBox, R = 0.35;
+    for (let i = 0; i < this.chairs.length; i++) {
+      const c = this.chairs[i], cp = c.position;
+      const dx = p.x - cp.x, dz = p.z - cp.z;
+      if (dx * dx + dz * dz > 9) continue;
+      const lo = p.y + 0.15 - cp.y, hi = p.y + 1.6 - cp.y;          // the rider's body, from the grip
+      if (hi < B.y0 || lo > 0) continue;
+      const a = c.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
+      const lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;
+      let inSeat = hi > B.y0 && lo < B.y1 && lx > B.x0 - R && lx < B.x1 + R && lz > B.z0 - R && lz < B.z1 + R;
+      const inHanger = lo < 0 && hi > B.y1 && Math.abs(lx - B.hx) < 0.25 + R && Math.abs(lz - B.hz) < 0.25 + R;
+      if (!inSeat && !inHanger) continue;
+      // push out the shortest way across or along the chair
+      let ox, oz;
+      if (inSeat) {
+        const px0 = (B.x0 - R) - lx, px1 = (B.x1 + R) - lx, pz0 = (B.z0 - R) - lz, pz1 = (B.z1 + R) - lz;
+        const m = Math.min(-px0, px1, -pz0, pz1);
+        ox = m === -px0 ? px0 : m === px1 ? px1 : 0; oz = m === -pz0 ? pz0 : m === pz1 ? pz1 : 0;
+      } else { const hx = lx - B.hx, hz = lz - B.hz, l = Math.hypot(hx, hz) || 1, need = 0.25 + R - l; ox = hx / l * need; oz = hz / l * need; }
+      const px = ox * ca + oz * sa, pz = -ox * sa + oz * ca, pl = Math.hypot(px, pz) || 1;
+      const u = this.chairU(i), sp = this.speedAt(u);
+      this._pointAt(u, this._tmpP, this._tmpD);
+      return { i, px, pz, nx: px / pl, nz: pz / pl, vx: this._tmpD.x * sp, vz: this._tmpD.z * sp };
+    }
+    return null;
   }
 
   chairU(i) { return this._uAtTime(this.clock + i * this.period / this.chairs.length); }

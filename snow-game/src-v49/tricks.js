@@ -1,6 +1,7 @@
 // Trick tracking and scoring for one jump at a time.
 
 export const PHANTOM_NAME = 'Phantom Flip';  // board leaves the feet, flips, comes back
+export const CABLE = 'Chairlift Cable Grind';
 
 const SPIN_PTS = { 180: 100, 360: 250, 540: 450, 720: 700, 900: 1000, 1080: 1400, 1260: 1800, 1440: 2300 };
 
@@ -43,7 +44,13 @@ export class TrickTracker {
       const pre = flips === 2 ? 'Double ' : flips === 3 ? 'Triple ' : flips > 3 ? `${flips}x ` : '';
       out.push({ name: pre + dir, pts: 500 * flips + (flips > 1 ? 300 * (flips - 1) : 0) });
     }
-    for (const [g, t] of this.grinds) if (t > 0.15) out.push({ name: g, pts: Math.round(200 + 260 * Math.min(t, 4)) });
+    for (const [g, t] of this.grinds) {
+      if (t <= 0.15) continue;
+      // the chairlift cable is the hardest grind on the mountain: big points, and they keep climbing (faster
+      // and faster) the longer you stay on, with no cap
+      if (g === CABLE) out.push({ name: `${g} ${t.toFixed(1)}s`, pts: Math.round(1500 + 1200 * t + 120 * t * t) });
+      else out.push({ name: g, pts: Math.round(200 + 260 * Math.min(t, 4)) });
+    }
     if (spinDeg >= 180) out.push({ name: `${spinDeg}`, pts: SPIN_PTS[spinDeg] || (2300 + (spinDeg - 1440) * 4) });
     for (const g of this.grabOrder) {
       const t = this.grabs.get(g);

@@ -77,9 +77,10 @@ export class SnowTracks {
 
   // one rider, every frame
   mark(id, r) {
-    const on = r.state === 'ride' && !r.climbing && r.root.visible !== false;
+    let on = r.state === 'ride' && !r.climbing && r.root.visible !== false;
     const p = r.root.position;
     let s = this.strands.get(id);
+    if (on && this.T.mine && this.T.mine.locate(p)) on = false;     // (no snow in the mine)
     if (!on) { if (s) s.has = false; return; }
     if (!s) { s = { has: false, x: 0, z: 0, px: 0, pz: 0, w: 0, k: 0, v: 0 }; this.strands.set(id, s); }
     if (!s.has) { s.x = p.x; s.z = p.z; s.has = true; s.w = 0; return; }

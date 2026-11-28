@@ -143,7 +143,10 @@ export class Replayer {
       d.normalize();
       want = target.clone().addScaledVector(d, -6.5); want.y += 2;
     }
-    want.y = Math.max(want.y, terrain.heightAt(want.x, want.z) + 0.8);
+    // in the mine: keep the camera inside the tunnel
+    const M = terrain.mine, U = M && M.locate(this.pos);
+    if (U) { terrain.under = U; want.y = Math.max(want.y, terrain.heightAt(want.x, want.z) + 0.8); terrain.under = null; M.clampCamera(want, this.pos); }
+    else want.y = Math.max(want.y, terrain.heightAt(want.x, want.z) + 0.8);
     camera.position.lerp(want, this.camMode === 'orbit' ? 1 : 1 - Math.exp(-6 * dt));
     camera.lookAt(target);
   }
