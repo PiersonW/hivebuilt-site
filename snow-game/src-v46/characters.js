@@ -15,7 +15,7 @@ export const CHARACTERS = [
   { id: 'glacier',   name: 'Glacier',   model: M('angular_male_glacier'),     jacket: 0x245fc1, pants: 0x606d7e, hat: 'helmet', hatColor: 0xaabac8, skin: 0xd1a481, board: 0x1a4a99, top: 0xcbd6e1, accent: 0xcbd6e1, glove: 0x22262c, lens: 0x447da8 },
   { id: 'solstice',  name: 'Solstice',  model: M('angular_female_solstice'),  jacket: 0xd7a029, pants: 0x26292f, hat: 'helmet', hatColor: 0x686c73, skin: 0xd1a481, board: 0xab7f1e, top: 0xe6e1d7, accent: 0xe6e1d7, glove: 0x22262c, lens: 0xd99336 },
   { id: 'timber',    name: 'Timber',    model: M('angular_male_timber'),      jacket: 0x34543d, pants: 0xb39b74, hat: 'helmet', hatColor: 0x24282b, skin: 0xd1a481, board: 0x27412f, top: 0xd6c5a4, accent: 0xd6c5a4, glove: 0x22262c, lens: 0xd99336 },
-  { id: 'frost',     name: 'Frost',     model: M('angular_female_frost'),     jacket: 0x80b6a5, pants: 0x31505b, hat: 'helmet', hatColor: 0xf2f3f4, skin: 0xd1a481, board: 0x659083, top: 0xe5dfcf, accent: 0xe5dfcf, glove: 0x22262c, lens: 0x258ac1 },
+  { id: 'frost',     name: 'Frost',     model: M('frost'),                    jacket: 0x8fae94, pants: 0x2f5552, hat: 'helmet', hatColor: 0xf2f3f4, skin: 0xd1a481, board: 0x659083, top: 0xe5dfcf, accent: 0xe5dfcf, glove: 0x22262c, lens: 0x258ac1 },
 ];
 // earlier riders (saved picks, or friends on an old page): the closest current one
 const OLD = { alpine: 'avalanche', berry: 'ember', lavender: 'aurora', teal: 'summit', sunset: 'solstice', forest: 'timber', mint: 'frost',
