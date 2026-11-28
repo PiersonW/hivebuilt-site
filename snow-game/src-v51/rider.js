@@ -234,10 +234,10 @@ export class Rider {
     const climbing = this.state === 'ride' && this.climbing;
     const cp = this.climbPhase || 0;
     if (climbing && !ski) {
-      // crouched (knees bent, well off the snow), folded forward at the hips with both hands on the snow
-      // up the hill; the board hops up as you push off your hands
-      const hop = Math.max(0, Math.sin(2 * Math.PI * (cp - 0.15)));
-      hipH = 0.88 - 0.04 * hop; lean = 1.5; boardLift = 0.12 * hop;
+      // standing up straight, hopping the board up the hill: knees bend to load, spring up (board off
+      // the snow), and bend again to land
+      const air = Math.max(0, Math.sin(2 * Math.PI * cp)), load = Math.max(0, -Math.sin(2 * Math.PI * cp));
+      hipH = 0.9 - 0.24 * load - 0.06 * air * air; lean = 0.1 + 0.18 * load; boardLift = 0.3 * air;
     }
     if (climbing && ski) { hipH = 0.86; lean = 0.22; }
     if (phantom) { hipH = 0.85; lean = 0.25; feetLift = 0.35; }
@@ -445,19 +445,10 @@ export class Rider {
     }
     if (seated) { t[0] = new THREE.Vector3(0.2, 0.62, 0.3); t[1] = new THREE.Vector3(-0.2, 0.62, 0.3); }
     if (climbing && !ski) {
-      // hands planted in the snow up the hill, walking forward each hop
-      // (the snow up the hill is higher than under the board, so the hands sit a little higher)
-      const reach = 0.5 + 0.06 * Math.sin(2 * Math.PI * cp), up = 0.1 + reach * Math.min(0.6, this.climbAlong || 0) * 0.5;
-      t[0] = new THREE.Vector3(0.26, up, reach + (cp < 0.5 ? 0.05 : 0)); t[1] = new THREE.Vector3(-0.26, up, reach + (cp >= 0.5 ? 0.05 : 0));
-      // put them right on the snow: find the snow under each hand and move the hand onto it
-      if (this.terrain && this.state === 'ride') {
-        this.root.updateMatrixWorld(true);
-        for (let i = 0; i < 2; i++) {
-          const w = this.body.localToWorld(t[i].clone());
-          w.y = this.terrain.heightAt(w.x, w.z) + 0.05;
-          t[i].copy(this.body.worldToLocal(w));
-        }
-      }
+      // arms a little out and forward for balance, swinging up with each hop
+      const air = Math.max(0, Math.sin(2 * Math.PI * cp));
+      t[0] = sh[0].clone().add(new THREE.Vector3(0.22, -0.42 + 0.22 * air, 0.22 + 0.1 * air));
+      t[1] = sh[1].clone().add(new THREE.Vector3(-0.22, -0.42 + 0.22 * air, 0.22 + 0.1 * air));
     }
     if (gettingUp && gu < 0.55) {   // hands push off the snow
       t[0] = new THREE.Vector3(0.35, 0.05, 0.35); t[1] = new THREE.Vector3(-0.35, 0.05, 0.35);
@@ -471,7 +462,7 @@ export class Rider {
       t[1] = sh[1].clone().add(new THREE.Vector3(-0.4, 0.3 * Math.cos(w), 0.3 * Math.sin(w)));
     }
     // (a model rider's hands must land on exactly these spots, see skinrig.js)
-    this.handAbs = !!(grab || (climbing && !ski) || (gettingUp && gu < 0.55));
+    this.handAbs = !!(grab || (gettingUp && gu < 0.55));
     this.plantT = Math.max(0, (this.plantT || 0) - dt);
     if (!this.handVel) this.handVel = [new THREE.Vector3(), new THREE.Vector3()];
     for (let i = 0; i < 2; i++) {
@@ -1012,8 +1003,8 @@ export class Rider {
   }
 
   // ---------------- climbing ----------------
-  // Hold up to climb: snowboarders stay strapped in, crouched and folded over facing the hill with their hands
-  // on the snow, hopping the board up;
+  // Hold up to climb: snowboarders stay strapped in, standing tall facing the hill and hopping the board up
+  // (knees bend to load and to land);
   // skiers turn their skis across the hill and side-step. Left/right angle the climb. Down, jump, or reaching
   // the top lets you ride again; let go of up and you just hold your spot.
   _climb(dt, input) {
@@ -1032,7 +1023,7 @@ export class Rider {
     const moving = !!input.up;
     const ski = this.sport === 'ski';
     if (moving) this.climbPhase = (this.climbPhase + dt * (ski ? 1.8 : 1.4)) % 1;
-    const pulse = 1 + 0.9 * Math.sin(2 * Math.PI * this.climbPhase - Math.PI / 2);
+    const pulse = ski ? 1 + 0.9 * Math.sin(2 * Math.PI * this.climbPhase - Math.PI / 2) : 4.7 * Math.max(0, Math.sin(2 * Math.PI * this.climbPhase));   // (snowboard: moves only while hopping)
     const v = moving ? (ski ? 1.8 : 1.5) * pulse / (1 + along * 0.5) : 0;
     const nx = this.pos.x + dx * v * dt, nz = this.pos.z + dz * v * dt;
     if (!W.treeNear(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
