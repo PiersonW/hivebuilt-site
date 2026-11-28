@@ -9,6 +9,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export const TUNE = {
   turnRate: 2.5,          // rad/s at low speed
   turnRateFast: 1.45,     // rad/s at top speed
+  steerIn: 4.5,           // how quickly a turn builds when you press left / right (~0.5 s to full)
+  steerOut: 6,            // how quickly it settles when you let go (~0.4 s)
   tuckTurnMul: 0.55,      // tuck lowers turn grip
   grip: 8.5,              // how fast sideways slide is killed (carve)
   tuckGrip: 5.0,
@@ -92,6 +94,7 @@ export class Rider {
     this.crouch = 0;
     this.charge = 0;
     this.lean = 0;
+    this.steerS = 0;            // smoothed steering (see TUNE.steerIn / steerOut)
     this.brakeAmt = 0;
     this.airYaw = 0; this.flip = 0; this.flipVel = 0; this.spinVel = 0;
     this.flipAxis = new THREE.Vector3(1, 0, 0);
@@ -501,7 +504,7 @@ export class Rider {
     this.vel.set(Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(3);
     this.state = 'ride'; this.switch = false;
     this.flip = 0; this.flipVel = 0; this.spinVel = 0; this.grab = null; this.phantomT = -1;
-    this.crouch = 0; this.charge = 0; this.lean = 0; this.brakeAmt = 0;
+    this.crouch = 0; this.charge = 0; this.lean = 0; this.steerS = 0; this.brakeAmt = 0;
     this.getupT = -1; this.rail = null; this.boardslide = 0; this.pipeAir = false; this.standT = 1;
     if (this.wingMesh && this.wingMesh.visible) { this._wings(false); this._orientBody(); }   // restarted mid-flight
     this.climbing = false; this._resetSkiSteps();
@@ -602,9 +605,13 @@ export class Rider {
     if (tuck) rate *= T.tuckTurnMul;
     if (brake) rate *= 1.3;
     // holding the grind button sets you up for a rail: arrows pick the boardslide side instead of steering
-    const steerIn = input.grind ? 0 : input.steer;
-    this.yaw += steerIn * rate * dt;
-    this.lean = damp(this.lean, input.steer * (0.25 + 0.45 * k) * (brake ? 0.4 : 1), 8, dt);
+    const steerWant = input.grind ? 0 : input.steer;
+    // ease into and out of turns: the keys are on / off, so the turn builds up and settles instead of snapping
+    const building = Math.abs(steerWant) > Math.abs(this.steerS) || Math.sign(steerWant) === -Math.sign(this.steerS);
+    this.steerS = damp(this.steerS, steerWant, building ? T.steerIn : T.steerOut, dt);
+    if (Math.abs(this.steerS) < 1e-3 && !steerWant) this.steerS = 0;
+    this.yaw += this.steerS * rate * dt;
+    this.lean = damp(this.lean, (input.grind ? input.steer : this.steerS) * (0.25 + 0.45 * k) * (brake ? 0.4 : 1), 6, dt);
     // which edge are we on? turning toward the side you face = toe edge
     const faceSign = (this.regular ? 1 : -1) * (this.switch ? -1 : 1);
     if (!brake && Math.abs(this.lean) > 0.06) this.edge = Math.sign(this.lean) === faceSign ? 1 : -1;
