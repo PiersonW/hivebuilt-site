@@ -775,7 +775,7 @@ export class Terrain {
     this.bakedUniforms = { shadowTex: { value: blank }, shadowArea: { value: new THREE.Vector4(WORLD.x0, WORLD.zTop, 1, 1) }, rockMap: { value: this.rockTex } };
     const U = this.bakedUniforms;
     const MC = this.mine.portalCutters();
-    U.mcA = { value: MC.A }; U.mcB = { value: MC.B }; U.mcC = { value: MC.C };
+    U.mcA = { value: MC.A }; U.mcB = { value: MC.B }; U.mcC = { value: MC.C }; U.mcD = { value: MC.D };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 shadowArea;\nvarying vec2 vBakedUv;\nattribute float groomed;\nvarying float vGroom;\nvarying vec3 vSnowW;\nattribute float rocky;\nvarying float vRocky;\nvarying vec3 vWN;')
@@ -787,12 +787,12 @@ for (int k = 0; k < 2; k++) {
   float u = q.x * mcB[k].x + q.z * mcB[k].y;
   if (u < 0.0 || u > mcA[k].w) continue;
   float v = -q.x * mcB[k].y + q.z * mcB[k].x, w = q.y + mcB[k].z * u, hw = mcB[k].w;
-  if (w < -2.5) continue;
+  if (w < (u < mcD[k].x ? mcD[k].y : mcD[k].z)) continue;     // (the snow you ride in on stays)
   float hlf;
   if (u >= mcC[k].z && u <= mcC[k].w) hlf = hw + 0.3;
   else { if (w > mcC[k].x) continue; float wh = mcC[k].y; hlf = w < wh ? hw : hw * sqrt(max(0.0, 1.0 - pow((w - wh) / (mcC[k].x - wh), 2.0))); }
   if (abs(v) < hlf) discard;
-}`).replace('#include <common>', '#include <common>\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
+}`).replace('#include <common>', '#include <common>\nuniform vec4 mcD[2];\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 // bare rock on the steep faces: a rock photo projected from three sides so cliffs don't look stretched
 if (vRocky > 0.01) {
@@ -1307,6 +1307,13 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       const v = r() < 0.035 ? 5 : Math.floor(r() * 5);
       const size = 0.55 + Math.pow(r(), 1.4) * 1.3 + 0.2 * smoothstep(300, 1200, s);
       const sy = size * (0.82 + r() * 0.4), sxz = size * (0.8 + r() * 0.4);
+      const key = `${Math.floor((tx - this.x0) / 192)},${Math.floor((this.z0 - tz) / 192)}`;
+      if (!byChunk.has(key)) byChunk.set(key, []);
+      byChunk.get(key).push([tx, tz, v, sxz, sy, r() * 6.28, r()]);
+    }
+    // a thick stand of trees hiding the way into The Mines
+    for (const [tx, tz] of this.mine.treeSpots(r)) {
+      const v = Math.floor(r() * 5), size = 0.85 + r() * 0.9, sy = size * (0.85 + r() * 0.35), sxz = size * (0.85 + r() * 0.3);
       const key = `${Math.floor((tx - this.x0) / 192)},${Math.floor((this.z0 - tz) / 192)}`;
       if (!byChunk.has(key)) byChunk.set(key, []);
       byChunk.get(key).push([tx, tz, v, sxz, sy, r() * 6.28, r()]);

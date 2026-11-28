@@ -234,9 +234,10 @@ export class Rider {
     const climbing = this.state === 'ride' && this.climbing;
     const cp = this.climbPhase || 0;
     if (climbing && !ski) {
-      // on the knees, leaning into the hill; the board hops up as you push off your hands
+      // crouched (knees bent, well off the snow), folded forward at the hips with both hands on the snow
+      // up the hill; the board hops up as you push off your hands
       const hop = Math.max(0, Math.sin(2 * Math.PI * (cp - 0.15)));
-      hipH = 0.5 - 0.06 * hop; lean = 0.85; boardLift = 0.16 * hop;
+      hipH = 0.88 - 0.04 * hop; lean = 1.5; boardLift = 0.12 * hop;
     }
     if (climbing && ski) { hipH = 0.86; lean = 0.22; }
     if (phantom) { hipH = 0.85; lean = 0.25; feetLift = 0.35; }
@@ -445,8 +446,18 @@ export class Rider {
     if (seated) { t[0] = new THREE.Vector3(0.2, 0.62, 0.3); t[1] = new THREE.Vector3(-0.2, 0.62, 0.3); }
     if (climbing && !ski) {
       // hands planted in the snow up the hill, walking forward each hop
-      const reach = 0.42 + 0.12 * Math.sin(2 * Math.PI * cp);
-      t[0] = new THREE.Vector3(0.28, 0.1, reach + (cp < 0.5 ? 0.06 : 0)); t[1] = new THREE.Vector3(-0.28, 0.1, reach + (cp >= 0.5 ? 0.06 : 0));
+      // (the snow up the hill is higher than under the board, so the hands sit a little higher)
+      const reach = 0.5 + 0.06 * Math.sin(2 * Math.PI * cp), up = 0.1 + reach * Math.min(0.6, this.climbAlong || 0) * 0.5;
+      t[0] = new THREE.Vector3(0.26, up, reach + (cp < 0.5 ? 0.05 : 0)); t[1] = new THREE.Vector3(-0.26, up, reach + (cp >= 0.5 ? 0.05 : 0));
+      // put them right on the snow: find the snow under each hand and move the hand onto it
+      if (this.terrain && this.state === 'ride') {
+        this.root.updateMatrixWorld(true);
+        for (let i = 0; i < 2; i++) {
+          const w = this.body.localToWorld(t[i].clone());
+          w.y = this.terrain.heightAt(w.x, w.z) + 0.05;
+          t[i].copy(this.body.worldToLocal(w));
+        }
+      }
     }
     if (gettingUp && gu < 0.55) {   // hands push off the snow
       t[0] = new THREE.Vector3(0.35, 0.05, 0.35); t[1] = new THREE.Vector3(-0.35, 0.05, 0.35);
@@ -1001,7 +1012,8 @@ export class Rider {
   }
 
   // ---------------- climbing ----------------
-  // Hold up to climb: snowboarders stay strapped in, on their knees facing the hill, hopping the board up;
+  // Hold up to climb: snowboarders stay strapped in, crouched and folded over facing the hill with their hands
+  // on the snow, hopping the board up;
   // skiers turn their skis across the hill and side-step. Left/right angle the climb. Down, jump, or reaching
   // the top lets you ride again; let go of up and you just hold your spot.
   _climb(dt, input) {
@@ -1016,6 +1028,7 @@ export class Rider {
       this._resetSkiSteps();
       return;
     }
+    this.climbAlong = along;
     const moving = !!input.up;
     const ski = this.sport === 'ski';
     if (moving) this.climbPhase = (this.climbPhase + dt * (ski ? 1.8 : 1.4)) % 1;

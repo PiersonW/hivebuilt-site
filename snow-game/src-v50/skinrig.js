@@ -253,6 +253,25 @@ class SkinRig {
     this._set('Head', t.qHead, t.qN);
     // forward kinematics down to the chest
     const pChest = t.pChest.copy(R.Spine).applyQuaternion(t.qH).add(t.H).add(t.pB.copy(R.Chest).applyQuaternion(t.qS));
+    // climbing on hands and board: the model's shorter arms reach the snow by folding further at the hips
+    // (the chest tips forward) rather than sinking into a squat
+    if (r.climbing && r.handAbs) {
+      const armReach = (this.armL[0] + this.armL[1]) * 0.97;
+      for (let it = 0; it < 8; it++) {
+        let over = 0;
+        for (let i = 0; i < 2; i++) {
+          const S = SIDES[i];
+          const pArm = t.E.copy(R[S + 'Shoulder']).add(R[S + 'Arm']).applyQuaternion(t.qC).add(pChest);
+          over = Math.max(over, t.tmp2.subVectors(t.hand[i], pArm).length() - armReach);
+        }
+        if (over <= 0.005) break;
+        t.q3.setFromAxisAngle(t.left, Math.min(0.12, over * 1.5));
+        t.qC.premultiply(t.q3); t.qS.slerpQuaternions(t.qH, t.qC, 0.5);
+        pChest.copy(R.Spine).applyQuaternion(t.qH).add(t.H).add(t.pB.copy(R.Chest).applyQuaternion(t.qS));
+      }
+      t.qN.slerpQuaternions(t.qC, t.qHead, 0.5);
+      this._set('Spine', t.qS, t.qH); this._set('Chest', t.qC, t.qS); this._set('Neck', t.qN, t.qC); this._set('Head', t.qHead, t.qN);
+    }
     // a grab the model's shorter arms can't reach: fold the body down toward it (up to 50 cm) until it can
     if (r.handAbs) {
       let over = 0;
@@ -263,7 +282,7 @@ class SkinRig {
         if (o > over) { over = o; t.fwd.copy(d).normalize(); }
       }
       if (over > 0) {
-        over = Math.min(over, 0.5 / s);
+        over = Math.min(over, (r.climbing ? 0.1 : 0.5) / s);       // (climbing: stay up on your legs, arms reach down)
         t.H.addScaledVector(t.fwd, over); pChest.addScaledVector(t.fwd, over);
         this._hips(t.H);
       }

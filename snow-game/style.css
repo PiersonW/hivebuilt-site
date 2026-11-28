@@ -345,3 +345,9 @@ body.touch .lb-hints { display: none; }
 .fmark .fm-arrow { display: none; font-size: 11px; color: #ffd75a; }
 .fmark.edge .fm-arrow { display: inline-block; }
 .fmark.it { background: rgba(214, 40, 40, 0.88); }
+
+/* The Mines: run clock */
+#mine-clock { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(60, 36, 14, 0.82); color: #ffd98a;
+  font: bold 22px/1 'Trebuchet MS', sans-serif; padding: 8px 16px; border-radius: 10px; pointer-events: none; z-index: 5; border: 1px solid rgba(255, 190, 90, 0.4); }
+#mine-clock small { font-size: 13px; font-weight: normal; opacity: 0.85; margin-left: 10px; color: #f3e3c0; }
+#mine-clock.hidden { display: none; }

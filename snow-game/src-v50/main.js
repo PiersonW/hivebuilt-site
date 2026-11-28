@@ -159,11 +159,14 @@ const MINE_RUN = { id: 'mines', name: 'The Mines', diff: 'black' };
 const mineLight = new THREE.PointLight(0xffa04a, 0, 26, 1.7);      // torchlight on you underground
 scene.add(mineLight);
 const smoothstepK = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let mineBest = 0;
+try { mineBest = +localStorage.getItem('snowMineBest') || 0; } catch {}
+const mineClockEl = document.createElement('div'); mineClockEl.id = 'mine-clock'; mineClockEl.className = 'hidden'; document.body.appendChild(mineClockEl);
 let envBase = null, bgBase = null, relicsFound = new Set(), restrictedT = 0;
 try { relicsFound = new Set(JSON.parse(localStorage.getItem('snowRelics') || '[]')); } catch {}
 function updateMine(dt) {
   const run = game.mode === 'run' && !replayer.active;
-  const evs = mine.update(dt, camera, rider, run);
+  const evs = mine.update(dt, camera, rider, run, game.paused);
   // underground: the sun and sky fade out and the torches take over
   const k = mine.dark;
   if (k < 0.002 || envBase === null) envBase = scene.environmentIntensity;
@@ -194,14 +197,22 @@ function updateMine(dt) {
       hud.popup(ev.name, ev.pts);
     } else if (ev.type === 'respawn') {
       chase.snap(rider);
+    } else if (ev.type === 'enter') {
+      if (mineBest) hud.popup(`⛏ The Mines · record ${fmtTime(mineBest)}`, 0);
     } else if (ev.type === 'through') {
-      hud.popup('⛏ Made it through The Mines!', 3000);
+      const rec = !mineBest || ev.time < mineBest;
+      if (rec) { mineBest = ev.time; try { localStorage.setItem('snowMineBest', String(ev.time)); } catch {} }
+      hud.popup(`⛏ Through The Mines in ${fmtTime(ev.time)}${rec ? ' <small>new record!</small>' : `<span class="pts">record ${fmtTime(mineBest)}</span>`}`, 3000);
       game.score += 3000;
       ach.unlock('mines');
     }
   }
+  // the clock while you're in the mine
+  const showClock = run && mine.entered;
+  mineClockEl.classList.toggle('hidden', !showClock);
+  if (showClock) { const h = `⛏ ${fmtTime(mine.clock)}${mineBest ? `<small>record ${fmtTime(mineBest)}</small>` : ''}`; if (mineClockEl.innerHTML !== h) mineClockEl.innerHTML = h; }
   // riding into the restricted area
-  const nearIn = mine.nearOpen(rider.pos.x, rider.pos.z, 30) && !terrain.under;
+  const nearIn = mine.nearEntrance(rider.pos.x, rider.pos.z, 45) && !terrain.under;
   restrictedT = nearIn ? restrictedT + dt : 0;
   if (nearIn && restrictedT > 0 && restrictedT <= dt + 1e-6 && !game.saidRestricted) { game.saidRestricted = true; hud.popup('⚠ Restricted area', 0, true); }
 }

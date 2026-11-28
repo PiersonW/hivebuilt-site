@@ -108,7 +108,8 @@ class Corridor {
   H(s) {
     let h = this._zoneK(s, 3, this.H0);
     // shafts open into a taller chamber so there's room to fly
-    for (const g of this.gaps) h = Math.max(h, lerp(h, this.H0 + 5, smoothstep(g.s - 22, g.s - 8, s) * (1 - smoothstep(g.s + g.w + 8, g.s + g.w + 22, s))));
+    // (tall: room for a big pop off the kicker all the way to the landing)
+    for (const g of this.gaps) h = Math.max(h, lerp(h, this.H0 + 11, smoothstep(g.s - 28, g.s - 10, s) * (1 - smoothstep(g.s + g.w + 26, g.s + g.w + 46, s))));
     return h;
   }
   wallH(s) { return 0.56 * this.H(s); }
@@ -188,9 +189,11 @@ export class Mine {
     for (let i = 1; i < n; i++) c.f[i] = c.f[i - 1] - (base + extra((i - 0.5) * c.ds)) * c.ds;
     // where the open cutting ends (going in) and starts again (coming out)
     const need = (i) => nat[i] - c.f[i] - c.H(i * c.ds) - 1.2;
-    let i0 = 0; while (i0 < n - 1 && need(i0) < 0) i0++;
+    let i0 = 0;
     let i1 = n - 1; while (i1 > 0 && need(i1) < 0) i1--;
-    c.sIn = i0 * c.ds; c.sOut = i1 * c.ds;
+    // the way in has no cutting: the mouth is in the uphill face of a rock knoll on the snow (see carve)
+    c.sIn = 0; c.sOut = i1 * c.ds;
+    i0 = Math.round(70 / c.ds);
     // how deep the rock is over the roof (for checking)
     let minCover = 1e9, at = 0;
     for (let i = i0 + 3; i < i1 - 3; i++) { const v = need(i); if (v < minCover) { minCover = v; at = i * c.ds; } }
@@ -318,13 +321,17 @@ export class Mine {
     return null;
   }
 
-  // the open cutting (for keeping trees, rocks and signs out of it)
+  // the open cutting at the way out, and the lane and mouth at the way in (kept clear of trees and rocks)
   nearOpen(x, z, m = 0) {
     for (const q of this._near(x, z)) if (q.c.open(q.s) && Math.abs(q.lat) < q.c.hw(q.s) + 8 + m) return true;
-    const e = this.main;
-    for (const s of [0, e.L]) { const [px, pz] = e.point(s); if (Math.hypot(x - px, z - pz) < 14 + m) return true; }
-    return false;
+    const e = this.entranceUV(x, z);
+    if (e.u > -75 && e.u < 6 && Math.abs(e.v - this.laneV(e.u)) < 3.5 + m) return true;
+    const [px, pz] = this.main.point(this.main.L);
+    return Math.hypot(x - px, z - pz) < 14 + m;
   }
+
+  // up on the snow near the way in (for the "restricted area" warning)
+  nearEntrance(x, z, r = 40) { const e = this.entranceUV(x, z); return e.u > -r && e.u < 4 && Math.abs(e.v) < r; }
 
   // Walls, roof and shafts. Called after the rider has moved (while the rider is in the mine).
   collide(r) {
@@ -400,16 +407,43 @@ export class Mine {
   carve() {
     const T = this.T, W = T.cols + 1;
     const c = this.main;
-    for (const [s0, s1] of [[0, c.sIn + 4], [c.sOut - 4, c.L]]) {
+    // the way in: a rocky knoll on the slope, tall enough to roof the first stretch of tunnel, with the mouth
+    // in its uphill face. You ride up to it on plain snow.
+    const [ox, oz] = c.point(0), [tx, tz] = c.dir(0), nx = -tz, nz = tx;
+    const k0 = Math.max(0, Math.floor((ox - 70 - T.x0) / 3)), k1 = Math.min(T.cols, Math.ceil((ox + 70 - T.x0) / 3));
+    const j0 = Math.max(0, Math.floor((T.z0 - oz - 90) / 3)), j1 = Math.min(T.rows, Math.ceil((T.z0 - oz + 90) / 3));
+    const need = (u) => Math.max(0, c.nominal(u) + c.H(u) + 3.2 - T.terrainHeight(...c.point(u)));
+    const prof = []; for (let u = 0; u <= 90; u++) prof.push(need(u));
+    this.knollLen = prof.findIndex((v, i) => i > 5 && v <= 0.01); if (this.knollLen < 0) this.knollLen = 90;
+    const add = new Float32Array((k1 - k0 + 1) * (j1 - j0 + 1));
+    for (let j = j0; j <= j1; j++) for (let i = k0; i <= k1; i++) {
+      const x = T.x0 + i * 3, z = T.z0 - j * 3, u = (x - ox) * tx + (z - oz) * tz, v = (x - ox) * nx + (z - oz) * nz;
+      if (u < -6 || u > this.knollLen + 30) continue;
+      const hw = c.hw(Math.max(0, u)), av = Math.abs(v);
+      // (keep the snow in front of and just inside the mouth as it is, so you ride straight in)
+      if (av < hw + 1.5 && u < 3.5) continue;
+      const m = prof[Math.max(0, Math.min(90, Math.round(u)))] || 0;
+      const top = Math.max(m, prof[0] * (1 - smoothstep(-1, this.knollLen + 20, u)));
+      const face = smoothstep(-5, -1, u);
+      const side = 1 - smoothstep(hw + 2.5, hw + 4 + top * 1.1, av);
+      const rough = 0.85 + 0.3 * fbm(x / 9, z / 9, 2);
+      add[(j - j0) * (k1 - k0 + 1) + (i - k0)] = top * face * side * rough;
+    }
+    for (let j = j0; j <= j1; j++) for (let i = k0; i <= k1; i++) {
+      const a = add[(j - j0) * (k1 - k0 + 1) + (i - k0)];
+      if (a > 0) T.H[j * W + i] += a;
+    }
+    // the way out: a short cutting down to the bowl floor
+    for (const [s0, s1] of [[c.sOut - 4, c.L]]) {
       for (let s = s0; s <= s1; s += 1) {
         const [px, pz] = c.point(s), hw = c.hw(s), f = c.nominal(s);
         const R2 = hw + 22;
         const i0 = Math.max(0, Math.floor((px - R2 - T.x0) / 3)), i1 = Math.min(T.cols, Math.ceil((px + R2 - T.x0) / 3));
-        const j0 = Math.max(0, Math.floor((T.z0 - pz - R2) / 3)), j1 = Math.min(T.rows, Math.ceil((T.z0 - pz + R2) / 3));
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const jj0 = Math.max(0, Math.floor((T.z0 - pz - R2) / 3)), jj1 = Math.min(T.rows, Math.ceil((T.z0 - pz + R2) / 3));
+        for (let j = jj0; j <= jj1; j++) for (let i = i0; i <= i1; i++) {
           const x = T.x0 + i * 3, z = T.z0 - j * 3, q = this._project(c, x, z, Math.round(s / c.ds));
           if (Math.abs(q.s - s) > 0.6 || q.beyond || q.s < 0.3 || q.s > c.L - 0.3) continue;
-          const a = Math.abs(q.lat), ends = smoothstep(0, 8, Math.min(q.s, c.L - q.s));    // (meets the snow smoothly at both ends)
+          const a = Math.abs(q.lat), ends = smoothstep(0, 8, Math.min(q.s, c.L - q.s));    // (meets the snow smoothly at the end)
           const want = a <= hw + 0.6 ? f - 1.4 * ends : f + Math.min(OPEN_WALL - 0.3, T.H[j * W + i] - f) * ends + (a - hw - 0.6) * 1.6;
           const k = j * W + i;
           if (want < T.H[k]) T.H[k] = want;
@@ -418,6 +452,31 @@ export class Mine {
       }
     }
   }
+
+  // where the way in is: u metres along the tunnel's first direction from the mouth (negative = up the
+  // slope in front of it), v across
+  entranceUV(x, z) {
+    const c = this.main, [ox, oz] = c.point(0), [tx, tz] = c.dir(0);
+    return { u: (x - ox) * tx + (z - oz) * tz, v: -(x - ox) * tz + (z - oz) * tx };
+  }
+
+  // the trees round the way in: a thick stand up the slope from the mouth with a narrow lane through it
+  // (and some round the knoll). -> [[x, z], ...]
+  treeSpots(rr) {
+    const out = [], c = this.main, [ox, oz] = c.point(0), [tx, tz] = c.dir(0), nx = -tz, nz = tx;
+    for (let k = 0; k < 900 && out.length < 150; k++) {
+      const u = -70 + rr() * (this.knollLen + 95), v = (rr() * 2 - 1) * 55;
+      const lane = this.laneV(u);
+      if (u < 6 && Math.abs(v - lane) < 4.2) continue;                   // the lane
+      if (u > -6 && u < this.knollLen && Math.abs(v) < c.hw(0) + 6) continue;   // not on the knoll's face or top
+      const x = ox + tx * u + nx * v, z = oz + tz * u + nz * v;
+      if (out.some(([a, b]) => Math.hypot(a - x, b - z) < 3.2)) continue;
+      out.push([x, z]);
+    }
+    return out;
+  }
+  // the lane through the trees wiggles a little so you can't see the mouth from up the hill
+  laneV(u) { return u > -4 ? 0 : 5 * Math.sin((u + 4) / 11) * smoothstep(-4, -20, u); }
 
   // ---------------- art ----------------
   build(scene, rockTex) {
@@ -838,56 +897,53 @@ export class Mine {
     }
   }
 
-  // the restricted area on the snow round the way in: fences, warning signs and a broken barricade
+  // the restricted area round the way in: caution tape strung through the trees (across the lane too, you
+  // ride straight through it), warning signs, and tape crossed over the mouth
   _surface() {
     const T = this.T, c = this.main;
-    const pole = new THREE.MeshStandardMaterial({ color: 0x2a2a2a });
-    const tape = new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0x3a1200 });
-    const [tx, tz] = c.dir(0), nx = -tz, nz = tx, [sx, sz] = c.point(0);
-    // fence lines along both sides of the cutting and out round its mouth, with the way in left open
-    const pts = [];
-    for (const sg of [-1, 1]) {
-      const line = [];
-      for (let u = -28; u <= c.sIn + 6; u += 5) { const v = sg * (c.hw(Math.max(0, u)) + 4 + Math.max(0, -u) * 0.5); line.push([sx + tx * u + nx * v, sz + tz * u + nz * v]); }
-      pts.push(line);
-    }
-    for (const line of pts) {
-      for (let k = 0; k < line.length; k++) {
-        const [x, z] = line[k], y = T.heightAt(x, z);
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), pole); p.position.set(x, y + 0.65, z); this.group.add(p);
-        if (k > 0) {
-          const [x0, z0] = line[k - 1], y0 = T.heightAt(x0, z0), l = Math.hypot(x - x0, z - z0);
-          for (const h of [0.6, 1.15]) {
-            const t = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, l), tape);
-            t.position.set((x + x0) / 2, (y + y0) / 2 + h, (z + z0) / 2); t.rotation.y = Math.atan2(x - x0, z - z0); t.rotation.x = -Math.atan2(y - y0, l);
-            this.group.add(t);
-          }
-        }
+    const [ox, oz] = c.point(0), [tx, tz] = c.dir(0), nx = -tz, nz = tx;
+    const P = (u, v) => [ox + tx * u + nx * v, oz + tz * u + nz * v];
+    const post = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
+    const tapeMat = new THREE.MeshStandardMaterial({ map: cautionTex(), side: THREE.DoubleSide, roughness: 0.6, emissive: 0x2a2200 });
+    // a sagging tape between two points (heights above the snow)
+    const tape = (a, b, ha = 1.1, hb = 1.1) => {
+      const ya = T.heightAt(a[0], a[1]) + ha, yb = T.heightAt(b[0], b[1]) + hb, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const N = Math.max(2, Math.ceil(L / 1.5)), pos = [], uv = [], idx = [];
+      for (let k = 0; k <= N; k++) {
+        const t = k / N, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = ya + (yb - ya) * t - Math.sin(Math.PI * t) * L * 0.035;
+        const tw = Math.sin(t * 9 + L) * 0.03;
+        pos.push(x, y + 0.05 + tw, z, x, y - 0.05 - tw, z); uv.push(t * L / 1.2, 1, t * L / 1.2, 0);
+        if (k) { const q = (k - 1) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
       }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      this.group.add(new THREE.Mesh(g, tapeMat));
+    };
+    const stake = (p) => { const y = T.heightAt(p[0], p[1]); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 5), post); m.position.set(p[0], y + 0.7, p[1]); this.group.add(m); };
+    // tape lines across the slope through the trees, each one crossing the lane
+    for (const [u, w] of [[-72, 42], [-44, 30], [-18, 20]]) {
+      const pts = [];
+      for (let v = -w; v <= w + 0.01; v += 6) pts.push(P(u + Math.sin(v * 0.4) * 1.5, v));
+      pts.forEach((p, k) => { stake(p); if (k) tape(pts[k - 1], p, 1.05 + 0.1 * Math.sin(k), 1.05 + 0.1 * Math.sin(k + 1)); });
     }
-    // signs at the mouth of the cutting, facing the way you come down
-    const yawUp = Math.atan2(-tx, -tz);
-    const signs = [[['⚠ RESTRICTED AREA', 'NO SKIERS BEYOND'], -1], [['DANGER', 'ABANDONED MINE'], 1]];
-    for (const [lines, sg] of signs) {
-      const u = -14, v = sg * (c.hw(0) + 5.5), x = sx + tx * u + nx * v, z = sz + tz * u + nz * v, y = T.heightAt(x, z);
-      const b = signBoard(lines, 2.6, 1.1);
-      b.position.set(x, y + 2.1, z); b.rotation.y = yawUp; this.group.add(b);
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), new THREE.MeshStandardMaterial({ color: 0x5a3e26 })); p.position.set(x, y + 1.1, z); this.group.add(p);
-    }
-    // a broken barricade at the top of the cutting: one plank still up on each side, the middle smashed
-    const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 });
-    for (const sg of [-1, 1]) {
-      const v = sg * (c.hw(4) - 1.4), [x, z] = c.point(4, v), y = c.floorAt(4);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.6, 0.2), wood); post.position.set(x, y + 0.8, z); this.group.add(post);
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.22, 0.06), wood); plank.position.set(x - nx * sg * 0.6, y + 1.1, z - nz * sg * 0.6); plank.rotation.y = Math.atan2(tx, tz); plank.rotation.z = sg * 0.35; this.group.add(plank);
-      const x2 = sx + nx * sg * 2, z2 = sz + nz * sg * 2;
-      const broken = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.06), wood); broken.position.set(x2, T.heightAt(x2, z2) + 0.12, z2); broken.rotation.set(-Math.PI / 2, 0, sg); this.group.add(broken);
+    // crossed over the mouth (snapped on one side, hanging)
+    const hw = c.hw(0), wh = c.wallH(0);
+    const mo = (v, h) => { const [x, z] = P(-0.6, v); return [x, z, h]; };
+    const tapeAbs = (a, b) => { const ga = T.heightAt(a[0], a[1]), gb = T.heightAt(b[0], b[1]); tape([a[0], a[1]], [b[0], b[1]], a[2] + c.nominal(0) - ga, b[2] + c.nominal(0) - gb); };
+    tapeAbs(mo(-hw + 0.4, wh), mo(hw - 0.4, 0.6));
+    tapeAbs(mo(hw - 0.4, wh), mo(0.5, 0.15));
+    // signs: at the outer tape, beside the lane, and at the mouth
+    const signs = [[['⚠ RESTRICTED AREA', 'KEEP OUT'], P(-73, this.laneV(-73) + 7)], [['CAUTION', 'NO SKIERS BEYOND'], P(-45, this.laneV(-45) - 6.5)], [['DANGER', 'ABANDONED MINE'], P(-6, hw + 3)]];
+    for (const [lines, [x, z]] of signs) {
+      const y = T.heightAt(x, z), b = signBoard(lines, 2.4, 1.0);
+      b.position.set(x, y + 1.9, z); b.rotation.y = Math.atan2(-tx, -tz); this.group.add(b);
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.0, 0.12), new THREE.MeshStandardMaterial({ color: 0x5a3e26 })); p.position.set(x, y + 1.0, z); this.group.add(p);
     }
   }
 
   // ---------------- every frame ----------------
   // camera: where you're looking from; rider: the player (or null); run: true while riding (relics count)
-  update(dt, camera, rider, run) {
+  update(dt, camera, rider, run, paused = false) {
+    if (paused) dt = 0;
     this.time += dt;
     if (!this.uniforms) return this.events.splice(0);
     const U = this.uniforms;
@@ -916,11 +972,16 @@ export class Mine {
         if (d < 1.9) { r.got = true; this.events.push({ type: 'relic', relic: r }); }
       }
     }
-    // rode all the way through
+    // the run through: the clock starts at the mouth and stops when you come out on the backside
     if (run && rider) {
       const P = this.locate(rider.pos);
-      if (P && P.c === this.main && P.s < this.main.sIn + 20) this.entered = true;
-      if (P && P.c === this.main && P.s > this.main.sOut && this.entered) { this.entered = false; this.events.push({ type: 'through' }); }
+      if (P && P.c === this.main && P.s < this.main.sIn + 20 && !this.entered) { this.entered = true; this.clock = 0; this.outT = 0; this.events.push({ type: 'enter' }); }
+      if (this.entered) {
+        this.clock += dt;
+        this.outT = P ? 0 : this.outT + dt;
+        if (this.outT > 2) { this.entered = false; this.events.push({ type: 'left' }); }        // rode back out
+      }
+      if (P && P.c === this.main && P.s > this.main.sOut && this.entered) { this.entered = false; this.events.push({ type: 'through', time: this.clock }); }
     }
     return this.events.splice(0);
   }
@@ -933,21 +994,34 @@ export class Mine {
   }
 
   // new run: put the relics back
-  resetRun() { for (const r of this.relics) r.got = false; this.entered = false; this.gapTry = null; }
+  resetRun() { for (const r of this.relics) r.got = false; this.entered = false; this.clock = 0; this.gapTry = null; }
 
   // for the terrain shader: cut the mountain away where it covers the cutting and the mouth of each tunnel
   portalCutters() {
-    const c = this.main, A = [], B = [], C = [];
-    for (const [s0, s1, op0, op1] of [[0, c.sIn + 16, 0, c.sIn], [c.sOut - 28, c.L + 3, c.sOut, c.L + 5]]) {
-      const [ax, az] = c.point(Math.max(0, s0 - 3)), [bx, bz] = c.point(Math.min(c.L, s1));
+    const c = this.main, A = [], B = [], C = [], D = [];
+    // way in: from 3 m in front of the mouth to 9 m inside. Only cut what rises above the snow in front of
+    // the mouth (the knoll's face); inside, everything in the tunnel's shape.
+    {
+      const [ox, oz] = c.point(0), [tx, tz] = c.dir(0), back = 3, len = 12;
+      const T = this.T, sy = T.terrainHeight(ox - tx * back, oz - tz * back), ey = c.nominal(9);
+      const slope = (sy - ey) / len;
+      A.push(new THREE.Vector4(ox - tx * back, sy, oz - tz * back, len));
+      B.push(new THREE.Vector4(tx, tz, slope, c.hw(0) + 0.15));
+      C.push(new THREE.Vector4(c.H(0) + 0.6, c.wallH(0), -1, -1));
+      D.push(new THREE.Vector4(back + 0.2, 0.3, -4, 0));
+    }
+    // way out: the cutting and the mouth
+    {
+      const s0 = c.sOut - 28, s1 = c.L + 3, base = Math.max(0, s0 - 3);
+      const [ax, az] = c.point(base), [bx, bz] = c.point(Math.min(c.L, s1));
       let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
-      const sm = (s0 + s1) / 2, slope = (c.nominal(Math.max(0, s0 - 3)) - c.nominal(Math.min(c.L, s1))) / l;
-      const base = Math.max(0, s0 - 3);
+      const sm = (s0 + s1) / 2, slope = (c.nominal(base) - c.nominal(Math.min(c.L, s1))) / l;
       A.push(new THREE.Vector4(ax, c.nominal(base), az, l + 3));
       B.push(new THREE.Vector4(dx, dz, slope, c.hw(sm) + 0.15));
-      C.push(new THREE.Vector4(c.H(sm) + 0.4, c.wallH(sm), op0 - base, op1 - base));
+      C.push(new THREE.Vector4(c.H(sm) + 0.4, c.wallH(sm), c.sOut - base, c.L + 5 - base));
+      D.push(new THREE.Vector4(0, -2.5, -2.5, 0));
     }
-    return { A, B, C };
+    return { A, B, C, D };
   }
 }
 
@@ -962,6 +1036,20 @@ function signBoard(lines, w, h) {
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: 0x5a3e26 })));
   return m;
+}
+
+// yellow and black caution tape
+let _caution = null;
+function cautionTex() {
+  if (_caution) return _caution;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#f5c400'; g.fillRect(0, 0, 256, 32);
+  g.fillStyle = '#111'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 29, 256, 3);
+  g.font = 'bold 20px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('CAUTION', 14, 17); g.fillText('CAUTION', 142, 17);
+  for (const x of [112, 240]) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x + 8, 4); g.lineTo(x + 2, 28); g.lineTo(x - 6, 28); g.fill(); }
+  _caution = new THREE.CanvasTexture(cv); _caution.colorSpace = THREE.SRGBColorSpace; _caution.wrapS = THREE.RepeatWrapping; _caution.anisotropy = 4;
+  return _caution;
 }
 
 let _glow = null;
