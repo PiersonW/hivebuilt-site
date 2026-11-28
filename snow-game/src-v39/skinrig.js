@@ -174,6 +174,21 @@ class SkinRig {
     this._set('Head', t.qHead, t.qN);
     // forward kinematics down to the chest
     const pChest = t.pChest.copy(R.Spine).applyQuaternion(t.qH).add(t.H).add(t.pB.copy(R.Chest).applyQuaternion(t.qS));
+    // a grab the model's shorter arms can't reach: fold the body down toward it (up to 35 cm) until it can
+    if (r.handAbs) {
+      let over = 0;
+      for (let i = 0; i < 2; i++) {
+        const S = SIDES[i];
+        const pArm = t.E.copy(R[S + 'Shoulder']).add(R[S + 'Arm']).applyQuaternion(t.qC).add(pChest);
+        const d = t.tmp2.subVectors(t.hand[i], pArm), o = d.length() - (this.armL[0] + this.armL[1]) * 0.97;
+        if (o > over) { over = o; t.fwd.copy(d).normalize(); }
+      }
+      if (over > 0) {
+        over = Math.min(over, 0.35 / s);
+        t.H.addScaledVector(t.fwd, over); pChest.addScaledVector(t.fwd, over);
+        b.Hips.position.copy(t.H);
+      }
+    }
 
     // 4. arms: hands go where the rider's hands go (moved down with the body, except when grabbing the
     // board or pushing on the snow, where the hand has to land on that exact spot)

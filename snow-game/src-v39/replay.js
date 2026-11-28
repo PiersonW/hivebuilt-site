@@ -1,5 +1,6 @@
 // Run recording (ring buffer), the 3 best tricks as highlights, and highlight playback.
 import * as THREE from 'three';
+import { applyLook } from './characters.js';
 
 export const REC_HZ = 30;
 const F = 17;               // floats per frame
@@ -58,7 +59,7 @@ export class Recorder {
       if (n < 2) return false;
       const frames = new Float32Array(n * F);
       for (let i = 0; i < n; i++) frames.set(this.buf.subarray(((h.start + i) % RING) * F, ((h.start + i) % RING) * F + F), i * F);
-      this.highlights.push({ name: h.name, points: h.points, frames, n, sport: this.sport || 'board' });
+      this.highlights.push({ name: h.name, points: h.points, frames, n, sport: this.sport || 'board', char: this.char });
       this.highlights.sort((a, b) => b.points - a.points);
       this.highlights.length = Math.min(3, this.highlights.length);
       return false;
@@ -87,6 +88,7 @@ export class Replayer {
     this.ghost.root.visible = true;
     this.ghost.regular = h.frames[14] === 1;
     this.ghost.setSport(h.sport || 'board');
+    applyLook(this.ghost, h.char);               // in the character you were riding as
     this.ghost.setStance(this.ghost.regular);
     this._apply(0, 1 / 30);
     this.yaw = Math.atan2(-this.vel.x, -this.vel.z) + 2.4;

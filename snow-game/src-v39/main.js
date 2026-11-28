@@ -27,6 +27,7 @@ import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
+import { preloadModel } from './skinrig.js';
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
 import { Comps, COMPS, COMP_BY_ID, PRIZES, FINISH_PRIZE, ACH_PRIZE, fmtValue, ordinal, money } from './comps.js';
@@ -274,7 +275,9 @@ function resolveChar(N) {
   }
   renderCharPicks();
 }
-setChar((() => { try { return localStorage.getItem('snowChar') || 'blaze'; } catch { return 'blaze'; } })(), false);
+setChar((() => { try { return localStorage.getItem('snowChar') || CHARACTERS[0].id; } catch { return CHARACTERS[0].id; } })(), false);
+// fetch the other riders' models in the background, so friends and race bots appear in theirs straight away
+setTimeout(() => { for (const c of CHARACTERS) if (c.model) preloadModel(c.model); }, 1500);
 
 // snowboarder or skier
 function setSport(sport) {
@@ -310,7 +313,7 @@ function startRun(at = null, yaw = 0) {
   rider.events.length = 0;
   tricks.reset();
   recorder.reset();
-  recorder.sport = game.sport; recorder.regular = game.regular;
+  recorder.sport = game.sport; recorder.regular = game.regular; recorder.char = game.char;
   replayer.stop();
   chase.snap(rider);
   menuEl.classList.add('hidden');
