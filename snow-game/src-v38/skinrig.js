@@ -1,0 +1,237 @@
+// Riders made from a real 3D model (a .glb with a humanoid skeleton) instead of the built-in shapes.
+// The rider's pose code (rider.js) still works out where every joint goes and places its simple shapes;
+// SkinRig then reads those joints back and turns the model's bones to match, re-solving the arms and legs
+// for the model's own limb lengths, so feet stay on the bindings and hands still reach grabs and poles.
+// The built-in shapes are hidden while a model is on, and come back if the model can't load (the fallback).
+//
+//   useModel(rider, 'assets/characters/teal_rider.glb');   // or null to go back to the built-in shapes
+//
+// Expected skeleton (Mixamo-style names, rest rotations all zero, facing +z, y up):
+//   Hips > Spine > Chest > Neck > Head; Chest > {Left,Right}Shoulder > Arm > ForeArm > Hand;
+//   Hips > {Left,Right}UpLeg > Leg > Foot > ToeBase
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const SCALE = 0.94;          // model metres -> rider metres (puts the helmet where the built-in one is)
+const ANKLE = 0.09;          // model: ankle joint above the sole
+const RIDER_LEG = 0.92;      // rider.js thigh + shin
+const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), NZ = new THREE.Vector3(0, 0, -1);
+
+const loader = new GLTFLoader();
+const cache = new Map();
+function load(url) {
+  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, (g) => res(g.scene), undefined, rej)));
+  return cache.get(url);
+}
+export const preloadModel = (url) => load(url).catch(() => {});
+
+// the rider's built-in body shapes (hidden while a model is shown)
+const parts = (r) => [...r.thighs, ...r.shins, ...r.boots, r.torso, r.pelvis, ...r.upperArms, ...r.foreArms, ...r.hands, r.head, r.helmet, r.goggles];
+
+export function useModel(r, url) {
+  r._modelWant = url || null;
+  if (!url) { if (r.rig) r.rig.remove(); return; }
+  if (r.rig && r.rig.url === url) return;
+  load(url).then((scene) => {
+    if (r._modelWant !== url) return;            // changed character while it was loading
+    if (r.rig) r.rig.remove();
+    r.rig = new SkinRig(r, scene, url);
+  }).catch((e) => { console.warn('Character model failed to load, using the built-in rider', url, e); });
+}
+
+// ---- small helpers (scratch objects, so posing allocates nothing per frame) ----
+const _m = new THREE.Matrix4(), _c1 = new THREE.Vector3(), _c2 = new THREE.Vector3();
+// the rotation taking x to `a` (unit) and y to `ref` made perpendicular to `a`
+function frame(a, ref, out) {
+  _c1.copy(ref).addScaledVector(a, -ref.dot(a));
+  if (_c1.lengthSq() < 1e-8) { _c1.set(-a.y, a.x, 0); if (_c1.lengthSq() < 1e-8) _c1.set(0, -a.z, a.y); }
+  _c1.normalize(); _c2.crossVectors(a, _c1);
+  _m.makeBasis(a, _c1, _c2);
+  return out.setFromRotationMatrix(_m);
+}
+// the rotation that turns (restAxis, restRef) into (axis, ref)
+function aim(axis, ref, restInv, out) { return frame(axis, ref, out).multiply(restInv); }
+const restInvOf = (axis, ref) => frame(axis.clone().normalize(), ref, new THREE.Quaternion()).invert();
+
+// both ends of a limb shape placed by rider.js placeLimb (unit tall along y, centred)
+function ends(mesh, a, b) {
+  const h = mesh.scale.y * 0.5;
+  _c1.set(0, 1, 0).applyQuaternion(mesh.quaternion);
+  a.copy(mesh.position).addScaledVector(_c1, -h);
+  b.copy(mesh.position).addScaledVector(_c1, h);
+}
+// two-bone IK, no stretching: middle joint for a chain from `a` reaching toward `c`, bending toward `pole`
+const _d = new THREE.Vector3(), _p = new THREE.Vector3();
+function ik(a, c, l1, l2, pole, out) {
+  _d.subVectors(c, a);
+  let d = _d.length();
+  const reach = (l1 + l2) * 0.999;
+  d = Math.min(Math.max(d, 1e-4), reach);
+  _d.normalize();
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  _p.copy(pole).addScaledVector(_d, -pole.dot(_d));
+  if (_p.lengthSq() < 1e-8) _p.set(0, 0, 1);
+  _p.normalize();
+  return out.copy(a).addScaledVector(_d, x).addScaledVector(_p, h);
+}
+// sideways direction a joint sticks out of the line between the chain's ends (knee forward, elbow back)
+function bendDir(a, mid, c, fallback, out) {
+  _p.subVectors(c, a); const L = _p.lengthSq();
+  if (L < 1e-8) return out.copy(fallback);
+  out.subVectors(mid, a);
+  out.addScaledVector(_p, -out.dot(_p) / L);
+  if (out.lengthSq() < 1e-6) return out.copy(fallback);
+  return out.normalize();
+}
+
+const SIDES = ['Left', 'Right'];      // index 0 = body +x side = the model's left
+const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+
+class SkinRig {
+  constructor(r, scene, url) {
+    this.r = r; this.url = url;
+    this.obj = SkeletonUtils.clone(scene);
+    this.obj.scale.setScalar(SCALE);
+    this.b = {};
+    this.obj.traverse((o) => {
+      if (o.isBone) this.b[o.name] = o;
+      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+    });
+    const b = this.b;
+    const need = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
+    for (const s of SIDES) need.push(s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', s + 'UpLeg', s + 'Leg', s + 'Foot', s + 'ToeBase');
+    const missing = need.filter(n => !b[n]);
+    if (missing.length) throw new Error('model is missing bones: ' + missing.join(', '));
+    this.rest = Object.fromEntries(need.map(n => [n, b[n].position.clone()]));
+    const R = this.rest, len = (n) => R[n].length();
+    this.legL = [len('LeftLeg'), len('LeftFoot')];
+    this.armL = [len('LeftForeArm'), len('LeftHand')];
+    this.modelLeg = this.legL[0] + this.legL[1];
+    // rest frames (axis + a reference direction) for each bone we aim
+    this.inv = {
+      body: restInvOf(UP, X),                          // hips / spine / chest: up, and left = +x
+      upLeg: [restInvOf(R.LeftLeg, Z), restInvOf(R.RightLeg, Z)], leg: [restInvOf(R.LeftFoot, Z), restInvOf(R.RightFoot, Z)],   // knees bend forward
+      foot: restInvOf(Z, UP),
+      arm: [restInvOf(R.LeftForeArm, NZ), restInvOf(R.RightForeArm, NZ)],   // elbows bend back
+      fore: [restInvOf(R.LeftHand, NZ), restInvOf(R.RightHand, NZ)],
+    };
+    // scratch
+    this.t = {
+      hip: [V(), V()], knee: [V(), V()], foot: [V(), V()], sh: [V(), V()], elbow: [V(), V()], hand: [V(), V()],
+      hipC: V(), neck: V(), tmp: V(), tmp2: V(), up: V(), fwd: V(), left: V(), A: V(), H: V(), delta: V(),
+      pole: V(), bend: V(), pChest: V(), pA: V(), pB: V(), K: V(), E: V(), ank: V(), tip: V(), grip: V(),
+      qH: Q(), qS: Q(), qC: Q(), qN: Q(), qHead: Q(), q1: Q(), q2: Q(), q3: Q(), qi: Q(),
+    };
+    r.body.add(this.obj);
+    for (const m of parts(r)) m.visible = false;
+    this.update();
+  }
+
+  remove() {
+    this.obj.removeFromParent();
+    for (const m of parts(this.r)) m.visible = true;
+    this.r.rig = null;
+  }
+
+  update() {
+    const r = this.r, b = this.b, R = this.rest, t = this.t, s = SCALE, I = this.inv;
+    // 1. the rider's joints (body space, then model units)
+    for (let i = 0; i < 2; i++) {
+      ends(r.thighs[i], t.hip[i], t.knee[i]); ends(r.shins[i], t.tmp, t.foot[i]);
+      ends(r.upperArms[i], t.sh[i], t.elbow[i]); ends(r.foreArms[i], t.tmp, t.hand[i]);
+      for (const v of [t.hip[i], t.knee[i], t.foot[i], t.sh[i], t.elbow[i], t.hand[i]]) v.multiplyScalar(1 / s);
+    }
+    ends(r.torso, t.hipC, t.neck); t.hipC.multiplyScalar(1 / s); t.neck.multiplyScalar(1 / s);
+    // feet sit flat on the board / skis (they tip with it)
+    if (r.gear.visible && r.phantomT < 0 && r._bodyInv) t.up.set(0, 1, 0).transformDirection(r.gear.matrix).transformDirection(r._bodyInv);
+    else t.up.copy(UP);
+
+    // 2. hips: the model's legs are shorter, so the hips sit lower over the feet by the same proportion
+    t.A.copy(t.foot[0]).add(t.foot[1]).multiplyScalar(0.5);
+    const k = this.modelLeg / (RIDER_LEG / s);
+    // (except where the feet hang free -- on the chair, in the wingsuit -- so you still sit on the seat)
+    if (r.state === 'lift' || r.state === 'fly') t.H.copy(t.hipC);
+    else t.H.subVectors(t.hipC, t.A).multiplyScalar(k).add(t.A).addScaledVector(t.up, ANKLE);
+    t.delta.subVectors(t.H, t.hipC);                   // everything above the hips moves down with them
+
+    // 3. body: hips take half the forward lean, the chest the rest (chest turns with the shoulders)
+    const torsoUp = t.tmp.subVectors(t.neck, t.hipC).normalize();
+    t.left.subVectors(t.hip[0], t.hip[1]).normalize();
+    t.tmp2.copy(UP).add(torsoUp).normalize();
+    aim(t.tmp2, t.left, I.body, t.qH);
+    t.left.subVectors(t.sh[0], t.sh[1]).normalize();
+    aim(torsoUp, t.left, I.body, t.qC);
+    t.qS.slerpQuaternions(t.qH, t.qC, 0.5);
+    t.qHead.copy(r.goggles.quaternion);
+    t.qN.slerpQuaternions(t.qC, t.qHead, 0.5);
+    b.Hips.position.copy(t.H);
+    this._set('Hips', t.qH, null);
+    this._set('Spine', t.qS, t.qH);
+    this._set('Chest', t.qC, t.qS);
+    this._set('Neck', t.qN, t.qC);
+    this._set('Head', t.qHead, t.qN);
+    // forward kinematics down to the chest
+    const pChest = t.pChest.copy(R.Spine).applyQuaternion(t.qH).add(t.H).add(t.pB.copy(R.Chest).applyQuaternion(t.qS));
+
+    // 4. arms: hands go where the rider's hands go (moved down with the body, except when grabbing the
+    // board or pushing on the snow, where the hand has to land on that exact spot)
+    const absHands = !!r.handAbs;
+    for (let i = 0; i < 2; i++) {
+      const S = SIDES[i];
+      this._set(S + 'Shoulder', t.qC, t.qC);
+      const pArm = t.E.copy(R[S + 'Shoulder']).add(R[S + 'Arm']).applyQuaternion(t.qC).add(pChest);
+      const target = t.ank.copy(t.hand[i]); if (!absHands) target.add(t.delta);
+      t.bend.copy(NZ).applyQuaternion(t.qC);
+      bendDir(t.sh[i], t.elbow[i], t.hand[i], t.bend, t.pole);
+      const elbow = ik(pArm, target, this.armL[0], this.armL[1], t.pole, t.K);
+      bendDir(pArm, elbow, target, t.pole, t.bend);
+      aim(t.tmp.subVectors(elbow, pArm).normalize(), t.bend, I.arm[i], t.q1);
+      this._set(S + 'Arm', t.q1, t.qC);
+      aim(t.tmp.subVectors(target, elbow).normalize(), t.bend, I.fore[i], t.q2);
+      this._set(S + 'ForeArm', t.q2, t.q1);
+      this._set(S + 'Hand', t.q2, t.q2);
+      // ski poles: re-hang them from the model's hand
+      const pole = r.poles[i];
+      if (pole.visible) {
+        const wrist = t.tip.copy(R[S + 'Hand']).applyQuaternion(t.q2).add(elbow);
+        t.grip.copy(R[S + 'Hand']).normalize().applyQuaternion(t.q2).multiplyScalar(0.07).add(wrist).multiplyScalar(s);
+        ends(pole, t.pA, t.pB);                         // (pA = rider's hand end, pB = tip)
+        t.pB.x += t.grip.x - t.pA.x; t.pB.z += t.grip.z - t.pA.z;
+        t.pA.copy(t.grip);
+        const d = t.tmp.subVectors(t.pB, t.pA), L = d.length() || 1e-4;
+        pole.position.copy(t.pA).addScaledVector(d, 0.5);
+        pole.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / L));
+        pole.scale.y = L;
+      }
+    }
+
+    // 5. legs: re-solve each leg for the model's own lengths, knee pointing where the rider's knee points
+    for (let i = 0; i < 2; i++) {
+      const S = SIDES[i];
+      const pUp = t.E.copy(R[S + 'UpLeg']).applyQuaternion(t.qH).add(t.H);
+      const ank = t.ank.copy(t.foot[i]).addScaledVector(t.up, ANKLE);
+      t.bend.copy(Z).applyQuaternion(t.qH);
+      bendDir(t.hip[i], t.knee[i], t.foot[i], t.bend, t.pole);
+      const knee = ik(pUp, ank, this.legL[0], this.legL[1], t.pole, t.K);
+      bendDir(pUp, knee, ank, t.pole, t.bend);
+      aim(t.tmp.subVectors(knee, pUp).normalize(), t.bend, I.upLeg[i], t.q1);
+      this._set(S + 'UpLeg', t.q1, t.qH);
+      aim(t.tmp.subVectors(ank, knee).normalize(), t.bend, I.leg[i], t.q2);
+      this._set(S + 'Leg', t.q2, t.q1);
+      // foot flat on the board, toes the way the rider's boot points
+      t.fwd.copy(Z).applyQuaternion(r.boots[i].quaternion);
+      aim(t.fwd.addScaledVector(t.up, -t.fwd.dot(t.up)).normalize(), t.up, I.foot, t.q3);
+      this._set(S + 'Foot', t.q3, t.q2);
+      this._set(S + 'ToeBase', t.q3, t.q3);
+    }
+  }
+
+  // set a bone's rotation from where it should point in model space, given its parent's
+  _set(name, q, parentQ) {
+    const bone = this.b[name];
+    if (!parentQ) bone.quaternion.copy(q);
+    else bone.quaternion.copy(this.t.qi.copy(parentQ).invert()).multiply(q);
+  }
+}

@@ -452,6 +452,8 @@ export class Rider {
       t[0] = sh[0].clone().add(new THREE.Vector3(0.4, 0.3 * Math.sin(w), 0.3 * Math.cos(w)));
       t[1] = sh[1].clone().add(new THREE.Vector3(-0.4, 0.3 * Math.cos(w), 0.3 * Math.sin(w)));
     }
+    // (a model rider's hands must land on exactly these spots, see skinrig.js)
+    this.handAbs = !!(grab || (climbing && !ski) || (gettingUp && gu < 0.55));
     this.plantT = Math.max(0, (this.plantT || 0) - dt);
     if (!this.handVel) this.handVel = [new THREE.Vector3(), new THREE.Vector3()];
     for (let i = 0; i < 2; i++) {
@@ -488,6 +490,7 @@ export class Rider {
         m.quaternion.premultiply(R);
       }
     }
+    if (this.rig) this.rig.update();
   }
 
   // ---------------- physics ----------------
@@ -1174,6 +1177,7 @@ export class Rider {
     P.push(hipC.clone().add(new THREE.Vector3(0.14, -0.1, 0)), feet[0], feet[1], hipC.clone().add(new THREE.Vector3(0.14, -0.1, 0)), feet[1], hipC.clone().add(new THREE.Vector3(-0.14, -0.1, 0)));
     P.forEach((v, k) => a.setXYZ(k, v.x, v.y, v.z));
     a.needsUpdate = true; this.wingMesh.geometry.computeVertexNormals();
+    if (this.rig) this.rig.update();
   }
 
   // ---------------- rails and boxes ----------------
