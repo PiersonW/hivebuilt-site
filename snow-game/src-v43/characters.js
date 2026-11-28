@@ -8,7 +8,7 @@ import { useModel } from './skinrig.js';
 // model's own, used for its board and the menu dots, and for the built-in rider shown if a model can't load.
 const M = (f) => 'assets/characters/' + f + '.glb';
 export const CHARACTERS = [
-  { id: 'summit',    name: 'Summit',    model: M('angular_male_summit'),      jacket: 0x164b5c, pants: 0x292e3c, hat: 'helmet', hatColor: 0xe4e4e4, skin: 0xd1a481, board: 0x0f3a48, top: 0xed811f, accent: 0xed811f, glove: 0x22262c, lens: 0x258ac1 },
+  { id: 'summit',    name: 'Summit',    model: M('sentinel'),                 jacket: 0x164b5c, pants: 0x292e3c, hat: 'helmet', hatColor: 0xe4e4e4, skin: 0xd1a481, board: 0x0f3a48, top: 0xed811f, accent: 0xed811f, glove: 0x22262c, lens: 0x258ac1 },
   { id: 'ember',     name: 'Ember',     model: M('angular_female_ember'),     jacket: 0x94334f, pants: 0x303038, hat: 'helmet', hatColor: 0xe9e3da, skin: 0xd1a481, board: 0x75273d, top: 0xd5839a, accent: 0xd5839a, glove: 0x22262c, lens: 0xc9749c },
   { id: 'avalanche', name: 'Avalanche', model: M('angular_male_avalanche'),   jacket: 0xa82e29, pants: 0x212328, hat: 'helmet', hatColor: 0x343840, skin: 0xd1a481, board: 0x85221e, top: 0xe2a43b, accent: 0xe2a43b, glove: 0x22262c, lens: 0xd99336 },
   { id: 'aurora',    name: 'Aurora',    model: M('angular_female_aurora'),    jacket: 0x9678bf, pants: 0x292d4a, hat: 'helmet', hatColor: 0x222429, skin: 0xd1a481, board: 0x775e98, top: 0xbde1d7, accent: 0xbde1d7, glove: 0x22262c, lens: 0x6e98d9 },

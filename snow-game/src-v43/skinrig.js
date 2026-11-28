@@ -6,15 +6,16 @@
 //
 //   useModel(rider, 'assets/characters/teal_rider.glb');   // or null to go back to the built-in shapes
 //
-// Expected skeleton (Mixamo-style names, rest rotations all zero, facing +z, y up):
+// Skeletons it understands (facing +z, y up, any bind pose: T-pose, A-pose or with rest rotations):
 //   Hips > Spine > Chest > Neck > Head; Chest > {Left,Right}Shoulder > Arm > ForeArm > Hand;
 //   Hips > {Left,Right}UpLeg > Leg > Foot > ToeBase
+// either with exactly those names, or Mixamo's (mixamorig:Hips ..., Spine > Spine1 > Spine2 as the chest,
+// plus fingers and end bones, which just follow along). Each model is scaled to the same height.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const SCALE = 0.94;          // model metres -> rider metres (puts the helmet where the built-in one is)
-const ANKLE = 0.09;          // model: ankle joint above the sole
+const HEIGHT = 1.79;         // every model is scaled to this height in metres, top of the helmet
 const RIDER_LEG = 0.92;      // rider.js thigh + shin
 const GLOW = 0.8;            // fill light on the riders' outfits (the scene is exposed for bright snow, which
                              // left jackets nearly black in the shade); the sun still shades the facets
@@ -90,31 +91,81 @@ function bendDir(a, mid, c, fallback, out) {
 
 const SIDES = ['Left', 'Right'];      // index 0 = body +x side = the model's left
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const ROLES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
+for (const s of SIDES) ROLES.push(s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', s + 'UpLeg', s + 'Leg', s + 'Foot', s + 'ToeBase');
+// each role's parent role (for the bind-pose offsets the posing uses)
+const PARENT = { Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck' };
+for (const s of SIDES) Object.assign(PARENT, { [s + 'Shoulder']: 'Chest', [s + 'Arm']: s + 'Shoulder', [s + 'ForeArm']: s + 'Arm', [s + 'Hand']: s + 'ForeArm',
+  [s + 'UpLeg']: 'Hips', [s + 'Leg']: s + 'UpLeg', [s + 'Foot']: s + 'Leg', [s + 'ToeBase']: s + 'Foot' });
+// bone name -> role ('mixamorig:Hips' arrives as 'mixamorigHips' after three.js tidies the names)
+function roleOf(name) {
+  const n = name.replace(/^mixamorig[:_]?/i, '');
+  if (n === 'Spine2') return 'Chest';
+  if (n === 'Spine1') return 'Spine1';          // between Spine and Chest: turns with the spine
+  return ROLES.includes(n) ? n : null;
+}
 
 class SkinRig {
   constructor(r, scene, url) {
     this.r = r; this.url = url;
     this.obj = SkeletonUtils.clone(scene);
-    this.obj.scale.setScalar(SCALE);
-    this.b = {};
+    this.obj.updateMatrixWorld(true);
+    // the bind pose (where every bone was when the mesh was skinned), in the model's own space
+    let mesh = null;
+    this.obj.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+    if (!mesh) throw new Error('model has no skinned mesh');
+    const sk = mesh.skeleton, bindW = new Map();
+    sk.bones.forEach((bone, i) => bindW.set(bone, mesh.matrixWorld.clone().multiply(sk.boneInverses[i].clone().invert())));
+    const bones = [];
+    this.obj.traverse((o) => { if (o.isBone) bones.push(o); });         // parents before children
+    for (const bone of bones) if (!bindW.has(bone)) bindW.set(bone, (bindW.get(bone.parent) || bone.parent.matrixWorld).clone().multiply(bone.matrix));
+    this.b = {}; this.bones = bones;
+    const _p = V(), _q = Q(), _s = V();
+    this.bind = new Map();        // bone -> { q: bind rotation (model space), lq: bind rotation relative to its parent, role }
+    for (const bone of bones) {
+      const role = roleOf(bone.name);
+      if (role && !this.b[role]) this.b[role] = bone;
+      const W = bindW.get(bone), PW = bone.parent && bone.parent.isBone ? bindW.get(bone.parent) : bone.parent.matrixWorld;
+      W.decompose(_p, _q, _s);
+      const local = PW.clone().invert().multiply(W), lp = V(), lq = Q(), ls = V();
+      local.decompose(lp, lq, ls);
+      bone.position.copy(lp); bone.quaternion.copy(lq);                 // start from the bind pose
+      this.bind.set(bone, { q: _q.clone(), lq, pos: _p.clone(), role: role === 'Spine1' ? 'Spine' : role });
+    }
+    const b = this.b;
+    const missing = ROLES.filter(n => !b[n]);
+    if (missing.length) throw new Error('model is missing bones: ' + missing.join(', '));
+    this.rootParentInv = this.b.Hips.parent.matrixWorld.clone().invert();    // model space -> the hips' parent
+    this.rootParentQ = new THREE.Quaternion(); this.rootParentInv.clone().invert().decompose(_p, this.rootParentQ, _s);
+    // size: scale to HEIGHT; ankles above the soles; how far the helmet top is above the head joint
+    const box = new THREE.Box3();                  // (a model can arrive as several meshes, one per material)
+    this.obj.traverse((o) => { if (o.isSkinnedMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    this.s = HEIGHT / (box.max.y - box.min.y);
+    this.obj.scale.setScalar(this.s);
+    const P = (role) => this.bind.get(b[role]).pos;
+    this.ankle = Math.max(0.03, (P('LeftFoot').y + P('RightFoot').y) / 2 - box.min.y - 0.03);
+    this.crownY = (box.max.y - P('Head').y) * this.s + 0.01;
+    // bind-pose offset of each role from its parent role (model space)
+    this.rest = Object.fromEntries(ROLES.filter(n => PARENT[n]).map(n => [n, P(n).clone().sub(P(PARENT[n]))]));
+    // the posing treats "the hips" as the point between the hip joints (some rigs put the Hips bone off to a side)
+    const C = P('LeftUpLeg').clone().add(P('RightUpLeg')).multiplyScalar(0.5);
+    this.hipsOff = P('Hips').clone().sub(C);
+    for (const n of ['Spine', 'LeftUpLeg', 'RightUpLeg']) this.rest[n].add(this.hipsOff);
+    this.dq = Object.fromEntries(ROLES.map(n => [n, Q()]));                // this frame's turn for each role
+    this.wq = new Map(bones.map(bn => [bn, Q()]));
     this.obj.traverse((o) => {
-      if (o.isBone) this.b[o.name] = o;
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = false;
         // brighter, truer colours (shared by every copy of this model, so only once)
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m.userData.brightened) continue;
           m.userData.brightened = true; m.envMapIntensity = 1.6;
-          if (m.emissive && m.name !== 'lens') m.emissive.copy(m.color).multiplyScalar(GLOW);
+          if (!m.emissive || m.name === 'lens') continue;
+          if (m.map) { m.emissiveMap = m.map; m.emissive.setScalar(GLOW * 0.6); } else m.emissive.copy(m.color).multiplyScalar(GLOW);
+          m.needsUpdate = true;
         }
       }
     });
-    const b = this.b;
-    const need = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
-    for (const s of SIDES) need.push(s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', s + 'UpLeg', s + 'Leg', s + 'Foot', s + 'ToeBase');
-    const missing = need.filter(n => !b[n]);
-    if (missing.length) throw new Error('model is missing bones: ' + missing.join(', '));
-    this.rest = Object.fromEntries(need.map(n => [n, b[n].position.clone()]));
     const R = this.rest, len = (n) => R[n].length();
     this.legL = [len('LeftLeg'), len('LeftFoot')];
     this.armL = [len('LeftForeArm'), len('LeftHand')];
@@ -146,7 +197,7 @@ class SkinRig {
   }
 
   update() {
-    const r = this.r, b = this.b, R = this.rest, t = this.t, s = SCALE, I = this.inv;
+    const r = this.r, b = this.b, R = this.rest, t = this.t, s = this.s, I = this.inv, ANKLE = this.ankle;
     // 1. the rider's joints (body space, then model units)
     for (let i = 0; i < 2; i++) {
       ends(r.thighs[i], t.hip[i], t.knee[i]); ends(r.shins[i], t.tmp, t.foot[i]);
@@ -194,7 +245,7 @@ class SkinRig {
     t.qS.slerpQuaternions(t.qH, t.qC, 0.5);
     t.qHead.copy(r.goggles.quaternion);
     t.qN.slerpQuaternions(t.qC, t.qHead, 0.5);
-    b.Hips.position.copy(t.H);
+    this._hips(t.H);
     this._set('Hips', t.qH, null);
     this._set('Spine', t.qS, t.qH);
     this._set('Chest', t.qC, t.qS);
@@ -202,7 +253,7 @@ class SkinRig {
     this._set('Head', t.qHead, t.qN);
     // forward kinematics down to the chest
     const pChest = t.pChest.copy(R.Spine).applyQuaternion(t.qH).add(t.H).add(t.pB.copy(R.Chest).applyQuaternion(t.qS));
-    // a grab the model's shorter arms can't reach: fold the body down toward it (up to 35 cm) until it can
+    // a grab the model's shorter arms can't reach: fold the body down toward it (up to 50 cm) until it can
     if (r.handAbs) {
       let over = 0;
       for (let i = 0; i < 2; i++) {
@@ -212,9 +263,9 @@ class SkinRig {
         if (o > over) { over = o; t.fwd.copy(d).normalize(); }
       }
       if (over > 0) {
-        over = Math.min(over, 0.35 / s);
+        over = Math.min(over, 0.5 / s);
         t.H.addScaledVector(t.fwd, over); pChest.addScaledVector(t.fwd, over);
-        b.Hips.position.copy(t.H);
+        this._hips(t.H);
       }
     }
 
@@ -269,12 +320,21 @@ class SkinRig {
       this._set(S + 'Foot', t.q3, t.q2);
       this._set(S + 'ToeBase', t.q3, t.q3);
     }
+    this._apply();
   }
 
-  // set a bone's rotation from where it should point in model space, given its parent's
-  _set(name, q, parentQ) {
-    const bone = this.b[name];
-    if (!parentQ) bone.quaternion.copy(q);
-    else bone.quaternion.copy(this.t.qi.copy(parentQ).invert()).multiply(q);
+  // record a role's turn away from the bind pose (model space); _apply() sets the bones from these
+  _set(role, q) { this.dq[role].copy(q); }
+  _hips(H) { this.b.Hips.position.copy(this.hipsOff).applyQuaternion(this.t.qH).add(H).applyMatrix4(this.rootParentInv); }
+  _apply() {
+    const qi = this.t.qi;
+    for (const bone of this.bones) {
+      const bd = this.bind.get(bone), w = this.wq.get(bone);
+      const pw = bone.parent && bone.parent.isBone ? this.wq.get(bone.parent) : this.rootParentQ;
+      if (bd.role) w.copy(this.dq[bd.role]).multiply(bd.q);            // turned with its role
+      else w.copy(pw).multiply(bd.lq);                                 // fingers, end bones: follow the parent
+      bone.quaternion.copy(qi.copy(pw).invert()).multiply(w);
+    }
   }
+
 }
