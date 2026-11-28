@@ -332,3 +332,5 @@ body.touch .key-b { display: none; }
 @media (max-width: 760px) { .lb-party { display: none; } .lb-wallet { margin-right: 0; } }
 body.touch .lb-hints { display: none; }
 .lb-slot small { opacity: 0.6; font-size: 11px; }
+#ride-badge .crown-line { margin-top: 4px; font-weight: bold; color: #ffd75a; }
+#ride-badge .crown-line.muted { color: rgba(255, 255, 255, 0.7); font-weight: normal; }

@@ -19,6 +19,9 @@ export class RideTogether {
     this.events = [];              // for the game: { type: 'shoved' | 'tag' | 'tagstart' | 'tagend', ... }
     this.tag = null;               // a game of tag: { g, it, s, left, times: {id: seconds as it}, names, from, noBackT }
     this.endedG = null;
+    this.crownId = null;           // whoever has the highest score right now wears the crown
+    this.myScore = 0;
+    this.crown = makeCrown(); this.crown.visible = false; scene.add(this.crown);
     net.on = (event, m) => {
       if (event === 'rs') this._receive(m);
       else if (event === 'bye') this._drop(m.id);
@@ -78,7 +81,7 @@ export class RideTogether {
     f.rider.root.visible = false; this.scene.remove(f.rider.root);
     this.friends.delete(id);
   }
-  clear() { for (const id of [...this.friends.keys()]) this._drop(id); this.tag = null; }
+  clear() { for (const id of [...this.friends.keys()]) this._drop(id); this.tag = null; this.crownId = null; this.crown.visible = false; }
   _nameOf(id) { if (id === this.net.id) return 'You'; const f = this.friends.get(id); if (f) return f.name; const p = this.net.players.find(q => q.id === id); return p ? p.name : 'Someone'; }
   _retag() { for (const f of this.friends.values()) { const it = !!(this.tag && this.tag.left > 0 && this.tag.it === f.id); if (it !== !!f.isIt) this._setName(f, f.name); } }
 
@@ -154,17 +157,19 @@ export class RideTogether {
   shoveFriend(f, nx, nz, name) { this.net.send('shove', { to: f.id, n: name, nx, nz }); }
 
   // every frame: send our own rider (when we're out on the mountain)
-  send(dt, rider, mode, name) {
+  send(dt, rider, mode, name, score = 0) {
     if (!this.active) return;
     this.sendT += dt;
     if (this.sendT < 1 / SEND_HZ) return;
     this.sendT = 0;
     const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli';
     const t = this.tag, tg = t && (t.left > 0 || t.endT > 0) ? { g: t.g, it: t.it, s: t.s, left: +Math.max(0, t.left).toFixed(1), from: t.from, mine: +(t.times[this.net.id] || 0).toFixed(1) } : undefined;
+    this.myScore = out ? Math.round(score) : 0;           // (only while out on the mountain)
+    const sc = this.myScore || undefined;
     if (!out) { this.net.send('rs', { id: this.net.id, n: name, off: 1, tg }); return; }
     const p = rider.root.position, q = rider.root.quaternion;
     this.net.send('rs', { id: this.net.id, n: name, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)],
-      s: Math.max(0, STATES.indexOf(rider.state)), c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
+      s: Math.max(0, STATES.indexOf(rider.state)), sc, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
       v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined });
   }
 
@@ -173,6 +178,7 @@ export class RideTogether {
     if (m.n && m.n !== f.name) this._setName(f, m.n);
     if (m.tg) { this._tagMsg(m.tg); if (this.tag && this.tag.g === m.tg.g) this.tag.reported[m.id] = m.tg.mine; }
     if (m.v && !(f.rider.shoveT > 0.05)) { f.rider.shoveT = 0.35; f.rider.shoveDir = new THREE.Vector3(m.v[0], 0, m.v[1]); }
+    f.score = m.off ? 0 : (m.sc || 0);
     if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; return; }
     f.off = false;
     f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
@@ -199,6 +205,51 @@ export class RideTogether {
     }
   }
 
+  // ---------- the crown ----------
+  // Whoever has the highest score right now wears it. Someone else takes it only by beating the holder's
+  // current score (ties keep it where it is). Every game works this out from the same scores.
+  scoreOf(id) { if (id === this.net.id) return this.myScore; const f = this.friends.get(id); return f ? (f.score || 0) : 0; }
+  updateCrown(dt, myRider) {
+    if (!this.active) { this.crown.visible = false; this.crownId = null; return; }
+    let best = { id: this.net.id, sc: this.myScore };
+    for (const f of this.friends.values()) if ((f.score || 0) > best.sc) best = { id: f.id, sc: f.score };
+    const holder = this.crownId, hs = holder && (holder === this.net.id || this.friends.has(holder)) ? this.scoreOf(holder) : -1;
+    let next = holder;
+    if (best.sc > 0 && best.sc > hs) next = best.id;
+    else if (hs <= 0) next = null;
+    if (next !== holder) {
+      this.crownId = next;
+      if (next) this.events.push({ type: 'crown', id: next, name: this._nameOf(next), me: next === this.net.id, from: holder && hs > 0 ? this._nameOf(holder) : null, lostMine: holder === this.net.id });
+    }
+    // sit it on the leader's helmet
+    const r = !this.crownId ? null : this.crownId === this.net.id ? myRider : this.friends.get(this.crownId)?.rider;
+    if (!r || !r.root.visible) { this.crown.visible = false; return; }
+    r.root.updateMatrixWorld(true);
+    const head = r.rig ? r.rig.b.Head : r.head, p = this.crown.position;
+    head.getWorldPosition(p);
+    p.y += r.rig ? 0.35 : 0.22;
+    this.crown.rotation.y += dt * 1.2;
+    this.crown.visible = true;
+  }
+  get crownName() { return this.crownId ? this._nameOf(this.crownId) : null; }
+
   // friends' spots for the trail map: [{ x, z, name, color }]
   mapDots() { return [...this.friends.values()].filter(f => !f.off && f.snaps.length).map(f => { const p = f.rider.root.position; return { x: p.x, z: p.z, name: f.isIt ? `IT · ${f.name}` : f.name, color: f.isIt ? '#e02828' : f.color }; }); }
+}
+
+// a small gold crown with five points and jewels
+function makeCrown() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.85, roughness: 0.28, emissive: 0x3a2400 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.08, 20, 1, true), gold); band.material.side = THREE.DoubleSide; g.add(band);
+  const jewel = [0xe0263c, 0x2a7fff, 0x2ec27e];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2;
+    const pt = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6), gold); pt.position.set(Math.sin(a) * 0.145, 0.085, Math.cos(a) * 0.145); g.add(pt);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), gold); ball.position.set(Math.sin(a) * 0.145, 0.14, Math.cos(a) * 0.145); g.add(ball);
+    const j = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshStandardMaterial({ color: jewel[i % 3], metalness: 0.3, roughness: 0.2 }));
+    j.position.set(Math.sin(a + Math.PI / 5) * 0.152, 0, Math.cos(a + Math.PI / 5) * 0.152); g.add(j);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
 }

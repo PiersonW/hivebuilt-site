@@ -516,6 +516,7 @@ function compStart(id) {
 }
 
 function enterComp(id, plan = null) {
+  if (id === 'tag') { startTagRound(); return; }
   const c = COMP_BY_ID[id], st = compStart(id);
   onlineEl.classList.add('hidden');
   lodgeEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden');
@@ -662,6 +663,8 @@ function renderLodge() {
   showCash();
   const usePad = !!input.padName || IS_XBOX;
   document.getElementById('lodge-cards').innerHTML = COMPS.map((c, i) => {
+    if (c.party) return `<button class="comp-card ${i === lodgeSel ? 'sel' : ''}" data-i="${i}"><span class="comp-icon">${c.icon}</span><b>${c.name}</b>` +
+      `<span>Party game · 2 to 6 riders</span><span class="${ride.tagOn ? 'mine' : ''}">${ride.tagOn ? `On now · ${escapeHtml(ride._nameOf(ride.tag.it))} is IT` : ride.active ? `${ride.count} in your party` : 'Needs a friends party'}</span></button>`;
     const b = comps.data.best[c.id];
     const lead = comps.standings(c.id, null)[0];
     return `<button class="comp-card ${i === lodgeSel ? 'sel' : ''}" data-i="${i}"><span class="comp-icon">${c.icon}</span><b>${c.name}</b>` +
@@ -670,6 +673,15 @@ function renderLodge() {
   }).join('');
   document.querySelectorAll('.comp-card').forEach(el => el.onclick = () => { const i = +el.dataset.i; if (i === lodgeSel) enterComp(COMPS[i].id); else { lodgeSel = i; renderLodge(); } });
   const c = COMPS[lodgeSel];
+  if (c.party) {
+    document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
+      `<div class="muted">${ride.tagOn ? `A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left. Head back out and join in.`
+        : !ride.active ? 'Start a party (Ride with friends) and share the code, then come back here to start a round.'
+        : ride.count < 2 ? 'Waiting for at least one more rider in your party.' : `Starts a round for all ${ride.count} riders in your party, wherever they are on the mountain.`}</div>`;
+    document.getElementById('lodge-enter').textContent = ride.tagOn ? 'Back out to play' : !ride.active ? 'Start a party first' : 'Start a round of tag';
+    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> start · <b>B</b> back outside' : '← → pick · <b>Enter</b> start · <b>Esc</b> back outside · or click';
+    return;
+  }
   document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
     `<div class="muted">Prizes: ${PRIZES.map((v, i) => `${ordinal(i + 1)} ${money(v)}`).join(' · ')} · finishing ${money(FINISH_PRIZE)} · each achievement ${money(ACH_PRIZE)}</div>` +
     comps.boardHtml(c.id, null) +
@@ -706,7 +718,7 @@ const curNet = () => online.kind === 'ride' ? rideNet : net;
 ride.onChange = () => { resolveChar(rideNet); if (game.mode === 'online' && online.kind === 'ride') renderOnline(); updateFriendsBtn(); };
 function updateFriendsBtn() {
   document.getElementById('friends-label').textContent = ride.active ? `Your party · room ${rideNet.code}` : 'Ride with friends';
-  document.getElementById('friends-sub').textContent = ride.active ? `${ride.count} rider${ride.count === 1 ? '' : 's'} · invite, play tag or leave` : 'Start a party or join one with a code';
+  document.getElementById('friends-sub').textContent = ride.active ? `${ride.count} rider${ride.count === 1 ? '' : 's'} · invite or leave` : 'Start a party or join one with a code';
   renderParty();
 }
 function openFriends() { online.kind = 'ride'; openOnline(ride.active ? 'lobby' : 'choose'); }
@@ -752,8 +764,13 @@ async function leaveOnline(toLodge = true) {
 // leave the friends panel but stay in the room
 function closeFriends(go = false) { onlineEl.classList.add('hidden'); online.view = 'off'; online.kind = 'sbx'; if (go) startHeliOrRun(); else showMenu(); }
 function startHeliOrRun() { startRun(); }
-// start a round of tag for everyone in the room, then go ride
-function startTagRound() { if (ride.tagOn || !ride.startTag()) return; closeFriends(true); }
+// tag (a lodge competition): start a round for everyone in your party, then ride out of the lodge
+function startTagRound() {
+  if (!ride.active) { lodgeEl.classList.add('hidden'); openFriends(); return; }
+  if (ride.count < 2) { hud.popup('🏷️ Tag needs at least 2 riders in your party', 0, true); return; }
+  if (!ride.tagOn) ride.startTag();
+  closeLodge();
+}
 // after an online race: back to the room for another
 function backToRoom() {
   if (!net.code) { openLodge(); return; }
@@ -782,11 +799,11 @@ function renderOnline() {
       `<div class="panel-title">Riders in the room (${list.length} / ${MAX_PLAYERS})</div><div class="online-players">` +
       list.map(p => `<div class="${p.id === N.id ? 'me' : ''}">${charTag(p.id === N.id ? game.char : p.char)}${escapeHtml(p.name)}${p.id === N.id ? ' (you)' : ''}</div>`).join('') + '</div>' +
       `<div class="muted">Go ride: helicopter, summit, lifts or competitions. You'll see each other with name tags (and on the lift's trail map). You stay in the room until you leave it. ${usePad ? 'X' : 'A / S / D / F'} (a grab button) on the snow shoves whoever's beside you.</div>` +
-      `<div class="tag-box"><b>🏷️ Tag</b> · 3-minute rounds. Whoever is IT rides into someone to tag them (no tag-backs for 3 s). Least time as IT wins. Chairlifts and the helicopter are safe.<br>` +
-      (ride.tagOn ? `<span class="pr">A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left</span>` : list.length < 2 ? '<span class="muted">Needs at least 2 riders in the room.</span>' : `<button id="btn-tag" class="opt">🏷️ Start a round of tag ${usePad ? '(Y)' : '(G)'}</button>`) + '</div>';
-    const tb = document.getElementById('btn-tag'); if (tb) tb.onclick = () => startTagRound();
+      `<div class="tag-box"><b>👑 The crown</b> goes to whoever has the highest score right now, and moves to anyone who beats it.<br>` +
+      `<b>🏷️ Tag</b> is a game you can start for the whole party from the Base Lodge's competitions.` +
+      (ride.tagOn ? `<br><span class="pr">A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left</span>` : '') + '</div>';
     go.textContent = 'Go ride!'; go.classList.remove('hidden');
-    help.innerHTML = usePad ? '🎮 <b>A</b> go ride · <b>Y</b> start tag · <b>B</b> back to the menu · <b>X</b> leave the room' : '<b>Enter</b> go ride · <b>G</b> start tag · <b>Esc</b> back to the menu · <b>X</b> leave the room';
+    help.innerHTML = usePad ? '🎮 <b>A</b> go ride · <b>B</b> back to the menu · <b>X</b> leave the room' : '<b>Enter</b> go ride · <b>Esc</b> back to the menu · <b>X</b> leave the room';
     return;
   }
   if (online.view === 'code') {
@@ -838,7 +855,7 @@ function updateOnline(dt, inp) {
     if (online.view === 'code') { onlineEl.classList.add('hidden'); online.view = 'off'; openLodge(); } else leaveOnline(true); return;
   }
   if (rideKind && online.view === 'choose') { if (pad(BTN.X) || inp.taps.has('KeyO')) hostOnline('ride'); else if (pad(BTN.Y) || inp.taps.has('KeyJ')) joinOnline('ride'); }
-  if (rideKind && online.view === 'lobby') { if (inp.confirmPressed) { closeFriends(true); return; } if (pad(BTN.Y) || inp.taps.has('KeyG')) { startTagRound(); return; } if (pad(BTN.X) || inp.taps.has('KeyX')) { leaveOnline(); return; } }
+  if (rideKind && online.view === 'lobby') { if (inp.confirmPressed) { closeFriends(true); return; } if (pad(BTN.X) || inp.taps.has('KeyX')) { leaveOnline(); return; } }
   if (online.view === 'code') {
     let changed = false;
     for (const t of inp.taps) {
@@ -1165,8 +1182,10 @@ function freeShove() {
 
 // news from your friends' room: shoves that hit you, and the game of tag
 let tagNews = null;    // { html, t } shown under the room badge for a few seconds
+let crownNews = null;
 function rideEvents(dt) {
   if (tagNews && (tagNews.t -= dt) <= 0) tagNews = null;
+  if (crownNews && (crownNews.t -= dt) <= 0) crownNews = null;
   const showPop = game.mode === 'run';
   for (const ev of ride.events.splice(0)) {
     if (ev.type === 'shoved') {
@@ -1184,6 +1203,9 @@ function rideEvents(dt) {
       tagNews = { html: msg, t: 4 }; if (showPop) hud.popup(msg, 0, ev.me);
       if (ev.me) chase.shake = 0.4;
       sfx.click();
+    } else if (ev.type === 'crown') {
+      const msg = ev.me ? `👑 You took the crown${ev.from ? ` from ${escapeHtml(ev.from)}` : ''}!` : `👑 ${escapeHtml(ev.name)} took the crown${ev.lostMine ? ' from you' : ''}!`;
+      crownNews = { html: msg, t: 4 }; if (showPop) hud.popup(msg, 0, ev.me);
     } else if (ev.type === 'tagend') {
       const w = ev.rows[0];
       tagNews = { html: `🏁 Tag's over! ${w.me ? 'You win' : escapeHtml(w.name) + ' wins'} (least time as IT)<br>` + ev.rows.map((r, i) => `${i + 1}. ${escapeHtml(r.me ? 'You' : r.name)} · ${fmtSecs(r.secs)}`).join('<br>'), t: 12 };
@@ -1194,6 +1216,9 @@ function rideEvents(dt) {
 const fmtSecs = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function rideBadgeHtml() {
   let h = `👥 Room ${rideNet.code} · ${ride.count} rider${ride.count === 1 ? '' : 's'}`;
+  if (ride.crownId) h += `<div class="crown-line">👑 ${ride.crownId === rideNet.id ? 'You have the crown' : `${escapeHtml(ride.crownName)} has the crown`} · ${ride.scoreOf(ride.crownId).toLocaleString()}</div>`;
+  else if (ride.count > 1) h += `<div class="crown-line muted">👑 Score the most to wear the crown</div>`;
+  if (crownNews) h += `<div class="tag-news">${crownNews.html}</div>`;
   if (ride.tagOn) {
     const t = ride.tag;
     if (ride.iAmIt) { const n = ride.nearest(rider.pos); h += `<div class="tag-line it">🏷️ YOU'RE IT · ${fmtSecs(t.left)}${n ? `<br>Nearest: ${escapeHtml(n.name)} ${Math.round(n.d)} m` : ''}</div>`; }
@@ -1367,7 +1392,7 @@ function renderParty() {
       }).join('') +
       (list.length < MAX_PLAYERS ? `<div class="lb-slot empty">+ Invite friends with code <b>&nbsp;${rideNet.code}</b></div>` : '') +
       (ride.tagOn ? `<div class="lb-party-note">🏷️ Tag is on · ${escapeHtml(ride._nameOf(ride.tag.it))} is IT</div>` : '') +
-      `<button class="lb-party-btn" id="party-go">Party options (tag, leave)</button>`;
+      `<button class="lb-party-btn" id="party-go">Party options (invite, leave)</button>`;
   }
   if (partyEl._h !== h) { partyEl.innerHTML = h; partyEl._h = h; const b = document.getElementById('party-go'); if (b) b.onclick = () => openFriends(); }
 }
@@ -1707,9 +1732,10 @@ function tick(dt, now) {
 
   treeLod.update(camera.position);
   // riding together: send yourself, draw your friends
-  ride.send(dt, rider, game.mode, racerName());
+  ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);
+  ride.updateCrown(dt, rider);
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setMode(open ? 'off' : m === 'run' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');

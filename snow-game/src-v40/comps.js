@@ -15,6 +15,8 @@ export const COMPS = [
     desc: 'Six riders out of the start gate at once, down the banked turns, rollers and jumps of the backside course. First to the finish wins.' },
   { id: 'race', name: 'Downhill Race', icon: '🏁', unit: 'time', low: true,
     desc: 'One run through every gate on the Race Course. Fastest time wins; each missed gate adds 2 seconds.' },
+  { id: 'tag', name: 'Tag', icon: '🏷️', party: true,
+    desc: 'A 3-minute game for everyone in your friends party. Whoever is IT rides into someone to tag them (no tag-backs for 3 s). Least time as IT wins. Chairlifts and the helicopter are safe.' },
 ];
 export const COMP_BY_ID = Object.fromEntries(COMPS.map(c => [c.id, c]));
 
