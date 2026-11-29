@@ -32,6 +32,7 @@ import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
 import { RELIC_COUNT } from './mine.js';
+import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -220,6 +221,129 @@ function updateMine(dt) {
   if (nearIn && restrictedT > 0 && restrictedT <= dt + 1e-6 && !game.saidRestricted) { game.saidRestricted = true; hud.popup('⚠ Restricted area', 0, true); }
 }
 
+// ---------- The Sliding Track (bobsled, skeleton, luge) ----------
+const sledRun = new SledRun(scene, terrain.sled, rider);
+const sledEl = document.createElement('div'); sledEl.id = 'sled-panel'; sledEl.className = 'hidden'; document.body.appendChild(sledEl);
+const sledClockEl = document.createElement('div'); sledClockEl.id = 'sled-clock'; sledClockEl.className = 'hidden'; document.body.appendChild(sledClockEl);
+const sledHintEl = document.createElement('div'); sledHintEl.id = 'sled-hint'; sledHintEl.className = 'hidden'; document.body.appendChild(sledHintEl);
+let sledBest = {}, sledSel = 0, sledView = 'pick', sledResult = null, sledWallT = 0;
+try { sledBest = JSON.parse(localStorage.getItem('snowSledBest') || '{}') || {}; } catch {}
+const sledBestAny = () => { const v = SLED_KINDS.map(k => sledBest[k]).filter(Boolean); return v.length ? Math.min(...v) : 0; };
+function openSledPick() {
+  comp = null; compHudEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden'); sledHintEl.classList.add('hidden');
+  menuEl.classList.add('hidden'); lodgeEl.classList.add('hidden'); liftEl.classList.add('hidden'); replayer.stop(); heli.hide(); heliUi.classList.add('hidden');
+  if (sledRun.active) { sledRun.stop(); rider.endSled(); }
+  const hp = terrain.sled.housePoint(), f = terrain.sled.frame(0);
+  rider.reset(hp.clone(), Math.atan2(f.tx, -f.tz)); rider.vel.set(0, 0, 0);
+  game.mode = 'sledpick'; sledView = 'pick'; hud.show(false); sledClockEl.classList.add('hidden');
+  renderSled();
+}
+function renderSled() {
+  const usePad = !!input.padName || IS_XBOX;
+  const cards = SLED_KINDS.map((k, i) => `<button class="comp-card ${i === sledSel ? 'sel' : ''}" data-i="${i}"><span class="comp-icon">${k === 'bob' ? '🛷' : k === 'skeleton' ? '🏃' : '🛌'}</span><b>${SLEDS[k].name}</b>` +
+    `<span class="${sledBest[k] ? 'mine' : ''}">${sledBest[k] ? `Best: ${fmtTime(sledBest[k])}` : 'No time yet'}</span></button>`).join('');
+  const k = SLED_KINDS[sledSel];
+  let head, foot;
+  if (sledView === 'result' && sledResult) {
+    const r = sledResult;
+    head = r.time ? `<div class="sled-time">${SLEDS[r.kind].name}: <b>${fmtTime(r.time)}</b>${r.rec ? ' <span class="mine">new record!</span>' : sledBest[r.kind] ? ` <span class="muted">best ${fmtTime(sledBest[r.kind])}</span>` : ''}</div>`
+      : `<div class="sled-time">${SLEDS[r.kind].name}: <b>crashed</b> <span class="muted">${escapeHtml(r.reason || '')}</span></div>`;
+    foot = usePad ? '🎮 D-pad pick a sled · <b>A</b> go again · <b>B</b> ride away' : '← → pick a sled · <b>Enter</b> go again · <b>Esc</b> ride away · or click';
+  } else {
+    head = `<div class="comp-desc">🛷 <b>Sliding Track</b> · pick a sled. ${SLEDS[k].tip}</div>`;
+    foot = usePad ? '🎮 D-pad pick · <b>A</b> start · <b>B</b> back outside' : '← → pick · <b>Enter</b> start · <b>Esc</b> back outside · or click';
+  }
+  sledEl.innerHTML = `${head}<div id="sled-cards">${cards}</div><div class="lodge-foot"><span class="sled-help">${foot}</span>` +
+    `<button id="sled-out" class="opt small">${sledView === 'result' ? 'Ride away' : 'Back outside'}</button><button id="sled-go" class="big">${sledView === 'result' ? 'Go again' : 'Start'}</button></div>`;
+  sledEl.classList.remove('hidden');
+  sledEl.querySelectorAll('.comp-card').forEach(el => el.onclick = () => { const i = +el.dataset.i; if (i === sledSel) startSled(SLED_KINDS[i]); else { sledSel = i; renderSled(); } });
+  document.getElementById('sled-go').onclick = () => startSled(SLED_KINDS[sledSel]);
+  document.getElementById('sled-out').onclick = () => leaveSled();
+}
+function startSled(kind) {
+  sledEl.classList.add('hidden');
+  const hp = terrain.sled.housePoint();
+  startRun(hp.clone(), 0);
+  game.mode = 'sled'; sledView = 'run'; sledResult = null;
+  sledRun.start(kind);
+  hud.show(true); hud.setRun({ id: 'sled', name: 'Sliding Track', diff: 'blue' });
+  sledClockEl.classList.remove('hidden');
+  sledHintEl.innerHTML = input.padName || IS_XBOX ? `Tap <b>A</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}` : `Tap <b>Space</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}`;
+  sledHintEl.classList.remove('hidden');
+  terrain.sled.showBoard(SLEDS[kind].name.toUpperCase(), 'On the track…');
+}
+// out of the sled and back on your board / skis: at the bottom after a run, or beside the start house
+function leaveSled() {
+  const done = sledView === 'result';
+  sledEl.classList.add('hidden'); sledClockEl.classList.add('hidden'); sledHintEl.classList.add('hidden');
+  sledRun.stop(); rider.endSled();
+  if (done) { const ex = terrain.sled.exitPoint(); startRun(ex.pos, ex.yaw); }
+  else { const hp = terrain.sled.housePoint(), f = terrain.sled.frame(0), side = new THREE.Vector3(f.rx, 0, f.rz); const p = hp.clone().addScaledVector(side, 9); p.y = terrain.heightAt(p.x, p.z); startRun(p, Math.atan2(f.tx, -f.tz)); }
+  chase.snap(rider);
+  game.holdJump = true;
+}
+function updateSledPick(dt, inp) {
+  const pad = (...b) => b.some(i => inp.padTaps.has(i));
+  if (inp.leftPressed || inp.upPressed) { sledSel = (sledSel + 2) % 3; renderSled(); }
+  if (inp.rightPressed || inp.downPressed) { sledSel = (sledSel + 1) % 3; renderSled(); }
+  if (inp.confirmPressed) { startSled(SLED_KINDS[sledSel]); return; }
+  if (inp.menuPressed || pad(BTN.B)) { leaveSled(); return; }
+  // camera: looking at the start house and down the track
+  const f0 = terrain.sled.frame(0), f = terrain.sled.frame(40), t = performance.now() / 9000;
+  camera.position.set(f0.x - f0.rx * 3 - f0.tx * 18 + Math.sin(t) * 1.5, f0.y + 13, f0.z - f0.rz * 3 - f0.tz * 18);
+  camera.lookAt(f.x, f.y, f.z);
+  if (Math.abs(camera.fov - 62) > 0.1) { camera.fov = 62; camera.updateProjectionMatrix(); }
+}
+function updateSled(dt, inp) {
+  if (sledView === 'result') {
+    // the result panel is up: pick and go again, or ride away
+    const pad = (...b) => b.some(i => inp.padTaps.has(i));
+    if (inp.leftPressed || inp.upPressed) { sledSel = (sledSel + 2) % 3; renderSled(); }
+    if (inp.rightPressed || inp.downPressed) { sledSel = (sledSel + 1) % 3; renderSled(); }
+    if (inp.confirmPressed) { startSled(SLED_KINDS[sledSel]); return; }
+    if (inp.menuPressed || pad(BTN.B)) { leaveSled(); return; }
+    sledRun.cameraTo(camera, dt);
+    return;
+  }
+  if (inp.menuPressed || inp.restartPressed) { openSledPick(); return; }
+  const push = inp.taps.has('Space') || inp.padTaps.has(BTN.A);
+  const evs = sledRun.update(game.paused ? 0 : dt, { steer: inp.steer || 0, push, hold: !!inp.up, load: !!inp.downPressed, tuck: !!inp.down });
+  sledWallT = Math.max(0, sledWallT - dt);
+  for (const ev of evs) {
+    if (ev.type === 'stride') sfx.click();
+    else if (ev.type === 'load') sledHintEl.classList.add('hidden');
+    else if (ev.type === 'wall' && sledWallT <= 0) { sledWallT = 0.4; chase.shake = 0.4; sfx.hit(); }
+    else if (ev.type === 'finish') {
+      const k = ev.kind, rec = !sledBest[k] || ev.time < sledBest[k];
+      if (rec) { sledBest[k] = ev.time; try { localStorage.setItem('snowSledBest', JSON.stringify(sledBest)); } catch {} }
+      sledResult = { kind: k, time: ev.time, rec };
+      hud.popup(`🛷 ${SLEDS[k].name}: ${fmtTime(ev.time)}${rec ? ' <small>new record!</small>' : ''}`, 0);
+      terrain.sled.showBoard(fmtTime(ev.time), `${SLEDS[k].name}${rec ? ' · NEW RECORD' : ''}`);
+      ach.unlock('sled'); ach.addToSet('sled3', k);
+    } else if (ev.type === 'crash') {
+      sledResult = { kind: sledRun.kind, time: null, reason: ev.reason };
+      hud.popup(`💥 ${ev.reason}`, 0, true); sfx.crash(); chase.shake = 0.8;
+      terrain.sled.showBoard('CRASH', SLEDS[sledRun.kind].name);
+    } else if (ev.type === 'stopped' || ev.type === 'crashed') {
+      sledView = 'result'; sledSel = SLED_KINDS.indexOf(sledRun.kind); sledHintEl.classList.add('hidden');
+      renderSled();
+    }
+  }
+  sledRun.cameraTo(camera, dt);
+  if (chase.shake > 0) { chase.shake = Math.max(0, chase.shake - dt * 2.5); camera.position.x += (Math.random() - 0.5) * chase.shake * 0.2; camera.position.y += (Math.random() - 0.5) * chase.shake * 0.2; }
+  hud.update({ score: game.score, time: sledRun.clock, speed: sledRun.v, live: '' });
+  const k = sledRun.kind, h = `🛷 ${fmtTime(sledRun.clock)}${sledBest[k] ? `<small>best ${fmtTime(sledBest[k])}</small>` : ''}`;
+  if (sledClockEl.innerHTML !== h) sledClockEl.innerHTML = h;
+}
+// riding up to the start house: in you go
+function updateSledDoor() {
+  if (comp) return;
+  const hp = terrain.sled.housePoint(), d = Math.hypot(rider.pos.x - hp.x, rider.pos.z - hp.z);
+  if (d < 6 && rider.state === 'ride') { openSledPick(); return; }
+  if (d < 40) { sledHintEl.innerHTML = '🛷 Sliding Track: ride into the start house to take a bobsled, skeleton or luge'; sledHintEl.classList.remove('hidden'); }
+  else if (game.mode === 'run') sledHintEl.classList.add('hidden');
+}
+
 const tracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 8000 : 16000 });
 const npcTracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 1500 : 4000, strength: 0.75 });
 
@@ -300,6 +424,7 @@ const game = {
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
 window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 
 function setStance(regular) {
   game.regular = regular;
@@ -598,6 +723,7 @@ function compStart(id) {
 
 function enterComp(id, plan = null) {
   if (id === 'tag') { startTagRound(); return; }
+  if (id === 'sled') { lodgeEl.classList.add('hidden'); openSledPick(); return; }
   const c = COMP_BY_ID[id], st = compStart(id);
   onlineEl.classList.add('hidden');
   lodgeEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden');
@@ -744,6 +870,8 @@ function renderLodge() {
   showCash();
   const usePad = !!input.padName || IS_XBOX;
   document.getElementById('lodge-cards').innerHTML = COMPS.map((c, i) => {
+    if (c.sled) return `<button class="comp-card ${i === lodgeSel ? 'sel' : ''}" data-i="${i}"><span class="comp-icon">${c.icon}</span><b>${c.name}</b>` +
+      `<span>Bobsled · Skeleton · Luge</span><span class="${sledBestAny() ? 'mine' : ''}">${sledBestAny() ? `Your best: ${fmtTime(sledBestAny())}` : 'Not tried yet'}</span></button>`;
     if (c.party) return `<button class="comp-card ${i === lodgeSel ? 'sel' : ''}" data-i="${i}"><span class="comp-icon">${c.icon}</span><b>${c.name}</b>` +
       `<span>Party game · 2 to 6 riders</span><span class="${ride.tagOn ? 'mine' : ''}">${ride.tagOn ? `On now · ${escapeHtml(ride._nameOf(ride.tag.it))} is IT` : ride.active ? `${ride.count} in your party` : 'Needs a friends party'}</span></button>`;
     const b = comps.data.best[c.id];
@@ -754,6 +882,13 @@ function renderLodge() {
   }).join('');
   document.querySelectorAll('.comp-card').forEach(el => el.onclick = () => { const i = +el.dataset.i; if (i === lodgeSel) enterComp(COMPS[i].id); else { lodgeSel = i; renderLodge(); } });
   const c = COMPS[lodgeSel];
+  if (c.sled) {
+    document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
+      `<div class="muted">${SLED_KINDS.map(k => `${SLEDS[k].name}: ${sledBest[k] ? fmtTime(sledBest[k]) : '—'}`).join(' · ')}</div>`;
+    document.getElementById('lodge-enter').textContent = 'Go to the start house';
+    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> go · <b>B</b> back outside' : '← → pick · <b>Enter</b> go · <b>Esc</b> back outside · or click';
+    return;
+  }
   if (c.party) {
     document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
       `<div class="muted">${ride.tagOn ? `A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left. Head back out and join in.`
@@ -1658,6 +1793,10 @@ function tick(dt, now) {
     updateHeliMode(dt, inp);
   } else if (game.mode === 'lodge') {
     updateLodge(dt, inp);
+  } else if (game.mode === 'sledpick') {
+    updateSledPick(dt, inp);
+  } else if (game.mode === 'sled') {
+    updateSled(dt, inp);
   } else if (game.mode === 'online') {
     updateOnline(dt, inp);
   } else if (game.mode === 'run') {
@@ -1755,6 +1894,7 @@ function tick(dt, now) {
       if (balLabel.textContent !== txt) { balLabel.textContent = txt; balLabel.classList.toggle('warn', warn); }
     }
     if (game.mode === 'run') updateLodgeDoor(inp);
+    if (game.mode === 'run') updateSledDoor();
     // stopped on a flat: remind how to push along
     const slow = game.mode === 'run' && rider.state === 'ride' && rider.speed < 1.2 && !inLane && rider.pushAmt < 0.2;
     pushHint.t = slow ? pushHint.t + dt : 0;
@@ -1826,7 +1966,7 @@ function tick(dt, now) {
   for (const n of npcs.riders) if (n.active) npcTracks.mark(n, n.rider);
   tracks.flush(); npcTracks.flush();
   // where your friends are: name + distance over them, or at the screen edge pointing their way
-  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli'));
+  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setMode(open ? 'off' : m === 'run' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
@@ -1840,7 +1980,7 @@ function tick(dt, now) {
   const st = rider.state, onLiftNow = game.mode === 'lift' || game.mode === 'liftwait';
   sfx.update(dt, {
     mode: game.mode, paused: game.mode === 'run' && game.paused,
-    speed: onLiftNow ? 0 : rider.speed, onGround: st === 'ride' && !rider.climbing,
+    speed: onLiftNow ? 0 : rider.speed, onGround: (st === 'ride' && !rider.climbing) || (st === 'sled' && sledRun.state !== 'push'),
     edge: Math.min(1, Math.abs(rider.lean || 0) * 1.4), skid: Math.min(1, rider.spray || 0),
     powder: st === 'ride' ? 1 - Math.min(1, terrain.groomAt(rider.pos.x, rider.pos.z) / 0.3) : 0,
     grinding: st === 'grind', flying: st === 'fly', chute: !!rider.chute,

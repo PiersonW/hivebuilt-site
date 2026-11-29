@@ -347,7 +347,23 @@ body.touch .lb-hints { display: none; }
 .fmark.it { background: rgba(214, 40, 40, 0.88); }
 
 /* The Mines: run clock */
-#mine-clock { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(60, 36, 14, 0.82); color: #ffd98a;
+#mine-clock, #sled-clock { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(60, 36, 14, 0.82); color: #ffd98a;
   font: bold 22px/1 'Trebuchet MS', sans-serif; padding: 8px 16px; border-radius: 10px; pointer-events: none; z-index: 5; border: 1px solid rgba(255, 190, 90, 0.4); }
-#mine-clock small { font-size: 13px; font-weight: normal; opacity: 0.85; margin-left: 10px; color: #f3e3c0; }
-#mine-clock.hidden { display: none; }
+#mine-clock small, #sled-clock small { font-size: 13px; font-weight: normal; opacity: 0.85; margin-left: 10px; color: #f3e3c0; }
+#mine-clock.hidden, #sled-clock.hidden { display: none; }
+
+/* The Sliding Track */
+#sled-clock { background: rgba(16, 40, 80, 0.85); color: #bfe0ff; border-color: rgba(140, 200, 255, 0.5); }
+#sled-panel { position: fixed; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(760px, 92vw); background: rgba(14, 30, 58, 0.94);
+  border: 2px solid #6fa8e8; border-radius: 14px; padding: 14px 18px; z-index: 30; display: flex; flex-direction: column; gap: 10px; }
+#sled-panel.hidden { display: none; }
+#sled-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#sled-panel .comp-card.sel { border-color: #8fd0ff; background: rgba(143, 208, 255, 0.16); }
+#sled-panel .comp-card span.mine, #sled-panel .mine { color: #8fd0ff; }
+.sled-time { font-size: 22px; }
+.sled-help { margin-right: auto; font-size: 13px; opacity: 0.85; }
+#sled-hint { position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%); background: rgba(16, 40, 80, 0.85);
+  padding: 8px 16px; border-radius: 10px; font-size: 16px; white-space: nowrap; pointer-events: none; }
+#sled-hint b { color: #8fd0ff; }
+#sled-hint.hidden { display: none; }
+@media (max-width: 600px) { #sled-cards { grid-template-columns: 1fr; } #sled-hint { white-space: normal; width: 92%; } }

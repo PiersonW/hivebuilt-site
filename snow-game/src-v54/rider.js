@@ -1231,6 +1231,51 @@ export class Rider {
     if (this.rig) this.rig.update();
   }
 
+  // ---------------- sliding (bobsled, skeleton, luge) ----------------
+  // Pose the body from a set of joints in the body frame (chest = +z, up = +y, feet at y = 0), the way the
+  // wingsuit pose does: the caller lays the root flat or stands it up. J = { hip, neck, feet: [2], hands: [2],
+  // head (direction, optional), kneePole (optional) }. Board / skis and poles are hidden while sliding.
+  sledPose(J) {
+    this.body.rotation.y = Math.PI; this.body.updateMatrix();
+    this.gear.visible = false;
+    for (const p of this.poles) p.visible = false;
+    if (this.wingMesh) this.wingMesh.visible = false;
+    const hipC = J.hip.clone(); this.hipC = hipC;
+    const neck = J.neck.clone();
+    const kp = J.kneePole || new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? 1 : -1;
+      const hip = hipC.clone().add(new THREE.Vector3(side * 0.12, 0, 0)), foot = J.feet[i];
+      const knee = ik(hip, foot, 0.46, 0.46, kp.clone().add(new THREE.Vector3(side * 0.15, 0, 0)));
+      placeLimb(this.thighs[i], hip, knee, 0.19); placeLimb(this.shins[i], knee, foot, 0.165);
+      this.boots[i].position.copy(foot); this.boots[i].scale.set(0.14, 0.1, 0.26); this.boots[i].quaternion.identity();
+    }
+    placeLimb(this.torso, hipC, neck, 0.34); this.torso.scale.z = 0.22;
+    this.pelvis.position.copy(hipC); this.pelvis.position.y -= 0.03; this.pelvis.quaternion.copy(this.torso.quaternion);
+    const up = neck.clone().sub(hipC).normalize();
+    const hd = (J.head || up).clone().normalize();
+    this.head.position.copy(neck).addScaledVector(hd, 0.16);
+    this.helmet.position.copy(this.head.position).addScaledVector(hd, 0.02); this.helmet.quaternion.setFromUnitVectors(UP, hd);
+    this.goggles.position.copy(this.head.position).add(new THREE.Vector3(0, 0, 0.13).applyQuaternion(this.helmet.quaternion)); this.goggles.quaternion.copy(this.helmet.quaternion);
+    // shoulders sit across the top of the torso
+    const sh = [neck.clone().addScaledVector(up, -0.06).add(new THREE.Vector3(0.21, 0, 0)), neck.clone().addScaledVector(up, -0.06).add(new THREE.Vector3(-0.21, 0, 0))];
+    for (let i = 0; i < 2; i++) {
+      const hand = J.hands[i];
+      const elbow = ik(sh[i], hand, 0.33, 0.33, new THREE.Vector3(i === 0 ? 0.6 : -0.6, -0.3, -0.5));
+      placeLimb(this.upperArms[i], sh[i], elbow, 0.13); placeLimb(this.foreArms[i], elbow, hand, 0.115);
+      this.hands[i].position.copy(hand); this.hands[i].scale.set(0.1, 0.1, 0.1);
+      this.handPos[i].copy(hand);
+    }
+    this.handAbs = false;
+    if (this.rig) this.rig.update();
+  }
+  // back to normal riding after a slide
+  endSled() {
+    this.gear.visible = true;
+    for (const p of this.poles) p.visible = this.sport === 'ski';
+    this._orientBody();
+  }
+
   // ---------------- rails and boxes ----------------
   // Lock onto a rail, box or log. Riding straight onto one locks on by itself; holding the grind
   // button (E / stick click) pulls you on from further away (and with left/right, into a boardslide).

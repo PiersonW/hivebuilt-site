@@ -5,6 +5,7 @@ import { fbm, noise2, rng, smoothstep } from './noise.js';
 import { tex } from './art.js';
 import { SbxCourse } from './sbxcourse.js';
 import { Mine } from './mine.js';
+import { SledTrack } from './sled.js';
 import { makeRuns, DIFF, RUN_STEP } from './runs.js';
 
 export const CELL = 3;                     // grid spacing (m)
@@ -168,6 +169,9 @@ export class Terrain {
     // The Mines: lay out the tunnel under the mountain and dig its cutting into the slope (before the mesh)
     this.mine = new Mine(this);
     this.mine.carve();
+    // the Sliding Track (bobsled, skeleton, luge) down the west side
+    this.sled = new SledTrack(this);
+    this.sled.carve();
     this.under = null;          // set while the player is in the mine (see heightAt)
     this._buildMesh();
     this._buildKickers();
@@ -182,6 +186,7 @@ export class Terrain {
     this._buildRocks();
     this._buildSigns();
     this.mine.build(this.scene, this.rockTex);
+    this.sled.build(this.scene);
   }
 
   // ---------- shape of the mountain ----------
@@ -1301,6 +1306,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       if (this.inFeature(tx, tz, 2)) continue;
       if (Math.hypot(tx - YETI.x, tz - YETI.z) < 9) continue;
       if (this.mine.nearOpen(tx, tz, 2)) continue;
+      if (this.sled.near(tx, tz, 2)) continue;
       if (this.rails.some(rl => distToSeg(tx, tz, rl.p0, rl.p1) < 6)) continue;
       if (lifts.some(([a, b]) => distToSeg(tx, tz, a, b) < 8)) continue;
       // every tree different: which model, how big, how tall and thin or short and wide
@@ -1407,7 +1413,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
     }
     // keep the long jump's inrun, table and landing hill clear of rocks
     spots.forEach((p, k) => { p[3] = k < cliffFrom || k >= cliffTo; });
-    for (let k = spots.length - 1; k >= 0; k--) if (this.nearJump(spots[k][0], spots[k][1], 5 + spots[k][2]) || this.sbx.near(spots[k][0], spots[k][1], 3 + spots[k][2]) || (this.mine && this.mine.nearOpen(spots[k][0], spots[k][1], 4 + spots[k][2]))) spots.splice(k, 1);
+    for (let k = spots.length - 1; k >= 0; k--) if (this.nearJump(spots[k][0], spots[k][1], 5 + spots[k][2]) || this.sbx.near(spots[k][0], spots[k][1], 3 + spots[k][2]) || (this.mine && this.mine.nearOpen(spots[k][0], spots[k][1], 4 + spots[k][2])) || (this.sled && this.sled.near(spots[k][0], spots[k][1], 3 + spots[k][2]))) spots.splice(k, 1);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, map: tex('rock_face_03_diff_1k.jpg', { srgb: true, repeat: [0.6, 0.6] }), normalMap: tex('rock_face_03_nor_gl_1k.jpg', { repeat: [0.6, 0.6] }) });
     const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat, spots.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();

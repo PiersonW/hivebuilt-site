@@ -37,6 +37,8 @@ export const ACHIEVEMENTS = [
   { id: 'cliffs', icon: '⛰️', name: 'Cliff Collector', desc: 'Drop all three cliffs.', group: 'Explore', goal: 3 },
   { id: 'ridge', icon: '🏔️', name: 'Ridge Launcher', desc: 'Launch off a ridge.', group: 'Explore' },
   { id: 'rocks', icon: '🪨', name: 'Rock Hopper', desc: 'Get air off 5 different snow-covered rocks.', group: 'Explore', goal: 5 },
+  { id: 'sled', icon: '🛷', name: 'Ice Runner', desc: 'Finish a run on the Sliding Track.', group: 'Explore' },
+  { id: 'sled3', icon: '🥇', name: 'Triple Slider', desc: 'Finish a run in the bobsled, on the skeleton and on the luge.', group: 'Explore', goal: 3 },
   { id: 'mines', icon: '⛏️', name: 'Down the Mines', desc: 'Ride all the way through The Mines.', group: 'Explore', hidden: true },
   { id: 'relic', icon: '🏺', name: 'Treasure Hunter', desc: 'Find a relic in The Mines.', group: 'Explore', hidden: true },
   { id: 'relics', icon: '👑', name: 'Relic Collector', desc: 'Find all 8 relics in The Mines.', group: 'Explore', goal: 8, hidden: true },

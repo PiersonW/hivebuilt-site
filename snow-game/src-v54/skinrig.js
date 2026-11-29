@@ -237,7 +237,7 @@ class SkinRig {
     // 2. hips over the feet. The rider's legs are a little bent even standing tall; the model stands
     // straighter (a tall, trim stance) and only really bends as the rider crouches: a leg that is
     // x short of straight on the rider is ~1.4 x^1.6 short on the model (5% -> 1%, 40% -> 33%).
-    if (r.state === 'lift' || r.state === 'fly') t.H.copy(t.hipC);   // feet hang free: stay on the seat
+    if (r.state === 'lift' || r.state === 'fly' || r.state === 'sled') t.H.copy(t.hipC);   // feet hang free: stay on the seat
     else {
       t.A.copy(t.foot[0]).add(t.foot[1]).multiplyScalar(0.5);
       let ext = 0;
