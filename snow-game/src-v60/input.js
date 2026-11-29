@@ -150,6 +150,6 @@ export const CONTROLS = [
   ['Snowmobile, in the air: flip (↓ back, ↑ front) · spin · Superman / Nac-Nac / Can-Can / No Hander', '↓ ↑ · ← → · A S D F', 'Left stick · X B LB Y'],
   ['Look around (lets go = back behind you)', 'Shift + arrows when stopped', 'Right stick'],
   ['Restart (retries a competition) / menu', 'R / Esc', 'Menu / View'],
-  ['Lodge competitions (stopped at the lodge door)', 'Enter', 'A'],
+  ['Grand Lodge: go in (stopped at the door) · inside: try on gear, use the counter', 'Enter', 'A'],
   ['Pause', 'P', '—'],
 ];

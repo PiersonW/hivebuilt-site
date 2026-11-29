@@ -120,43 +120,49 @@ export function buildLodge(scene, terrain, x, z, yaw = 0) {
   const snowM = new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 0.9 });
   const glass = new THREE.MeshStandardMaterial({ color: 0xffd58a, emissive: 0xffb347, emissiveIntensity: 0.6 });
   const stone = new THREE.MeshStandardMaterial({ color: 0x8a8580, flatShading: true });
-  const L = 26, D = 14, H = 6;
+  // 30 m across, 20 m deep, the roof ridge running front to back with a glass gable over the front doors
+  // (the size of the inside in lodge.js). Stands in until the Meshy model of the outside arrives.
+  const L = 30, D = 20, H = 6, R = 11;
   const body = new THREE.Mesh(new THREE.BoxGeometry(L, H, D), [wallEnd, wallEnd, wood, wood, wallLong, wallLong]); body.position.y = H / 2; g.add(body);
   const base = new THREE.Mesh(new THREE.BoxGeometry(L + 0.6, 1.2, D + 0.6), stone); base.position.y = 0.6; g.add(base);
-  // roof: two slabs
+  const slope = Math.atan2(R - H, L / 2), sl = Math.hypot(L / 2, R - H);
   for (const s of [-1, 1]) {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(L + 2, 0.5, D * 0.62), roofM);
-    slab.position.set(0, H + 2.3, s * D * 0.26); slab.rotation.x = -s * 0.62; g.add(slab);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(L + 2.1, 0.25, D * 0.6), snowM);
-    cap.position.set(0, H + 2.62, s * D * 0.27); cap.rotation.x = -s * 0.62; g.add(cap);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(sl + 1.4, 0.5, D + 2), roofM);
+    slab.position.set(s * L / 4, (H + R) / 2 + 0.3, 0); slab.rotation.z = -s * slope; g.add(slab);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(sl + 1.2, 0.3, D + 1.6), snowM);
+    cap.position.set(s * L / 4, (H + R) / 2 + 0.62, 0); cap.rotation.z = -s * slope; g.add(cap);
   }
-  // gable ends
-  const gable = new THREE.Shape(); gable.moveTo(-D / 2, 0); gable.lineTo(D / 2, 0); gable.lineTo(0, 4.4); gable.closePath();
+  // gable ends: timber-framed glass over the front doors and up the back
+  const gable = new THREE.Shape(); gable.moveTo(-L / 2, 0); gable.lineTo(L / 2, 0); gable.lineTo(0, R - H); gable.closePath();
+  const gableGlass = new THREE.MeshStandardMaterial({ color: 0xffd58a, emissive: 0xffb347, emissiveIntensity: 0.45 });
   for (const s of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(gable), wallEnd);
-    m.position.set(s * L / 2, H, 0); m.rotation.y = s * Math.PI / 2; g.add(m);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(gable), gableGlass);
+    m.position.set(0, H, s * (D / 2 + 0.02)); if (s < 0) m.rotation.y = Math.PI; g.add(m);
+    for (let i = -4; i <= 4; i++) { const h = (R - H) * (1 - Math.abs(i * 3) / (L / 2)); const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.3), wood); post.position.set(i * 3, H + h / 2, s * (D / 2 + 0.1)); g.add(post); }
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(L, 0.5, 0.5), wood); tie.position.set(0, H, s * (D / 2 + 0.15)); g.add(tie);
   }
-  // windows along the front and back
-  for (const s of [-1, 1]) for (let i = -4; i <= 4; i++) {
-    if (i === 0 && s === 1) continue;
-    const w = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 0.1), glass);
-    w.position.set(i * 2.7, 3.2, s * (D / 2 + 0.05)); g.add(w);
+  // windows along the sides, big glass each side of the door, and the glass back wall
+  for (const s of [-1, 1]) for (let i = -3; i <= 3; i++) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2, 1.8), glass);
+    w.position.set(s * (L / 2 + 0.05), 3.3, i * 2.7); g.add(w);
   }
-  const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3, 0.1), new THREE.MeshStandardMaterial({ color: 0x3a2416 }));
-  door.position.set(0, 1.5, D / 2 + 0.06); g.add(door);
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(4, 5, 0.1), glass); w.position.set(s * 4, 3.2, D / 2 + 0.05); g.add(w); }
+  { const w = new THREE.Mesh(new THREE.BoxGeometry(15, 5.2, 0.1), glass); w.position.set(0, 3.2, -D / 2 - 0.05); g.add(w); }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.4, 0.1), new THREE.MeshStandardMaterial({ color: 0x3a2416 }));
+  door.position.set(0, 1.7, D / 2 + 0.06); g.add(door);
   // sign over the door
   {
     const c = document.createElement('canvas'); c.width = 512; c.height = 128;
     const x2 = c.getContext('2d');
     x2.fillStyle = '#1f4fa8'; x2.fillRect(0, 0, 512, 128);
     x2.strokeStyle = '#ffd23a'; x2.lineWidth = 8; x2.strokeRect(4, 4, 504, 120);
-    x2.fillStyle = '#fff'; x2.font = 'bold 50px Trebuchet MS, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
-    x2.fillText('🏆 COMPETITIONS', 256, 50); x2.font = 'bold 26px Trebuchet MS, sans-serif'; x2.fillText('SIGN UP INSIDE', 256, 100);
+    x2.fillStyle = '#fff'; x2.font = 'bold 46px Trebuchet MS, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+    x2.fillText('GRAND LODGE', 256, 48); x2.font = 'bold 24px Trebuchet MS, sans-serif'; x2.fillText('GEAR SHOP · COMPETITIONS', 256, 100);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.BoxGeometry(6, 1.5, 0.12), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex }), wood]);
-    sign.position.set(0, 4.3, D / 2 + 0.12); g.add(sign);
+    sign.position.set(0, 4.4, D / 2 + 0.14); g.add(sign);
   }
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5, 1.6), stone); chimney.position.set(L / 2 - 4, H + 3.2, -2); g.add(chimney);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5, 1.6), stone); chimney.position.set(L / 2 - 1.4, H + 3.2, 0); g.add(chimney);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(x, y, z); g.rotation.y = yaw;
   scene.add(g);
@@ -164,7 +170,7 @@ export function buildLodge(scene, terrain, x, z, yaw = 0) {
   const r = rng(5);
   for (let i = 0; i < 6; i++) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1), wood);
-    const tx = x + (r() - 0.5) * 22, tz = z + D / 2 + 5 + r() * 6;
+    const tx = x + (r() < 0.5 ? -1 : 1) * (5 + r() * 9), tz = z + D / 2 + 4 + r() * 6;
     t.position.set(tx, terrain.terrainHeight(tx, tz) + 0.4, tz); t.castShadow = true; scene.add(t);
   }
   return g;

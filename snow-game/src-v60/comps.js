@@ -67,6 +67,7 @@ export class Comps {
   }
   _save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch {} }
   get cash() { return this.data.cash; }
+  spend(n) { if (!n || n > this.data.cash) return false; this.data.cash -= n; this._save(); return true; }
   addCash(n) { if (!n) return; this.data.cash += n; this.data.earned += n; this._save(); if (this.onCash) this.onCash(n); }
 
   // Where `value` would place against the field (1 = first).

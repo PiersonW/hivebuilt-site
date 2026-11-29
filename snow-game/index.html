@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=59">
+<link rel="stylesheet" href="style.css?v=60">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -116,11 +116,14 @@
   <div id="online-body"></div>
   <div class="lodge-foot"><span id="online-help"></span><button id="online-leave" class="opt small">Leave</button><button id="online-go" class="big">Start race</button></div>
 </div>
+<div id="shop-hint" class="hidden"></div>
+<div id="shop-bag" class="hidden"></div>
+<div id="counter-panel" class="hidden"></div>
 <div id="lodge-panel" class="hidden">
-  <div class="lodge-head"><div class="panel-title">🏠 Base Lodge · Competitions</div><div class="wallet big-wallet">💰 <span class="cash-amt">$0</span><small>Spend it on upgrades (coming soon)</small></div></div>
+  <div class="lodge-head"><div class="panel-title">🏆 Grand Lodge · Competitions</div><div class="wallet big-wallet">💰 <span class="cash-amt">$0</span><small>Spend it on gear in the lodge shop</small></div></div>
   <div id="lodge-cards"></div>
   <div id="lodge-detail"></div>
-  <div class="lodge-foot"><span id="lodge-help"></span><button id="lodge-close" class="opt small">Back outside</button><button id="lodge-enter" class="big">Sign up</button></div>
+  <div class="lodge-foot"><span id="lodge-help"></span><button id="lodge-close" class="opt small">Back to the lodge</button><button id="lodge-enter" class="big">Sign up</button></div>
 </div>
 <div id="ach-panel" class="hidden"><div id="ach-body"></div><button id="ach-close" class="opt small">Close (Esc / B)</button></div>
 
@@ -134,6 +137,6 @@
   <div class="muted">Drag or right stick to orbit</div>
 </div>
 
-<script type="module" src="src-v59/main.js"></script>
+<script type="module" src="src-v60/main.js"></script>
 </body>
 </html>

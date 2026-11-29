@@ -139,6 +139,21 @@ export class Sfx {
     this._burst(t, { buf: this.brown, type: 'lowpass', f: 300, f2: 1600, gain: 0.7, len: 0.8, attack: 0.2 });
   }
   click() { if (this.live) this._clank(this.ctx.currentTime, 0.12); }
+  _tone(t, f, len, gain, type = 'sine') {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.setTargetAtTime(0, t + len * 0.7, len * 0.15);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + len + 0.3);
+  }
+  alarm() {   // the shop's door alarm: unpaid gear
+    if (!this.live) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) this._tone(t + i * 0.22, i % 2 ? 880 : 1175, 0.18, 0.22, 'square');
+  }
+  chime() {   // the till: paid
+    if (!this.live) return;
+    const t = this.ctx.currentTime;
+    this._tone(t, 1318, 0.25, 0.3); this._tone(t + 0.12, 1760, 0.5, 0.3); this._thump(t, 300, 200, 0.2, 0.08);
+  }
 
   // ---- every frame ----
   // s: { mode, state, speed, onGround, edge (0..1 turning), skid (0..1), powder (0..1), grinding, flying, chute,

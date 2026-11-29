@@ -58,6 +58,7 @@ export function useModel(r, url) {
     if (r._modelWant !== url) return;            // changed character while it was loading
     if (r.rig) r.rig.remove();
     r.rig = new SkinRig(r, scene, url);
+    if (r.onRig) r.onRig(r.rig);
   }).catch((e) => { console.warn('Character model failed to load, using the built-in rider', url, e); });
 }
 

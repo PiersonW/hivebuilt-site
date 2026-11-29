@@ -17,3 +17,5 @@ Chairlift (`lift/`), **CC-BY 3.0, credit required** (shown on the game's menu):
 - `lift/lift_tower.glb`: "Ski lift pole" by **Poly by Google**, [poly.pizza/m/1nMSE0mYj_C](https://poly.pizza/m/1nMSE0mYj_C), licensed [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). In the game its pole is stretched to fit each tower and its cables are left out.
 
 Downloaded 2026-11-27.
+
+Grand Lodge (`lodge/`): made by Pierson in [Meshy](https://www.meshy.ai) on 2026-11-29 (private license) from his concept art (`art/lodge-concept/`): the lodge outside (multi-view from four views), and the counter, fireplace, sofa, armchair, chandelier, helmet and goggles (each from a Meshy image of the prop in the concept art's style). Shrunk with gltf-transform (weld, simplify, textures to WebP).

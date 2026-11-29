@@ -28,6 +28,8 @@ import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
+import { Lodge } from './lodge.js';
+import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
 import { preloadModel, setLowModels } from './skinrig.js';
 import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
@@ -88,8 +90,8 @@ const terrain = new Terrain(scene, { sunDir: SUN_DIR, shadowRes: LOW_GFX ? 1.5 :
 buildRange(scene, terrain);
 // detailed pine models for the trees near the camera
 const treeLod = new TreeLOD(scene, terrain, { radius: LOW_GFX ? 60 : 115, max: LOW_GFX ? 300 : 900 });
-buildLodge(scene, terrain, LODGE.x, LODGE.z);
-for (const dx of [-9.5, 0, 9.5]) terrain.addObstacle(-40 + dx, BASE_Z - 68, 6.5, 12, 'lodge');
+const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z);
+for (const dx of [-12, -4, 4, 12]) for (const dz of [-5.5, 5]) terrain.addObstacle(LODGE.x + dx, LODGE.z + dz, 6.2, 13, 'lodge');   // (32 x 24 m)
 const lifts = LIFTS.map(l => new Chairlift(scene, terrain, l.bottom, l.top, { name: l.name, speed: l.speed }));
 let curLift = lifts[0];
 const trailMap = new TrailMap(terrain, lifts);
@@ -97,6 +99,12 @@ document.getElementById('map-wrap').appendChild(trailMap.canvas);
 
 const rider = new Rider(scene, terrain);
 rider.isPlayer = true;      // (the mine takes over the ground for you while you're in it)
+// gear from the lodge shop (saved in this browser), and the inside of the lodge
+const wardrobe = new Wardrobe();
+const lodge = new Lodge(scene, terrain, LODGE, lodgeOutside, wardrobe);
+const dressUp = () => wearGear(rider, game.char, wardrobe.wear, charOf);
+rider.onRig = () => dressUp();
+gearModelsReady.then(() => dressUp());     // (Meshy helmet and goggles replace the built-in ones)
 rider.lifts = lifts;        // chairs you can hit
 const heli = new Helicopter(scene);
 const race = new Race(scene, terrain);
@@ -654,7 +662,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -677,6 +685,7 @@ function takenChars() {
 function setChar(id, save = true) {
   game.char = charOf(id).id;
   applyLook(rider, game.char);
+  dressUp();
   if (save) { try { localStorage.setItem('snowChar', game.char); } catch {} charNote = ''; }
   for (const N of [rideNet, net]) if (N.code) N.update({ char: game.char });
   renderCharPicks();
@@ -951,7 +960,7 @@ let comp = null;          // { id, state: 'ready' | 'live' | 'done', score, stil
 let lodgeSel = 0;
 const parkRun = terrain.runById.park, parkIdx = terrain.runs.indexOf(parkRun);
 const PARK_START_S = 28, PARK_FINISH_S = parkRun.sAtZ(-975);      // the entrance banner .. just above the halfpipe
-const LODGE_FRONT = new THREE.Vector3(LODGE.x, 0, LODGE.z + 13);
+const LODGE_FRONT = new THREE.Vector3(LODGE.x, 0, LODGE.z + 19);
 const yawAlong = (x, z) => Math.atan2(x, -z);
 
 // where each competition starts
@@ -1081,13 +1090,13 @@ function updateLodgeDoor(inp) {
   const atDoor = d < 11 && rider.state === 'ride' && rider.speed < 2.5 && !comp;
   // ride right up to the front door (any speed) and you go straight in
   const dx = rider.pos.x - LODGE.x, dz = rider.pos.z - LODGE.z;
-  if (!comp && rider.state === 'ride' && Math.abs(dx) < 6 && dz > 6 && dz < 10.5) { openLodge(); return; }
+  if (!comp && rider.state === 'ride' && Math.abs(dx) < 6 && dz > 11 && dz < 15.5) { enterShop('door'); return; }
   if (near) {
-    lodgeHintEl.innerHTML = atDoor ? `🏠 Base Lodge · <b>${input.padName ? 'A' : 'Enter'}</b> to sign up for competitions`
-      : '🏠 Base Lodge: ride up to the front door to sign up for competitions';
+    lodgeHintEl.innerHTML = atDoor ? `🏠 Grand Lodge · <b>${input.padName ? 'A' : 'Enter'}</b> to go inside: gear shop and competitions`
+      : '🏠 Grand Lodge: ride up to the front door to go in (gear shop, competition sign-up)';
     lodgeHintEl.classList.remove('hidden');
   } else lodgeHintEl.classList.add('hidden');
-  if (atDoor && inp.confirmPressed) openLodge();
+  if (atDoor && inp.confirmPressed) enterShop('door');
 }
 
 function openLodge() {
@@ -1096,19 +1105,137 @@ function openLodge() {
   race.reset(); raceHudEl.classList.add('hidden'); raceResultEl.classList.add('hidden');
   heli.hide(); heliUi.classList.add('hidden'); replayer.stop(); liftEl.classList.add('hidden'); menuEl.classList.add('hidden');
   hud.show(false);
-  const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z);
-  rider.reset(p, Math.PI);
-  rider.updateVisual(0, {});
+  // you're at the counter inside the lodge, signing up
+  if (!lodge.inside) { const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, Math.PI); lodge.enter(rider, 'counter'); }
+  shopUi(true); counterOpen = false; counterEl.classList.add('hidden');
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   renderLodge();
   lodgeEl.classList.remove('hidden');
 }
+// back to walking around the lodge (out the front door to ride again)
 function closeLodge() {
   lodgeEl.classList.add('hidden');
+  game.mode = 'shop';
+}
+
+// ---------- inside the Grand Lodge: walk around, try on gear, pay at the counter ----------
+const shopHintEl = document.getElementById('shop-hint'), shopBagEl = document.getElementById('shop-bag'), counterEl = document.getElementById('counter-panel');
+let counterOpen = false, counterSel = 0, counterMsg = '', shopNear = null, shopAlarmT = 0, shopMsg = '', shopMsgT = 0;
+function shopUi(on) { shopBagEl.classList.toggle('hidden', !on); if (!on) { shopHintEl.classList.add('hidden'); counterEl.classList.add('hidden'); counterOpen = false; } renderBag(); }
+function enterShop(where = 'door') {
+  if (smRide.active) { smRide.dismount(); setSmHint(null); }
+  comp = null; compHudEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden'); sledHintEl.classList.add('hidden');
+  race.reset(); raceHudEl.classList.add('hidden'); raceResultEl.classList.add('hidden');
+  heli.hide(); heliUi.classList.add('hidden'); replayer.stop(); liftEl.classList.add('hidden'); menuEl.classList.add('hidden'); lodgeEl.classList.add('hidden');
+  hud.show(false);
+  game.mode = 'shop';
+  lodge.enter(rider, where);
+  shopUi(true);
+  shopMsg = where === 'door' ? 'Welcome to the Grand Lodge! Try on gear in the shop on the left; pay and sign up at the counter.' : ''; shopMsgT = shopMsg ? 5 : 0;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+// left the lodge some other way (menu, competition, helicopter...): anything not paid for goes back on the shelf
+function leaveShop() {
+  lodge.leave();
+  if (wardrobe.unpaid().length) { wardrobe.dropUnpaid(); dressUp(); }
+  shopUi(false);
+}
+function walkOut() {
+  leaveShop();
   const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z);
   startRun(p, Math.PI);
   game.holdJump = true;
 }
+const itemLine = (it) => `${it.name} <b>${money(it.price)}</b>`;
+function renderBag() {
+  const worn = SLOTS.map(s => wardrobe.wear[s]).filter(Boolean).map(id => ITEM_BY_ID[id]);
+  const unpaid = wardrobe.unpaid(), total = unpaid.reduce((a, i) => a + i.price, 0);
+  shopBagEl.innerHTML = `<div class="bag-title">🛍️ Wearing</div>` +
+    (worn.length ? worn.map(it => `<div class="${wardrobe.owned.has(it.id) ? 'own' : 'unpaid'}">${wardrobe.owned.has(it.id) ? '✓ ' + it.name : '🏷️ ' + itemLine(it)}</div>`).join('') : '<div class="muted">Your own gear</div>') +
+    (unpaid.length ? `<div class="bag-total">To pay: <b>${money(total)}</b> at the counter</div>` : '') +
+    `<div class="bag-wallet">💰 ${money(comps.cash)}</div>`;
+}
+// put on (or take off) what's on a display
+function tryDisplay(d) {
+  const ids = d.items, wearing = ids.every(id => wardrobe.wear[ITEM_BY_ID[id].slot] === id);
+  for (const id of ids) { const sl = ITEM_BY_ID[id].slot; if (wearing) delete wardrobe.wear[sl]; else wardrobe.wear[sl] = id; }
+  wardrobe.save(); dressUp(); renderBag(); sfx.click();
+  shopMsg = wearing ? 'Put back.' : ids.every(id => wardrobe.owned.has(id)) ? 'Wearing it.' : 'Looking good! Pay at the counter before you head out.'; shopMsgT = 2.5;
+}
+function counterRows() {
+  const unpaid = wardrobe.unpaid(), rows = [];
+  if (unpaid.length > 1) rows.push({ kind: 'buy', items: unpaid, label: `💳 Pay for everything · <b>${money(unpaid.reduce((a, i) => a + i.price, 0))}</b>` });
+  for (const it of unpaid) rows.push({ kind: 'buy', items: [it], label: `💳 Buy the ${itemLine(it)}` });
+  rows.push({ kind: 'comps', label: '🏆 Sign up for competitions' });
+  rows.push({ kind: 'back', label: '👋 Back to shopping' });
+  return rows;
+}
+function renderCounter() {
+  const rows = counterRows(); counterSel = Math.min(counterSel, rows.length - 1);
+  const usePad = !!input.padName || IS_XBOX, unpaid = wardrobe.unpaid();
+  counterEl.innerHTML = `<div class="lodge-head"><div class="panel-title">🛎️ Counter</div><div class="wallet big-wallet">💰 <span class="cash-amt">${money(comps.cash)}</span><small>Prize money from competitions</small></div></div>` +
+    `<div class="counter-say">${unpaid.length ? '“Find everything you were looking for?”' : '“Hi there! Sign up for a competition, or try on some gear in the shop.”'}</div>` +
+    rows.map((r, i) => `<button class="counter-row ${i === counterSel ? 'sel' : ''}" data-i="${i}">${r.label}</button>`).join('') +
+    (counterMsg ? `<div class="counter-msg">${counterMsg}</div>` : '') +
+    `<div class="lodge-foot"><span class="muted">${usePad ? '🎮 D-pad pick · <b>A</b> choose · <b>B</b> back' : '↑ ↓ pick · <b>Enter</b> choose · <b>Esc</b> back · or click'}</span></div>`;
+  counterEl.querySelectorAll('.counter-row').forEach(el => el.onclick = () => { counterSel = +el.dataset.i; counterDo(); });
+}
+function openCounter() { counterOpen = true; counterSel = 0; counterMsg = ''; counterEl.classList.remove('hidden'); shopHintEl.classList.add('hidden'); renderCounter(); }
+function closeCounter() { counterOpen = false; counterEl.classList.add('hidden'); }
+function counterDo() {
+  const r = counterRows()[counterSel];
+  if (!r) return;
+  if (r.kind === 'back') { closeCounter(); return; }
+  if (r.kind === 'comps') { closeCounter(); openLodge(); return; }
+  const cost = r.items.reduce((a, i) => a + i.price, 0);
+  if (comps.cash < cost) { counterMsg = `Not enough yet: that's ${money(cost)} and you have ${money(comps.cash)}. Win competitions to earn prize money.`; sfx.click(); renderCounter(); return; }
+  comps.spend(cost);
+  for (const it of r.items) wardrobe.owned.add(it.id);
+  wardrobe.save(); sfx.chime(); renderBag(); showCash();
+  counterMsg = `Thanks! ${r.items.length > 1 ? "They're" : "It's"} yours: ${r.items.map(i => i.name).join(', ')}.`;
+  counterSel = 0; renderCounter();
+}
+function updateShop(dt, inp) {
+  const pad = (...b) => b.some(i => inp.padTaps.has(i));
+  if (counterOpen) {
+    const n = counterRows().length;
+    if (inp.upPressed) { counterSel = (counterSel + n - 1) % n; renderCounter(); }
+    if (inp.downPressed) { counterSel = (counterSel + 1) % n; renderCounter(); }
+    if (inp.confirmPressed) counterDo();
+    else if (inp.menuPressed || pad(BTN.B)) closeCounter();
+    lodge.update(dt, {}); lodge.cameraTo(camera, dt);
+    return;
+  }
+  if (inp.menuPressed) { showMenu(); return; }
+  const move = inp.up ? 1 : inp.down ? -1 : Math.abs(inp.stickY || 0) > 0.25 ? -inp.stickY : 0;
+  const res = lodge.update(dt, { turn: inp.steer || 0, move });
+  if (res === 'exit') { walkOut(); return; }
+  if (res === 'alarm') {
+    sfx.alarm(); shopAlarmT = 3.2;
+    const names = wardrobe.unpaid().map(i => i.name).join(', ');
+    shopMsg = `🚨 BEEP BEEP! You haven't paid for the ${names}. Pay at the counter, or put it back.`; shopMsgT = 3.2;
+  }
+  shopAlarmT = Math.max(0, shopAlarmT - dt); shopMsgT = Math.max(0, shopMsgT - dt);
+  // what's in front of you
+  const near = lodge.nearby(), key = input.padName || IS_XBOX ? 'A' : 'Enter';
+  let hint = '';
+  if (near && near.counter) hint = `🛎️ Counter · <b>${key}</b> pay for gear / sign up for competitions`;
+  else if (near) {
+    const its = near.items.map(id => ITEM_BY_ID[id]), wearing = near.items.every(id => wardrobe.wear[ITEM_BY_ID[id].slot] === id);
+    const owned = its.every(i => wardrobe.owned.has(i.id));
+    hint = (near.outfit ? '🧍 Outfit: ' : '') + its.map(i => `${i.name} <b>${wardrobe.owned.has(i.id) ? 'owned' : money(i.price)}</b>`).join(' · ') +
+      ` · <b>${key}</b> ${wearing ? 'take ' + (its.length > 1 ? 'them' : 'it') + ' off' : owned ? 'wear ' + (its.length > 1 ? 'them' : 'it') : 'try ' + (its.length > 1 ? 'them' : 'it') + ' on'}`;
+  }
+  if (shopMsgT > 0) hint = shopMsg + (hint ? '<br>' + hint : '');
+  else if (!hint) hint = `↑ ↓ walk · ← → turn · walk up to gear to try it on · out the front doors to ride · <b>${input.padName || IS_XBOX ? 'View' : 'Esc'}</b> menu`;
+  if (shopHintEl.innerHTML !== hint) shopHintEl.innerHTML = hint;
+  shopHintEl.classList.remove('hidden');
+  shopHintEl.classList.toggle('alarm', shopAlarmT > 0);
+  shopNear = near;
+  if (inp.confirmPressed && near) { if (near.counter) openCounter(); else tryDisplay(near); }
+  lodge.cameraTo(camera, dt, (inp.lookX || 0) * 1.3);
+}
+shopHintEl.onclick = () => { if (game.mode !== 'shop' || counterOpen || !shopNear) return; if (shopNear.counter) openCounter(); else tryDisplay(shopNear); };
 
 function renderLodge() {
   showCash();
@@ -1130,7 +1257,7 @@ function renderLodge() {
     document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
       `<div class="muted">${SLED_KINDS.map(k => `${SLEDS[k].name}: ${sledBest[k] ? fmtTime(sledBest[k]) : '—'}`).join(' · ')}</div>`;
     document.getElementById('lodge-enter').textContent = 'Go to the start house';
-    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> go · <b>B</b> back outside' : '← → pick · <b>Enter</b> go · <b>Esc</b> back outside · or click';
+    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> go · <b>B</b> back to the lodge' : '← → pick · <b>Enter</b> go · <b>Esc</b> back to the lodge · or click';
     return;
   }
   if (c.party) {
@@ -1139,7 +1266,7 @@ function renderLodge() {
         : !ride.active ? 'Start a party (Ride with friends) and share the code, then come back here to start a round.'
         : ride.count < 2 ? 'Waiting for at least one more rider in your party.' : `Starts a round for all ${ride.count} riders in your party, wherever they are on the mountain.`}</div>`;
     document.getElementById('lodge-enter').textContent = ride.tagOn ? 'Back out to play' : !ride.active ? 'Start a party first' : 'Start a round of tag';
-    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> start · <b>B</b> back outside' : '← → pick · <b>Enter</b> start · <b>Esc</b> back outside · or click';
+    document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> start · <b>B</b> back to the lodge' : '← → pick · <b>Enter</b> start · <b>Esc</b> back to the lodge · or click';
     return;
   }
   document.getElementById('lodge-detail').innerHTML = `<div class="comp-desc">${c.icon} <b>${c.name}</b> · ${c.desc}</div>` +
@@ -1148,7 +1275,7 @@ function renderLodge() {
     (c.id === 'sbx' ? `<div class="online-btns"><button id="btn-host" class="opt">🌐 Host an online race ${usePad ? '(X)' : '(O)'}</button><button id="btn-join" class="opt">🔑 Join with a code ${usePad ? '(Y)' : '(J)'}</button></div>` : '');
   if (c.id === 'sbx') { document.getElementById('btn-host').onclick = () => hostOnline(); document.getElementById('btn-join').onclick = () => joinOnline(); }
   document.getElementById('lodge-enter').textContent = c.id === 'sbx' ? 'Race the bots' : `Sign up: ${c.name}`;
-  document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> sign up · <b>B</b> back outside' : '← → pick · <b>Enter</b> sign up · <b>Esc</b> back outside · or click';
+  document.getElementById('lodge-help').innerHTML = usePad ? '🎮 D-pad pick · <b>A</b> sign up · <b>B</b> back to the lodge' : '← → pick · <b>Enter</b> sign up · <b>Esc</b> back to the lodge · or click';
 }
 
 function updateLodge(dt, inp) {
@@ -1160,12 +1287,9 @@ function updateLodge(dt, inp) {
   if (inp.menuPressed || pad(BTN.B)) { closeLodge(); return; }
   if (COMPS[lodgeSel].id === 'sbx' && (pad(BTN.X) || inp.taps.has('KeyO'))) { hostOnline(); return; }
   if (COMPS[lodgeSel].id === 'sbx' && (pad(BTN.Y) || inp.taps.has('KeyJ'))) { joinOnline(); return; }
-  // camera: out in front of the lodge, looking at the door
-  const t = performance.now() / 9000;
-  camera.position.set(LODGE.x + 14 + Math.sin(t) * 3, terrain.heightAt(LODGE.x, LODGE.z + 30) + 6, LODGE.z + 32);
-  camera.lookAt(LODGE.x, terrain.heightAt(LODGE.x, LODGE.z) + 3.5, LODGE.z + 4);
-  if (Math.abs(camera.fov - 62) > 0.1) { camera.fov = 62; camera.updateProjectionMatrix(); }
-  rider.updateVisual(dt, {});
+  // camera: inside, behind you at the counter
+  lodge.update(dt, {});
+  lodge.cameraTo(camera, dt);
 }
 document.getElementById('lodge-enter').onclick = () => enterComp(COMPS[lodgeSel].id);
 document.getElementById('lodge-close').onclick = () => closeLodge();
@@ -2026,8 +2150,10 @@ function tick(dt, now) {
     if (achOpen) achPanel.scrollTop += scrollY;
     else if (game.mode === 'menu') (howtoOpen ? howtoEl : lobbyNavEl).scrollTop += scrollY;
     else if (game.mode === 'lodge') lodgeEl.scrollTop += scrollY;
+    else if (game.mode === 'shop' && counterOpen) counterEl.scrollTop += scrollY;
     else if (game.mode === 'online') onlineEl.scrollTop += scrollY;
   }
+  if (lodge.inside && game.mode !== 'shop' && game.mode !== 'lodge') leaveShop();
   if (game.mode === 'menu') {
     if (!lobby.active) openLobby();
     if (!lobbyNavEl.querySelector('.focus')) menuNav.paint(false);
@@ -2045,6 +2171,8 @@ function tick(dt, now) {
     updateHeliMode(dt, inp);
   } else if (game.mode === 'lodge') {
     updateLodge(dt, inp);
+  } else if (game.mode === 'shop') {
+    updateShop(dt, inp);
   } else if (game.mode === 'sledpick') {
     updateSledPick(dt, inp);
   } else if (game.mode === 'sled') {
@@ -2228,7 +2356,7 @@ function tick(dt, now) {
   friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled' || game.mode === 'snowmo'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
-    touch.setMode(open ? 'off' : m === 'run' || m === 'snowmo' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
+    touch.setMode(open ? 'off' : m === 'run' || m === 'snowmo' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
     document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }
   rideEvents(dt);

@@ -367,3 +367,25 @@ body.touch .lb-hints { display: none; }
 #sled-hint b { color: #8fd0ff; }
 #sled-hint.hidden { display: none; }
 @media (max-width: 600px) { #sled-cards { grid-template-columns: 1fr; } #sled-hint { white-space: normal; width: 92%; } }
+
+/* inside the Grand Lodge: shop prompts, what you're wearing, the counter */
+#shop-hint { position: absolute; bottom: 14%; left: 50%; transform: translateX(-50%); background: rgba(60, 34, 16, 0.88); border: 1px solid #b8834f;
+  padding: 9px 16px; border-radius: 10px; font-size: 16px; text-align: center; max-width: 86%; pointer-events: auto; cursor: pointer; line-height: 1.45; }
+#shop-hint b { color: #ffd23a; }
+#shop-hint.alarm { background: rgba(170, 20, 20, 0.92); border-color: #ff6b6b; animation: shop-alarm 0.4s steps(2) infinite; }
+@keyframes shop-alarm { 50% { background: rgba(110, 10, 10, 0.92); } }
+#shop-bag { position: absolute; top: 14px; right: 14px; background: rgba(40, 24, 12, 0.85); border: 1px solid #b8834f; border-radius: 10px;
+  padding: 8px 12px; font-size: 14px; min-width: 190px; line-height: 1.5; }
+#shop-bag .bag-title { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.75; }
+#shop-bag .unpaid { color: #ffe08a; } #shop-bag .own { color: #b9f0c0; }
+#shop-bag .bag-total { margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 4px; }
+#shop-bag .bag-wallet { opacity: 0.85; }
+#counter-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 86vh; overflow: auto;
+  background: rgba(40, 24, 12, 0.95); border: 2px solid #b8834f; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+#counter-panel.hidden { display: none; }
+.counter-say { font-style: italic; opacity: 0.9; margin: 4px 0 6px; }
+.counter-row { text-align: left; padding: 10px 12px; font-size: 16px; border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.06); }
+.counter-row b { color: #ffd23a; }
+.counter-row.sel { border-color: #ffd23a; background: rgba(255, 210, 58, 0.16); }
+.counter-msg { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 8px 10px; }
+@media (max-width: 600px) { #shop-bag { top: auto; bottom: 34%; right: 8px; font-size: 12px; min-width: 0; } #shop-hint { font-size: 14px; bottom: 26%; } }
