@@ -680,18 +680,40 @@ export class Mine {
     const inJoin = (s) => c !== this.main && (s < 32 || s > c.L - 32);
     const nearJoin = (s) => c === this.main && this.corr.some(b => b !== c && b.joins && [0, b.L].some(e => Math.abs(this._project(c, ...b.point(e)).s - s) < 26));
     const sky = (s) => c.sky(s);
-    // rails (two strips) and ties, frozen under the ice
-    // (rails in 3 m lengths; ties every metre, or every other one on low graphics)
-    const RS = 3, low = isLowTextures();
-    for (let i = 0; i < c.n - 1; i++) {
+    // rails and ties, frozen under the ice. Each rail is one continuous bar swept along the floor
+    // (vertex at every sample, so it bends with the corridor and follows the slope just under the ice);
+    // it only breaks at the shafts and where a side tunnel joins. Ties every metre (every other on low graphics).
+    const low = isLowTextures(), RT = 0.09, RW = 0.045, TOP = -0.09;     // rail height, half width, top below the ice
+    const railRun = [];
+    const flushRail = () => {
+      if (railRun.length < 2) { railRun.length = 0; return; }
+      for (const v of [-0.55, 0.55]) {
+        const P = [], I = [];
+        for (const q of railRun) {
+          const x = q.x + q.nx * v, z = q.z + q.nz * v, yt = q.y + TOP, yb = yt - RT;
+          // four corners of the rail section: top left, top right, bottom right, bottom left
+          P.push(x - q.nx * RW, yt, z - q.nz * RW, x + q.nx * RW, yt, z + q.nz * RW, x + q.nx * RW, yb, z + q.nz * RW, x - q.nx * RW, yb, z - q.nz * RW);
+        }
+        for (let k = 0; k < railRun.length - 1; k++) for (let f = 0; f < 4; f++) {
+          const a = k * 4 + f, b = k * 4 + (f + 1) % 4, c2 = a + 4, d = b + 4;
+          I.push(a, c2, b, b, c2, d);
+        }
+        const gg = new THREE.BufferGeometry();
+        gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setIndex(I);
+        put(gg, 0.42, 0.3, 0.24, 1, railRun[0].sky, new THREE.Matrix4());
+      }
+      railRun.length = 0;
+    };
+    for (let i = 0; i < c.n; i++) {
       const s = i * c.ds;
-      if (c.pitAt(s) || c.pitAt(s + c.ds) || inJoin(s)) continue;
-      if (i % RS === 0 && !c.pitAt(s + RS * c.ds) && !inJoin(s + RS * c.ds) && s + RS * c.ds < c.L)
-        for (const v of [-0.55, 0.55]) put(box, 0.42, 0.3, 0.24, 1, sky(s), at(s + RS * c.ds / 2, v, -0.12, 0, 0, 0, 0.08, 0.1, RS * c.ds + 0.04));
-      else if (i % RS === 0)
-        for (const v of [-0.55, 0.55]) put(box, 0.42, 0.3, 0.24, 1, sky(s), at(s + c.ds / 2, v, -0.12, 0, 0, 0, 0.08, 0.1, c.ds + 0.02));
-      if ((!low || i % 2 === 0) && rr() < 0.88) put(box, 0.38, 0.27, 0.17, 2, sky(s), at(s, (rr() - 0.5) * 0.1, -0.22, (rr() - 0.5) * 0.15, 0, 0, 1.7, 0.08, 0.22));
+      // under the ice all the way (under the kickers too, where the ice is thicker), broken at the shafts and joins
+      const ok = !inJoin(s) && !c.gaps.some(g => s > g.s - 0.4 && s < g.s + g.w + 0.4);
+      if (!ok) { flushRail(); continue; }
+      const [tx, tz] = [c.tx[i], c.tz[i]];
+      railRun.push({ x: c.x[i], z: c.z[i], y: c.nominal(s), nx: -tz, nz: tx, sky: sky(s) });
+      if ((!low || i % 2 === 0) && rr() < 0.88) put(box, 0.38, 0.27, 0.17, 2, sky(s), at(s, (rr() - 0.5) * 0.1, TOP - RT - 0.05, (rr() - 0.5) * 0.15, 0, 0, 1.7, 0.08, 0.22));
     }
+    flushRail();
     // broken rails hanging into each shaft
     for (const g of c.gaps) for (const [e, d] of [[g.s, 1], [g.s + g.w, -1]]) for (const v of [-0.55, 0.55]) {
       put(box, 0.42, 0.3, 0.24, 1, 0, at(e + d * 0.9, v + (rr() - 0.5) * 0.4, -1.4, (rr() - 0.5) * 0.4, d * 1.1, 0, 0.08, 0.1, 2.8));

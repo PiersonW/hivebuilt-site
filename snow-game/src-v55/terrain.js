@@ -9,7 +9,10 @@ import { SledTrack } from './sled.js';
 import { makeRuns, DIFF, RUN_STEP } from './runs.js';
 
 export const CELL = 3;                     // grid spacing (m)
-export const WORLD = { x0: -390, x1: 390, zTop: 660, zBot: -1490 };   // north of the summit (+z) is the backside bowl
+export const WORLD = { x0: -390, x1: 820, zTop: 660, zBot: -1490 };   // north of the summit (+z) is the backside bowl; east of x 430 the backcountry
+// The backcountry: a big wild basin east of the resort, over the boundary ridge (crest at x = crest).
+// Only reachable on a snowmobile (on foot you can't cross the rope on the crest). z0..z1 is the basin's length.
+export const BACKCOUNTRY = { crest: 430, z0: -1250, z1: 10, gate: { x: 430, z: -1185 } };
 export const SUMMIT = { x: 50, z: 26 };    // top of the mountain / Summit Express
 export const RIDGE_TOP = { x: -300, z: -612 };
 export const EXPRESS_TOP = { x: 86, z: 26 };    // Summit Express top station, right of the summit
@@ -60,12 +63,17 @@ const GULLIES = [
   [[[-40, 38], [-38, 90], [-42, 150]], 7, 5],
   [[[90, 40], [92, 95], [88, 150]], 7, 5],
   [[[200, 45], [198, 95], [203, 150]], 7, 5],
+  // backcountry: a long natural halfpipe down the middle of the basin, and a shorter one by the east rim
+  [[[612, -330], [625, -460], [610, -590], [622, -700]], 14, 7],
+  [[[690, -820], [700, -930], [688, -1040]], 12, 6],
 ];
 // Spines in the backside bowl: sharp-crested ridges running down the fall line to carve along. [a, b, height, half width]
 const SPINES = [
   [[-75, 90], [-62, 330], 9, 22],
   [[155, 95], [168, 300], 8, 20],
   [[38, 200], [30, 380], 6, 18],
+  // backcountry spines
+  [[545, -120], [560, -330], 10, 22], [[690, -240], [680, -470], 9, 20], [[530, -760], [545, -960], 8, 20],
 ];
 // Ridges you can launch off (gentle ramp up, steep drop on the downhill side): [a, b, height]
 const RIDGES = [
@@ -73,11 +81,15 @@ const RIDGES = [
   [[-28, -470], [8, -480], 3],
   [[255, -935], [295, -948], 3.5],
   [[-262, -575], [-228, -585], 3],
+  // backcountry wind lips
+  [[580, -520], [640, -532], 3.6], [[620, -1080], [680, -1092], 3.8], [[510, -620], [550, -628], 3.2],
 ];
 // Cliff bands: [a, b, drop]
 const CLIFFS = [
   [[150, -478], [205, -490], 6],
   [[-168, -1122], [-140, -1130], 5],
+  // backcountry cliff bands
+  [[650, -150], [720, -162], 8], [[500, -440], [560, -452], 6], [[600, -880], [660, -892], 7], [[540, -1000], [590, -1010], 5],
   // rock bands across the backside headwall (they face north, down into the bowl), with the chutes in the gaps
   [[-150, 84], [-52, 88], 6, true], [[-28, 88], [78, 90], 6, true], [[102, 90], [188, 88], 6, true], [[212, 88], [290, 84], 6, true],
 ];
@@ -185,6 +197,7 @@ export class Terrain {
     this._bakeShadows();
     this._buildRocks();
     this._buildSigns();
+    this._buildBackcountry();
     this.mine.build(this.scene, this.rockTex);
     this.sled.build(this.scene);
   }
@@ -239,11 +252,13 @@ export class Terrain {
     const s = SUMMIT.z - z;
     let h = this._elev(s);
     // summit is a peak: the top falls off to the sides (on the front); behind it the bowl's rim rises to the sides
-    h -= 0.16 * Math.abs(x - SUMMIT.x) * (s >= 0 ? Math.max(0, 1 - s / 450) : 1 - smoothstep(10, 70, -s));
-    if (s < 0) h += 0.0007 * (x - 40) * (x - 40) * smoothstep(15, 120, -s);
+    // (east of the boundary ridge it stays on behind the summit too, so the backcountry has no cliff at its north end)
+    const eastK = smoothstep(BACKCOUNTRY.crest, BACKCOUNTRY.crest + 80, x);
+    h -= 0.16 * Math.abs(x - SUMMIT.x) * (s >= 0 ? Math.max(0, 1 - s / 450) : 1 - smoothstep(10, 70, -s) * (1 - eastK));
+    if (s < 0) { const xc = Math.min(x, BACKCOUNTRY.crest); h += 0.0007 * (xc - 40) * (xc - 40) * smoothstep(15, 120, -s); }
     // valley walls at the edges of the resort
-    const ax = Math.abs(x);
-    if (ax > 255) { const e = ax - 255; h += 0.12 * e + 0.0011 * e * e; }
+    if (x < -255) { const e = -x - 255; h += 0.12 * e + 0.0011 * e * e; }
+    else if (x > 255) h += this._eastWall(x, z);
     // big landforms: gullies and ridges running down the fall line, plus rolling ground
     const warp = 1.8 * fbm(x / 300, z / 300, 2);
     h += 5.5 * Math.sin(x / 52 + warp) * smoothstep(-50, 150, s) * (1 - smoothstep(1250, 1380, s));
@@ -253,6 +268,23 @@ export class Terrain {
     // past the lifts the base area turns uphill so you roll to a stop instead of leaving the mountain
     if (z < BASE_Z - 75) { const e = BASE_Z - 75 - z; h += 0.25 * e + 0.012 * e * e; }
     return h + this._landforms(x, z);
+  }
+
+  // The east side: the valley wall up to the boundary ridge, then (along the basin) down into the backcountry
+  // and up again to its far rim; north and south of the basin the wall keeps climbing into the peaks.
+  _eastWall(x, z) {
+    const B = BACKCOUNTRY, e = Math.min(x, B.crest) - 255;
+    let w = 0.12 * e + 0.0011 * e * e;                     // (55 m up at the crest)
+    if (x > B.crest) {
+      const k = x - B.crest;
+      const high = w + 0.28 * k + 0.0005 * k * k;
+      const floor = 6 + 7 * fbm(x / 210 + 9, z / 210, 2);
+      let basin = w + (floor - w) * smoothstep(0, 115, k);
+      if (x > 720) { const f = x - 720; basin += 0.2 * f + 0.003 * f * f; }
+      const inB = smoothstep(B.z0 - 220, B.z0, z) * (1 - smoothstep(B.z1, B.z1 + 220, z));
+      w = basin + (high - basin) * (1 - inB);
+    }
+    return w;
   }
 
   // Gullies, launch ridges and cliff bands carved into the natural snow (off the groomed runs).
@@ -1297,6 +1329,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       let dens = 0.8 + 0.45 * fbm(tx / 90, tz / 90, 3);
       dens *= 0.15 + 0.85 * smoothstep(40, 160, s) + 0.25 * smoothstep(330, 460, -s);   // sparse above the tree line (a few low in the bowl)
       if (tz < BASE_Z + 10) dens *= 0.12;                       // open base area
+      if (tx > BACKCOUNTRY.crest + 10) dens *= 0.3;             // open glades in the backcountry
       if (r() > dens) continue;
       const q = this._q(tx, tz);
       if (this.edgeDist[q] < 5 + r() * 6) continue;              // keep runs (and a margin) clear
@@ -1487,6 +1520,66 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
         }
       }
     }
+  }
+
+  // The boundary rope along the crest of the ridge (with a gate where the snowmobile trail goes through),
+  // signs at the gate, and orange trail poles from the Summit Express up to it.
+  _buildBackcountry() {
+    const B = BACKCOUNTRY, G = B.gate;
+    const posts = [], ropes = [];
+    let prev = null;
+    for (let z = B.z0 + 30; z <= B.z1 - 10; z += 6) {
+      if (Math.abs(z - G.z) < 7) { prev = null; continue; }        // the gate
+      const x = B.crest + 2 * Math.sin(z / 37), y = this.terrainHeight(x, z);
+      posts.push([x, y, z]);
+      if (prev) ropes.push([prev, [x, y, z]]);
+      prev = [x, y, z];
+    }
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
+    const postM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }), posts.length);
+    posts.forEach(([x, y, z], i) => postM.setMatrixAt(i, M.compose(P.set(x, y + 0.6, z), Q.identity(), S.set(1, 1, 1))));
+    const ropeM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.035, 1), new THREE.MeshStandardMaterial({ color: 0xffc21a, roughness: 0.5, emissive: 0x3a2a00 }), ropes.length * 2);
+    let n = 0;
+    for (const [a, b] of ropes) for (const hh of [1.15, 0.6]) {
+      const ax = a[0], ay = a[1] + hh, az = a[2], bx = b[0], by = b[1] + hh, bz = b[2];
+      const d = Math.hypot(bx - ax, by - ay, bz - az);
+      Q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(bx - ax, by - ay - 0.12, bz - az).normalize());
+      ropeM.setMatrixAt(n++, M.compose(P.set((ax + bx) / 2, (ay + by) / 2 - 0.06, (az + bz) / 2), Q, S.set(1, 1, d)));
+    }
+    for (const m of [postM, ropeM]) { m.computeBoundingSphere(); this.scene.add(m); }
+    // signs on both sides of the gate
+    const lines = [['BACKCOUNTRY', '#c8102e'], ['Snowmobiles only', '#1b2533'], ['No patrol past here', '#1b2533'], ['Stuck? Call the 🚁', '#1b2533']];
+    this._textSign(G.x - 3, G.z - 9, -Math.PI / 2, lines);
+    this._textSign(G.x + 3, G.z + 9, Math.PI / 2, [['RESORT BOUNDARY', '#c8102e'], ['Back to the resort', '#1b2533'], ['(snowmobile or 🚁)', '#1b2533']]);
+    // orange trail poles: Summit Express -> the gate, and on down into the basin
+    const route = [[LIFT_BOTTOMS.express.x + 34, LIFT_BOTTOMS.express.z + 8], [250, -1335], [330, -1268], [395, -1212], [G.x, G.z], [480, -1170], [540, -1140]];
+    const polesP = [];
+    // (a clear lane through the trees for the trail)
+    for (let i = 0; i < route.length - 1; i++) this.clearTreesAlong({ x: route[i][0], z: route[i][1] }, { x: route[i + 1][0], z: route[i + 1][1] }, 9);
+    for (let i = 0; i < route.length - 1; i++) {
+      const [ax, az] = route[i], [bx, bz] = route[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let u = 0; u < L; u += 18) { const sd = (polesP.length % 2 ? 1 : -1) * 4.5, x = ax + (bx - ax) * u / L + nx * sd, z = az + (bz - az) * u / L + nz * sd; polesP.push([x, this.terrainHeight(x, z), z]); }
+    }
+    const poleM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 2, 5), new THREE.MeshStandardMaterial({ color: 0xff6a00, roughness: 0.5, emissive: 0x401800 }), polesP.length);
+    polesP.forEach(([x, y, z], i) => poleM.setMatrixAt(i, M.compose(P.set(x, y + 0.9, z), Q.identity(), S.set(1, 1, 1))));
+    poleM.computeBoundingSphere(); this.scene.add(poleM);
+    this.bcTrail = route;
+  }
+
+  // a plain sign with lines of text: [[text, colour], ...]
+  _textSign(x, z, faceYaw, lines) {
+    const c = document.createElement('canvas'); c.width = 384; c.height = 56 * lines.length + 16;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f4efe2'; g.fillRect(0, 0, c.width, c.height);
+    lines.forEach(([t, col], i) => { g.fillStyle = col; g.font = `bold ${i === 0 ? 40 : 32}px Trebuchet MS, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, c.width / 2, 36 + i * 56); });
+    g.strokeStyle = '#c8102e'; g.lineWidth = 8; g.strokeRect(4, 4, c.width - 8, c.height - 8);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const y0 = this.terrainHeight(x, z), wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2f });
+    const w = 2.8, hgt = w * c.height / c.width;
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2 + hgt, 0.14), wood); p.position.set(x + Math.cos(faceYaw) * s * 1.2, y0 + (2.2 + hgt) / 2, z - Math.sin(faceYaw) * s * 1.2); this.scene.add(p); }
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 0.08), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex }), wood]);
+    board.position.set(x, y0 + 2.0 + hgt / 2, z); board.rotation.y = faceYaw; board.castShadow = true;
+    this.scene.add(board);
   }
 
   // Where a new session starts: the summit, facing down Main Street.

@@ -4,12 +4,13 @@
 // with their name floating above their head.
 import * as THREE from 'three';
 import { Rider } from './rider.js';
+import { makeSnowmobile, seatPose } from './snowmo.js';
 import { applyLook, charOf, cssColor } from './characters.js';
 
 const SEND_HZ = 12, DELAY = 0.18;
 const TAG_TIME = 180, TAG_RANGE = 2.3, NO_TAGBACK = 3;   // a 3-minute round; touch within 2.3 m; no tag-backs for 3 s
 const ON_SNOW = new Set(['ride', 'air', 'grind', 'crash']);
-const STATES = ['ride', 'air', 'crash', 'grind', 'lift', 'fly', 'heli'];
+const STATES = ['ride', 'air', 'crash', 'grind', 'lift', 'fly', 'heli', 'snowmo'];
 
 export class RideTogether {
   constructor(scene, terrain, net) {
@@ -162,14 +163,14 @@ export class RideTogether {
     this.sendT += dt;
     if (this.sendT < 1 / SEND_HZ) return;
     this.sendT = 0;
-    const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli';
+    const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli' || mode === 'snowmo';
     const t = this.tag, tg = t && (t.left > 0 || t.endT > 0) ? { g: t.g, it: t.it, s: t.s, left: +Math.max(0, t.left).toFixed(1), from: t.from, mine: +(t.times[this.net.id] || 0).toFixed(1) } : undefined;
     this.myScore = out ? Math.round(score) : 0;           // (only while out on the mountain)
     const sc = this.myScore || undefined;
     if (!out) { this.net.send('rs', { id: this.net.id, n: name, off: 1, tg }); return; }
     const p = rider.root.position, q = rider.root.quaternion;
     this.net.send('rs', { id: this.net.id, n: name, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)],
-      s: Math.max(0, STATES.indexOf(rider.state)), sc, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
+      s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
       v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined });
   }
 
@@ -179,7 +180,7 @@ export class RideTogether {
     if (m.tg) { this._tagMsg(m.tg); if (this.tag && this.tag.g === m.tg.g) this.tag.reported[m.id] = m.tg.mine; }
     if (m.v && !(f.rider.shoveT > 0.05)) { f.rider.shoveT = 0.35; f.rider.shoveDir = new THREE.Vector3(m.v[0], 0, m.v[1]); }
     f.score = m.off ? 0 : (m.sc || 0);
-    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; return; }
+    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; return; }
     f.off = false;
     f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
     if (f.snaps.length > 30) f.snaps.shift();
@@ -201,6 +202,14 @@ export class RideTogether {
       r.pos.copy(r.root.position); r.crouch = b.c; r.lean = b.l;
       if (r.state !== b.st) { r.state = b.st; if (b.st === 'crash') r.getupT = -1; if (b.st === 'lift') r.sitE = 1; }
       r.root.visible = true;
+      // on a snowmobile: draw theirs under them and sit them on it
+      if (b.st === 'snowmo') {
+        if (!f.sm) { f.sm = makeSnowmobile(0x3a3f47); this.scene.add(f.sm); }
+        f.sm.visible = true; f.sm.position.copy(r.root.position); f.sm.quaternion.copy(r.root.quaternion);
+        r.sledPose(seatPose(b.l || 0, 0, 10)); f.onSm = true;
+        continue;
+      }
+      if (f.onSm) { f.onSm = false; if (f.sm) f.sm.visible = false; r.endSled(); }
       r.renderRemote(dt, { chute: !!b.chute });
     }
   }

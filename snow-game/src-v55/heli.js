@@ -68,9 +68,19 @@ export class Helicopter {
 
   doorPoint() { return this.door().pos; }
 
-  leave() { this.leaving = 0.001; this.route = null; }
+  leave() { this.leaving = 0.001; this.route = null; this.fetching = false; }
 
-  hide() { this.group.visible = false; this.leaving = 0; this.route = null; }
+  hide() { this.group.visible = false; this.leaving = 0; this.route = null; this.fetching = false; }
+
+  // Called in to pick you up: comes in from `from`, flies to `target` (keep it updated: you can still move),
+  // drops down and hovers with its skids just over the snow beside you. `hovering` is true once it's there.
+  fetch(terrain, from, target) {
+    this.terrain = terrain; this.fetching = true; this.target = target.clone();
+    this.route = null; this.home = null; this.leaving = 0; this.vel.set(0, 0, 0);
+    this.group.position.copy(from);
+    this.yaw = Math.atan2(target.x - from.x, -(target.z - from.z)); this.bank = 0; this.speed = 0;
+    this.group.visible = true; this.hovering = false;
+  }
 
   update(dt) {
     if (!this.group.visible) return;
@@ -86,8 +96,30 @@ export class Helicopter {
       this.group.position.addScaledVector(this.vel, dt);
       this.group.rotation.set(-Math.min(0.2, this.leaving * 0.06), -this.yaw, Math.min(0.3, Math.max(0, this.leaving - 1.5) * 0.15), 'YXZ');
       if (this.leaving > 14) this.hide();
+    } else if (this.fetching) {
+      const T = this.terrain, p = this.group.position, t = this.target;
+      // hover a few metres to the side of you, nose into the slope
+      const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+      const want = d > 8 ? Math.atan2(dx, -dz) : this.yaw;
+      let dy = want - this.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+      const turn = Math.max(-1.2, Math.min(1.2, dy * 2));
+      this.yaw += turn * dt;
+      this.bank += (turn * 0.35 - this.bank) * Math.min(1, dt * 2);
+      const sp = Math.min(42, d * 0.7) * Math.max(0.2, Math.cos(Math.min(1.5, Math.abs(dy))));
+      this.speed += (sp - this.speed) * Math.min(1, dt * 1.5);
+      if (d > 0.5) { const k = Math.min(d, this.speed * dt) / d; p.x += dx * k; p.z += dz * k; }
+      let ground = -Infinity;
+      for (const [ox, oz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) ground = Math.max(ground, T.heightAt(p.x + ox, p.z + oz));
+      // high on the way in, down to the snow at the end (skids 1.75 m under the cabin)
+      const alt = ground + (d > 90 ? 45 : 2.3 + Math.max(0, d - 10) * 0.5);
+      p.y += (alt - p.y) * Math.min(1, dt * (d > 90 ? 0.8 : 1.6)) + Math.sin(this.t * 1.3) * 0.004;
+      this.hovering = d < 9 && p.y - ground < 3.4;
+      this.vel.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(this.speed);
+      this.group.rotation.set(Math.min(0.22, this.speed * 0.006), -this.yaw, -this.bank, 'YXZ');
     } else if (this.route) {
       const T = this.terrain, p = this.group.position, tgt = this.route[this.leg];
+      // (picked you up out in the backcountry: hurry back over the resort)
+      this.speed += ((p.x > 340 ? 34 : 17) - this.speed) * Math.min(1, dt * 0.5);
       if (Math.hypot(tgt.x - p.x, tgt.z - p.z) < 40) this.leg = 1 - this.leg;
       const want = Math.atan2(tgt.x - p.x, -(tgt.z - p.z));
       let d = want - this.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;

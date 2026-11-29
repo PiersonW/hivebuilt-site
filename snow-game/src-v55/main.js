@@ -1,6 +1,7 @@
 // Game setup and main loop.
 import * as THREE from 'three';
-import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP } from './terrain.js';
+import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY } from './terrain.js';
+import { SnowmoFleet, SnowmoRide } from './snowmo.js';
 import { setupSky, buildRange, buildLodge } from './scenery.js';
 import { Rider } from './rider.js';
 import { TrickTracker } from './tricks.js';
@@ -344,6 +345,188 @@ function updateSledDoor() {
   else if (game.mode === 'run') sledHintEl.classList.add('hidden');
 }
 
+// ---------- snowmobiles ----------
+// Two parked beside the bottom of every lift (on the side away from the lift line). Hop on (G / Y), drive
+// anywhere, hop off and you're back on your skis or board; it stays where you leave it.
+const SNOWMO_COLORS = [0xd22f27, 0x1f6fd1, 0xf2b705, 0x2a9d4b, 0x7b3fc4, 0xf06a1d];
+const snowmoSpots = [];
+lifts.forEach((l, li) => {
+  const f = l.f, pp = l.p, b = l.bottom, yaw = Math.atan2(f.x, -f.z);
+  const free = (x, z) => {
+    for (const [ox, oz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (terrain.treeNear(x + ox, z + oz)) return false;
+    return terrain.slopeAt(x, z) < 0.4 && lifts.every(m => { const c = m.laneCoords(x, z); return !(c.d > -26 && c.d < 8 && Math.abs(c.l) < 7); });
+  };
+  let done = false;
+  for (const d of [-12, -16, -8, -20]) for (const lo of [-10, -13, -16, 10, 13]) {
+    if (done) break;
+    const pts = [0, 3.2].map(k => [b.x + f.x * d + pp.x * (lo - Math.sign(lo) * k), b.z + f.z * d + pp.z * (lo - Math.sign(lo) * k)]);
+    if (pts.every(([x, z]) => free(x, z))) { pts.forEach(([x, z], k) => snowmoSpots.push({ x, z, yaw, color: SNOWMO_COLORS[(li * 2 + k) % SNOWMO_COLORS.length] })); done = true; }
+  }
+});
+const fleet = new SnowmoFleet(scene, terrain, snowmoSpots);
+const smRide = new SnowmoRide(terrain, rider); smRide.fleet = fleet; smRide.world = WORLD;
+const smHintEl = document.createElement('div'); smHintEl.id = 'snowmo-hint'; smHintEl.className = 'hidden'; document.body.appendChild(smHintEl);
+const smLook = { yaw: 0, pitch: 0 };
+let smAcc = 0, smWasBC = false;
+const inBackcountry = (p) => p.x > BACKCOUNTRY.crest + 6;
+const padOrKey = (pad, key) => input.padName || IS_XBOX ? pad : key;
+function setSmHint(html) { if (html) { if (smHintEl.innerHTML !== html) smHintEl.innerHTML = html; smHintEl.classList.remove('hidden'); } else smHintEl.classList.add('hidden'); }
+function startSnowmo(sm) {
+  game.mode = 'snowmo';
+  smRide.mount(sm);
+  rider.state = 'sled'; rider.climbing = false;
+  smLook.yaw = 0; smLook.pitch = 0; smAcc = 0;
+  hud.show(true); hud.clearPopups();
+  hud.popup(`🏍️ ${padOrKey('RT gas · LT brake / reverse · A hop · Y hop off', '↑ gas · ↓ brake / reverse · Space hop · G hop off')}`, 0);
+  ach.unlock('snowmo');
+  sfx.click();
+}
+// off the snowmobile and back on your skis / board, carrying its speed (or thrown off it)
+function leaveSnowmo(crash = null) {
+  const out = smRide.dismount();
+  game.mode = 'run';
+  const v = out.vel, hs = Math.hypot(v.x, v.z);
+  rider.reset(crash ? smRide.pos.clone() : out.pos, hs > 2 ? Math.atan2(v.x, -v.z) : out.yaw);
+  rider.vel.copy(v); rider.vel.y = Math.min(rider.vel.y, 2);
+  if (crash) { rider.vel.multiplyScalar(0.8); rider.doCrash(crash); }
+  chase.snap(rider);
+  game.holdJump = true;
+  setSmHint(null);
+}
+function updateSnowmo(dt, inp) {
+  if (inp.menuPressed) { leaveSnowmo(); showMenu(); return; }
+  if (inp.pausePressed) game.paused = !game.paused;
+  const k = (c) => input.keys.has(c);
+  if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) { leaveSnowmo(); sfx.click(); return; }
+  const throttle = Math.max(k('ArrowUp') || k('KeyW') ? 1 : 0, inp.rt || 0, (inp.stickY || 0) < -0.4 ? Math.min(1, -(inp.stickY || 0)) : 0, IS_TOUCH && inp.up ? 1 : 0);
+  const brake = Math.max(k('ArrowDown') || k('KeyS') ? 1 : 0, inp.lt || 0, (inp.stickY || 0) > 0.4 ? Math.min(1, inp.stickY) : 0, IS_TOUCH && inp.down ? 1 : 0);
+  let hop = inp.taps.has('Space') || inp.padTaps.has(BTN.A);
+  smAcc += game.paused ? 0 : dt;
+  let crash = null;
+  while (smAcc >= STEP) {
+    const evs = smRide.step(STEP, { steer: inp.steer || 0, throttle, brake, hop });
+    hop = false;
+    smAcc -= STEP;
+    for (const ev of evs) {
+      if (ev.type === 'crash') crash = ev.reason;
+      else if (ev.type === 'bump') { chase.shake = 0.3; sfx.hit(); }
+      else if (ev.type === 'land') {
+        if (ev.impact > 5) { chase.shake = Math.min(0.8, ev.impact / 18); emitPowder(Math.min(40, 8 + Math.round(ev.impact * 2)), smRide.pos, smRide.vel, 2.5); }
+        if (ev.airT > 0.9 && !crash) { const pts = Math.round(ev.airT * 250 / 10) * 10; game.score += pts; hud.popup(`🏍️ Snowmobile air ${ev.airT.toFixed(1)} s`, pts); }
+      }
+    }
+    if (crash) break;
+  }
+  if (crash) { leaveSnowmo(`💥 ${crash}`); sfx.crash(); chase.shake = 0.8; hud.popup(crash, 0, true); return; }
+  if (game.started || smRide.speed > 0.5) { game.started = true; if (!game.paused) game.time += dt; }
+  smRide.updateVisual(dt);
+  // camera: the right stick / mouse swings it round, and it eases back behind you
+  const lx = inp.lookX || 0, ly = inp.lookY || 0;
+  if (Math.abs(lx) > 0.05 || Math.abs(ly) > 0.05) { smLook.yaw = Math.max(-Math.PI, Math.min(Math.PI, smLook.yaw - lx * 2.6 * dt)); smLook.pitch = Math.max(-0.2, Math.min(0.9, smLook.pitch - ly * 1.6 * dt)); }
+  else { const e = 1 - Math.exp(-4 * dt); smLook.yaw -= smLook.yaw * e; smLook.pitch -= smLook.pitch * e; }
+  smRide.cameraTo(camera, dt, smLook);
+  if (chase.shake > 0) { chase.shake = Math.max(0, chase.shake - dt * 2.5); camera.position.x += (Math.random() - 0.5) * chase.shake * 0.2; camera.position.y += (Math.random() - 0.5) * chase.shake * 0.2; }
+  // snow thrown up behind the track
+  const sp = Math.hypot(smRide.vel.x, smRide.vel.z);
+  if (!smRide.air && (sp > 3 || throttle > 0.3)) {
+    const back = new THREE.Vector3(-Math.sin(smRide.yaw), 0, Math.cos(smRide.yaw)), at = smRide.pos.clone().addScaledVector(back, 1.7);
+    powderAcc += dt * (sp * 0.8 + throttle * 12) * (terrain.groomAt(at.x, at.z) < 0.4 ? 1 : 0.4);
+    while (powderAcc >= 1) { powderAcc -= 1; emitPowder(1, at, smRide.vel.clone().multiplyScalar(0.3).addScaledVector(back, 3 + throttle * 4)); }
+  }
+  hud.update({ score: game.score, time: game.time, speed: sp, live: '' });
+  const bc = inBackcountry(smRide.pos);
+  if (bc && !smWasBC) { hud.popup('🏔️ The Backcountry: no runs, no patrol. Ride it out or call the 🚁', 0); ach.unlock('backcountry'); }
+  smWasBC = bc;
+  const ra = bc ? null : terrain.runAt(smRide.pos.x, smRide.pos.z);
+  hud.setRun(bc ? BC_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : { id: 'snowmo', name: 'Snowmobile', diff: 'blue' });
+  setSmHint(null);
+}
+// (a stand-in for the snowmobile so it leaves a wide track in the snow)
+const smTrack = { state: 'ride', climbing: false, root: { position: smRide.pos, visible: true }, sport: 'board', brakeAmt: 0, boardslide: 0.45 };
+const BC_RUN = { id: 'bc', name: 'The Backcountry', diff: 'black' };
+
+// ---------- calling in the helicopter ----------
+// Stuck somewhere (out in the backcountry with no snowmobile, say)? K / hold Y: it flies in, lands beside
+// you and takes you back over the resort, where you jump out whenever you like (like the heli drop).
+const pickup = { on: false, side: new THREE.Vector3(), holdY: 0, eta: 0 };
+function callHeli() {
+  if (pickup.on) return;
+  pickup.on = true;
+  // it comes in from over the resort, and lands on that side of you
+  const toward = new THREE.Vector3(80 - rider.pos.x, 0, -500 - rider.pos.z); if (toward.lengthSq() < 1e4) toward.set(-1, 0, 0);
+  toward.normalize();
+  pickup.side.copy(toward).multiplyScalar(8);
+  const from = rider.pos.clone().addScaledVector(toward, 420); from.y = terrain.heightAt(from.x, from.z) + 60;
+  heli.fetch(terrain, from, rider.pos.clone().add(pickup.side));
+  hud.popup('🚁 Helicopter on its way! Wait where you are', 0);
+  ach.unlock('heli_call');
+}
+function cancelPickup() { if (!pickup.on) return; pickup.on = false; heli.hide(); }
+function updatePickup(dt) {
+  if (!pickup.on) return;
+  if (game.mode !== 'run') { if (game.mode !== 'heli') cancelPickup(); return; }
+  heli.target.copy(rider.pos).add(pickup.side);
+  const hp = heli.group.position, d = Math.hypot(hp.x - rider.pos.x, hp.z - rider.pos.z);
+  // rotor wash: snow blown about under it when it's down low
+  if (hp.y - terrain.heightAt(hp.x, hp.z) < 14 && Math.random() < 0.8) {
+    const a = Math.random() * 6.28, r = 3 + Math.random() * 6, q = new THREE.Vector3(hp.x + Math.cos(a) * r, terrain.heightAt(hp.x + Math.cos(a) * r, hp.z + Math.sin(a) * r), hp.z + Math.sin(a) * r);
+    emitPowder(1, q, new THREE.Vector3(Math.cos(a) * 8, 1, Math.sin(a) * 8));
+  }
+  const near = heli.hovering && d < 13 && rider.state === 'ride' && rider.speed < 5;
+  setSmHint(near ? '🚁 Climbing aboard…' : `🚁 Helicopter coming: ${Math.max(1, Math.round(d / 30))} s · wait where you are`);
+  if (near) { pickup.t = (pickup.t || 0) + dt; if (pickup.t > 0.6) boardPickup(); } else pickup.t = 0;
+}
+function boardPickup() {
+  pickup.on = false; pickup.t = 0;
+  setSmHint(null);
+  fleet.recall();            // (the crew fetches any snowmobiles left out on the mountain)
+  game.mode = 'heli';
+  hud.show(false);
+  heliUi.classList.remove('hidden');
+  heliUi.innerHTML = `<div class="heli-title">🚁 Heading back to the resort</div>Jump out whenever you like: ${input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>'}`;
+  // fly back west over the top of the resort, then back and forth along the ridge like the heli drop
+  const z = -25;
+  heli.fetching = false;
+  heli.patrol(terrain, new THREE.Vector3(330, 0, z), new THREE.Vector3(-330, 0, z), heli.group.position.clone());
+  heli.leg = 1; heli.speed = 12;
+  rider.state = 'heli';
+  rider.flip = 0; rider.alignQ.identity();
+  heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
+  sfx.click();
+}
+// on foot by a parked snowmobile: hop on; anywhere on the snow: call the helicopter
+function updateSnowmoDoor(inp, dt) {
+  if (game.mode !== 'run' || comp || terrain.under) { if (!pickup.on) setSmHint(null); return; }
+  const onSnow = rider.state === 'ride' && !rider.climbing;
+  const sm = onSnow && rider.speed < 7 ? fleet.nearest(rider.pos, 3.6) : null;
+  const pad = input.padName || IS_XBOX;
+  if (pickup.on) return;
+  if (sm) {
+    setSmHint(`🏍️ ${pad ? '<b>Y</b>' : '<b>G</b>'}: hop on the snowmobile`);
+    if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) startSnowmo(sm);
+    pickup.holdY = 0;
+    return;
+  }
+  // call the helicopter: K, or hold Y for a second (while stopped)
+  const slow = onSnow && rider.speed < 3;
+  pickup.holdY = slow && pad && inp.grab === 'Nose Grab' ? pickup.holdY + dt : 0;
+  if (slow && (inp.taps.has('KeyK') || pickup.holdY > 1)) { pickup.holdY = 0; callHeli(); return; }
+  const bc = inBackcountry(rider.pos);
+  if (bc && slow) setSmHint(`🚁 Stuck? ${pad ? 'Hold <b>Y</b>' : 'Press <b>K</b>'} to call the helicopter`);
+  else if (bc && rider.state === 'ride') setSmHint(null);
+  else setSmHint(null);
+}
+// the boundary rope: on skis or a board you can't get over the ridge into the backcountry
+let ropeSaid = 0;
+function boundaryRope(x0) {
+  const L = BACKCOUNTRY.crest + 3;
+  if (x0 <= L && rider.pos.x > L && (rider.state === 'ride' || rider.state === 'crash' || rider.state === 'grind')) {
+    rider.pos.x = L - 0.05;
+    if (rider.vel.x > 0) rider.vel.x *= -0.3;
+    if (performance.now() - ropeSaid > 4000) { ropeSaid = performance.now(); hud.popup('🚫 Backcountry: snowmobiles only (two at the bottom of every lift)', 0, true); }
+  }
+}
+
 const tracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 8000 : 16000 });
 const npcTracks = new SnowTracks(scene, terrain, { max: LOW_GFX ? 1500 : 4000, strength: 0.75 });
 
@@ -425,6 +608,7 @@ const game = {
 };
 window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
+window.__game.snowmo = { fleet, ride: smRide, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, BACKCOUNTRY };
 
 function setStance(regular) {
   game.regular = regular;
@@ -505,6 +689,8 @@ optRow('stance-row', () => { if (game.sport !== 'ski') setStance(!game.regular);
 
 // Start a run at the top (or at `at`, e.g. the lift unload point).
 function startRun(at = null, yaw = 0) {
+  if (smRide.active) { smRide.dismount(); setSmHint(null); }
+  cancelPickup();
   game.mode = 'run';
   comp = null; compHudEl.classList.add('hidden'); sbx.stop();
   // drop keyboard focus from the menu (a focused button or the name box would eat the arrow keys)
@@ -1581,7 +1767,7 @@ const menuNav = new MenuNav(lobbyNavEl);
 let howtoOpen = false, partyT = 0;
 function toggleHowto(on) { howtoOpen = on; howtoEl.classList.toggle('hidden', !on); }
 function openLobby() { lobby.show(); menuNav.reset(); renderParty(); renderHints(); }
-const STATUS = { ride: 'Riding', air: 'In the air', crash: 'Wiped out', grind: 'Grinding', lift: 'On a chairlift', fly: 'Flying', heli: 'In the helicopter' };
+const STATUS = { ride: 'Riding', air: 'In the air', crash: 'Wiped out', grind: 'Grinding', lift: 'On a chairlift', fly: 'Flying', heli: 'In the helicopter', sled: 'Riding a sled' };
 // everyone else in your friends room, in the order they joined
 function partyList() {
   if (!ride.active) return [];
@@ -1624,6 +1810,8 @@ function renderHints() {
 
 function showMenu() {
   if (net.code) leaveOnline(false);
+  if (smRide.active) smRide.dismount();
+  cancelPickup(); setSmHint(null);
   game.mode = 'menu';
   comp = null; compHudEl.classList.add('hidden'); lodgeEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden');
   showCash();
@@ -1797,6 +1985,8 @@ function tick(dt, now) {
     updateSledPick(dt, inp);
   } else if (game.mode === 'sled') {
     updateSled(dt, inp);
+  } else if (game.mode === 'snowmo') {
+    updateSnowmo(dt, inp);
   } else if (game.mode === 'online') {
     updateOnline(dt, inp);
   } else if (game.mode === 'run') {
@@ -1814,12 +2004,14 @@ function tick(dt, now) {
     updateFreeLook(dt, inp, looking);
     const sbxOn = comp && comp.id === 'sbx' && sbx.state !== 'idle';
     terrain.under = mine.locate(rider.pos);       // in the mine? (rider.step keeps this up to date as you move)
+    const ropeX0 = rider.pos.x;
     while (acc >= STEP) {
       prevPos.copy(rider.pos);
       if (sbxOn && sbx.state === 'gate') sbx.hold(); else rider.step(STEP, stepInp);
       if (sbxOn) sbx.stepBots(STEP);
       acc -= STEP;
     }
+    boundaryRope(ropeX0);
     if (sbxOn) sbx.updateVisuals(dt); else if (rider.wantShove) freeShove();
     handleEvents();
     if (!game.started && rider.speed > 0.5) game.started = true;
@@ -1859,7 +2051,7 @@ function tick(dt, now) {
 
     // which run are we on? (for the HUD and the run summary)
     const ra = terrain.under ? null : terrain.runAt(rider.pos.x, rider.pos.z);
-    const onRun = terrain.under ? MINE_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : null;
+    const onRun = terrain.under ? MINE_RUN : inBackcountry(rider.pos) ? BC_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : null;
     hud.setRun(onRun);
     if (onRun && rider.state !== 'crash') {
       const last = game.runsVisited[game.runsVisited.length - 1];
@@ -1895,6 +2087,7 @@ function tick(dt, now) {
     }
     if (game.mode === 'run') updateLodgeDoor(inp);
     if (game.mode === 'run') updateSledDoor();
+    if (game.mode === 'run') updateSnowmoDoor(inp, dt);
     // stopped on a flat: remind how to push along
     const slow = game.mode === 'run' && rider.state === 'ride' && rider.speed < 1.2 && !inLane && rider.pushAmt < 0.2;
     pushHint.t = slow ? pushHint.t + dt : 0;
@@ -1934,6 +2127,7 @@ function tick(dt, now) {
     trailMap.draw(rider.pos, ride.mapDots());
   }
 
+  updatePickup(dt);
   if (game.mode !== 'menu' && lobby.active) { lobby.hide(); toggleHowto(false); }
   if (!(game.mode === 'run' && game.paused)) npcs.update(dt, camera.position, rider.pos);
 
@@ -1962,15 +2156,16 @@ function tick(dt, now) {
   ride.updateTag(dt, rider, game.mode);
   ride.updateCrown(dt, rider);
   if (game.mode === 'run') tracks.mark('me', rider);
+  if (game.mode === 'snowmo') { smTrack.state = smRide.air ? 'air' : 'ride'; tracks.mark('sm', smTrack); }
   for (const f of ride.friends.values()) if (!f.off) tracks.mark(f.id, f.rider);
   for (const n of npcs.riders) if (n.active) npcTracks.mark(n, n.rider);
   tracks.flush(); npcTracks.flush();
   // where your friends are: name + distance over them, or at the screen edge pointing their way
-  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled'));
+  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled' || game.mode === 'snowmo'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
-    touch.setMode(open ? 'off' : m === 'run' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
-    document.body.classList.toggle('ingame', m === 'run' || m === 'heli' || m === 'lift' || m === 'liftwait');
+    touch.setMode(open ? 'off' : m === 'run' || m === 'snowmo' ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
+    document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }
   rideEvents(dt);
   const inRide = ride.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli');

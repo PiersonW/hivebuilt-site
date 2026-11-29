@@ -68,7 +68,7 @@ export class Input {
     const grabsHeld = [k('g0'), k('g1'), k('g2'), k('g3')];
     let pause = k('pause'), phantom = k('phantom'), restart = k('restart'), menu = k('menu'), confirm = k('confirm'), help = k('help');
     let mLeft = k('left'), mRight = k('right'), mUp = k('up'), mDown = k('down');
-    let lookX = 0, lookY = 0;
+    let lookX = 0, lookY = 0, ltV = 0, rtV = 0, stickY = 0;
     const padTaps = new Set();
     // on-screen stick (phones)
     if (Math.abs(this.touchSteer) > Math.abs(steer)) steer = this.touchSteer;
@@ -85,6 +85,7 @@ export class Input {
       let lt = pad.buttons[BTN.LT] ? pad.buttons[BTN.LT].value : 0;
       let rt = pad.buttons[BTN.RT] ? pad.buttons[BTN.RT].value : 0;
       if (pad.mapping !== 'standard' && pad.axes.length >= 6) { lt = Math.max(lt, (pad.axes[2] + 1) / 2); rt = Math.max(rt, (pad.axes[5] + 1) / 2); }
+      ltV = lt; rtV = rt; stickY = ay;
       const padSteer = ax + (b(BTN.RIGHT) ? 1 : 0) - (b(BTN.LEFT) ? 1 : 0);
       if (Math.abs(padSteer) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, padSteer));
       up = up || ay < -0.5 || b(BTN.UP);
@@ -127,6 +128,7 @@ export class Input {
       helpPressed: pressed.help, pausePressed: pressed.pause, leftPressed: pressed.mLeft, rightPressed: pressed.mRight, upPressed: pressed.mUp, downPressed: pressed.mDown,
       // look around: stick is a rate (-1..1), mouse is pixels moved this frame
       lookX, lookY, mouseX, mouseY,
+      lt: ltV, rt: rtV, stickY,   // raw triggers and left stick (the snowmobile: RT gas, LT brake)
       taps, padTaps,   // raw key codes / pad button indices pressed this frame (menus, lift)
     };
     return this.state;

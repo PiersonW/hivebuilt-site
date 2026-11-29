@@ -65,7 +65,12 @@ export function buildRange(scene, terrain) {
     const d = Math.hypot(x - ex, z - ez);                       // distance outside the resort area
     const edge = terrain.terrainHeight(ex, ez);
     let h;
-    if (d === 0) h = baseH - 400;                                // hidden deep under the resort (and under The Mines)
+    if (d === 0) {
+      // hidden under the resort (deep, and under The Mines); along the edges just under the snow, so there's
+      // no gap between the mountain and the peaks around it
+      const de = Math.min(x - WORLD.x0, WORLD.x1 - x, WORLD.zTop - z, z - WORLD.zBot);
+      h = de < 70 ? terrain.terrainHeight(x, z) - 8 : baseH - 400;
+    }
     else {
       const range = 1100 * Math.pow(ridged(x / 2600 + 7, z / 2600 - 3, 5), 1.6) + 140 * fbm(x / 700, z / 700, 4);
       const behind = smoothstep(-200, 1500, z - WORLD.zTop) * 500;   // higher peaks behind the summit
