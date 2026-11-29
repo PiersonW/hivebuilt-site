@@ -137,6 +137,7 @@ class SkinRig {
     if (missing.length) throw new Error('model is missing bones: ' + missing.join(', '));
     this.rootParentInv = this.b.Hips.parent.matrixWorld.clone().invert();    // model space -> the hips' parent
     this.rootParentQ = new THREE.Quaternion(); this.rootParentInv.clone().invert().decompose(_p, this.rootParentQ, _s);
+    this._fixArmWeights();
     // size: scale to HEIGHT; ankles above the soles; how far the helmet top is above the head joint
     const box = new THREE.Box3();                  // (a model can arrive as several meshes, one per material)
     this.obj.traverse((o) => { if (o.isSkinnedMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
@@ -325,6 +326,85 @@ class SkinRig {
 
   // record a role's turn away from the bind pose (model space); _apply() sets the bones from these
   _set(role, q) { this.dq[role].copy(q); }
+  // Auto-rigged models (Meshy) sometimes tie bits of the trousers (cargo pockets, the jacket hem) to the hands,
+  // because the hands hang right beside them in the rest pose; when the arms move, those bits fly out. Give any
+  // vertex that sits nearer a thigh than the arm it's tied to back to that thigh. (Once per model.)
+  _fixArmWeights() {
+    const pos = (role) => this.bind.get(this.b[role]).pos;
+    const seg = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+    const arms = [], legs = [];
+    for (const S of SIDES) {
+      const A = pos(S + 'Arm'), F = pos(S + 'ForeArm'), H = pos(S + 'Hand');
+      arms.push([A, F], [F, H], [H, H.clone().add(H.clone().sub(F).multiplyScalar(0.6))]);
+      legs.push([pos(S + 'UpLeg'), pos(S + 'Leg')]);
+    }
+    const wristY = Math.max(pos('LeftHand').y, pos('RightHand').y);
+    // which bones are arm bones (the arm, forearm, hand and fingers; not the shoulder)
+    const armRoles = new Set(SIDES.flatMap(S => [S + 'Arm', S + 'ForeArm', S + 'Hand']));
+    const isArm = (bone) => { for (let o = bone; o && o.isBone; o = o.parent) { const r = roleOf(o.name); if (r && armRoles.has(r)) return true; if (r) return false; } return false; };
+    this.obj.traverse((m) => {
+      if (!m.isSkinnedMesh || m.geometry.userData.armFixed) return;
+      m.geometry.userData.armFixed = true;
+      const sk = m.skeleton, armIdx = sk.bones.map(isArm), legIdx = SIDES.map(S => sk.bones.indexOf(this.b[S + 'UpLeg']));
+      const P = m.geometry.attributes.position, I = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight, idx = m.geometry.index;
+      const N = P.count, bp = [];
+      for (let i = 0; i < N; i++) bp.push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix));
+      const armW = (i) => { let w = 0; for (let k = 0; k < 4; k++) if (armIdx[I.getComponent(i, k)]) w += W.getComponent(i, k); return w; };
+      const toThigh = (i) => {
+        const v = bp[i], dL = legs.map(([a, b]) => seg(v, a, b)), side = dL[0] <= dL[1] ? 0 : 1, aw = armW(i);
+        let slot = -1;
+        for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === legIdx[side]) slot = k;
+        for (let k = 0; k < 4; k++) if (armIdx[I.getComponent(i, k)]) { if (slot < 0) { slot = k; I.setComponent(i, k, legIdx[side]); W.setComponent(i, k, 0); } else if (k !== slot) W.setComponent(i, k, 0); }
+        W.setComponent(i, slot, W.getComponent(i, slot) + aw);
+      };
+      let moved = 0;
+      // 1. the surface as a graph (copies of a vertex at the same spot welded together)
+      if (idx) {
+        const key = new Map(), weld = new Int32Array(N);
+        for (let i = 0; i < N; i++) { const v = bp[i], k = `${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`; if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
+        const nb = Array.from({ length: N }, () => []);
+        for (let t = 0; t < idx.count; t += 3) {
+          const a = weld[idx.getX(t)], b = weld[idx.getX(t + 1)], c = weld[idx.getX(t + 2)];
+          nb[a].push(b, c); nb[b].push(a, c); nb[c].push(a, b);
+        }
+        const members = new Map();      // welded id -> its copies
+        for (let i = 0; i < N; i++) { const w = weld[i]; if (!members.has(w)) members.set(w, []); members.get(w).push(i); }
+        // contested: vertices mostly on an arm bone, below the wrist. Grow outward along the surface from the
+        // sleeve (arm vertices above the wrist) and from the trousers (vertices not on an arm); whichever
+        // reaches a contested vertex first owns it. Pockets are reached from the trousers, gloves from the sleeve.
+        const contested = new Uint8Array(N), dist = new Float64Array(N).fill(Infinity), label = new Int8Array(N);
+        const heap = [];
+        const push = (d, w, l) => { heap.push([d, w, l]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+        const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m2 = i; if (l < heap.length && heap[l][0] < heap[m2][0]) m2 = l; if (r < heap.length && heap[r][0] < heap[m2][0]) m2 = r; if (m2 === i) break; [heap[m2], heap[i]] = [heap[i], heap[m2]]; i = m2; } } return top; };
+        for (const [w, list] of members) {
+          const aw = Math.max(...list.map(armW)), y = bp[w].y;
+          if (aw >= 0.5 && y <= wristY + 0.08) contested[w] = 1;
+          else if (aw >= 0.5) { dist[w] = 0; label[w] = 1; push(0, w, 1); }          // sleeve
+          else if (aw < 0.2 && y < wristY + 0.3) { dist[w] = 0; label[w] = 2; push(0, w, 2); }   // trousers
+        }
+        while (heap.length) {
+          const [d, w, l] = pop();
+          if (d > dist[w]) continue;
+          for (const n of nb[w]) {
+            if (!contested[n]) continue;
+            const nd = d + bp[w].distanceTo(bp[n]);
+            if (nd < dist[n]) { dist[n] = nd; label[n] = l; push(nd, n, l); }
+          }
+        }
+        for (const [w, list] of members) if (contested[w] && label[w] === 2) for (const i of list) { toThigh(i); moved++; }
+      }
+      // 2. vertices only partly on an arm bone (blends at the edges): go with the thigh if they're nearer it
+      for (let i = 0; i < N; i++) {
+        const aw = armW(i);
+        if (aw < 0.02 || aw >= 0.5) continue;
+        const v = bp[i], dArm = Math.min(...arms.map(([a, b]) => seg(v, a, b))), dL = Math.min(...legs.map(([a, b]) => seg(v, a, b)));
+        if (dL < dArm) { toThigh(i); moved++; }
+      }
+      if (moved) { I.needsUpdate = true; W.needsUpdate = true; }
+      m.userData.armWeightsMoved = moved;
+    });
+  }
+
   _hips(H) { this.b.Hips.position.copy(this.hipsOff).applyQuaternion(this.t.qH).add(H).applyMatrix4(this.rootParentInv); }
   _apply() {
     const qi = this.t.qi;
@@ -338,3 +418,4 @@ class SkinRig {
   }
 
 }
+
