@@ -2024,8 +2024,17 @@ function runsSummary() {
 }
 
 // full screen (needs a real click; on Xbox use the cursor, or the View button's full screen option)
+// iPhone Safari has no full screen for pages: the only way to hide the address bar and tabs is
+// Share → Add to Home Screen, which opens the game full screen (manifest.json). The button says so.
 const fsBtn = document.getElementById('btn-fullscreen');
-fsBtn.onclick = () => { try { document.documentElement.requestFullscreen(); } catch {} };
+const fsTip = document.getElementById('fs-tip');
+const isStandalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const canFullscreen = !!document.documentElement.requestFullscreen;
+if (isStandalone) fsBtn.classList.add('hidden');
+fsBtn.onclick = () => {
+  if (canFullscreen) { try { document.documentElement.requestFullscreen(); } catch {} return; }
+  fsTip.classList.toggle('hidden');
+};
 document.addEventListener('fullscreenchange', () => fsBtn.classList.toggle('hidden', !!document.fullscreenElement));
 const padHelpEl = document.getElementById('pad-help');
 

@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snow Game">
+<link rel="manifest" href="manifest.json">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=60">
+<link rel="stylesheet" href="style.css?v=60b">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -65,6 +68,7 @@
       <button id="btn-sfx" class="lb-chip toggle on" tabindex="-1">🔊 Sounds</button>
       <button id="btn-fullscreen" class="lb-chip" tabindex="-1">⛶ Full screen</button>
     </div>
+    <p id="fs-tip" class="warn hidden">📱 To play full screen on iPhone: in Safari tap Share <span aria-hidden="true">(□↑)</span> (on newer iPhones it's under ⋯), then “Add to Home Screen”. Open the game from that icon and the address bar and tabs are gone.</p>
     <p id="pad-help" class="warn hidden">Controller not reaching the game? Hold the Menu button (three lines) until a menu appears, then choose “Use game controls”. Then press A.</p>
   </nav>
   <aside class="lb-party" id="lb-party"></aside>

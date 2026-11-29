@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #9fc3e6; font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; margin: 0; height: 100%; overflow: hidden; background: #9fc3e6; font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
 #game { display: block; width: 100vw; height: 100vh; }
 .hidden { display: none !important; }
 
@@ -231,7 +231,7 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #t-grind { right: 92px; bottom: 92px; width: 70px; height: 70px; }
 #t-brake { right: 8px; bottom: 112px; width: 70px; height: 70px; }
 #t-menu { left: max(10px, env(safe-area-inset-left)); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }
-body.touch #controls-help, body.touch #lift-hint, body.touch .hint, body.touch #menu-controls, body.touch #btn-fullscreen { display: none !important; }
+body.touch #controls-help, body.touch #lift-hint, body.touch .hint, body.touch #menu-controls { display: none !important; }
 body.touch #speedo { right: auto; left: 50%; transform: translateX(-50%) scale(0.6); transform-origin: bottom center; bottom: 0; }
 body.touch #lift-top { padding-top: 6px; }
 .touch-hint { display: none; }
@@ -389,3 +389,5 @@ body.touch .lb-hints { display: none; }
 .counter-row.sel { border-color: #ffd23a; background: rgba(255, 210, 58, 0.16); }
 .counter-msg { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 8px 10px; }
 @media (max-width: 600px) { #shop-bag { top: auto; bottom: 34%; right: 8px; font-size: 12px; min-width: 0; } #shop-hint { font-size: 14px; bottom: 26%; } }
+
+#fs-tip { font-size: 13px; margin-top: 10px; }

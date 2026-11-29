@@ -25,6 +25,21 @@ export class TouchControls {
     this.input = input;
     this.mode = 'off';
     document.body.classList.add('touch');
+    // iPhone Safari ignores user-scalable=no, so stop double-tap and pinch zoom here.
+    // A quick second tap would zoom; cancel that and still let menu buttons get their click.
+    let lastEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastEnd < 350 && e.cancelable && !e.target.closest('input, textarea')) {
+        e.preventDefault();
+        const b = e.target.closest('button, a, [data-row]');
+        if (b) b.click();
+      }
+      lastEnd = now;
+    }, { passive: false });
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
     const el = this.el = document.createElement('div');
     el.id = 'touch';
     el.innerHTML = `<div id="t-stick-zone"><div id="t-stick"><div id="t-knob"></div></div></div>` +

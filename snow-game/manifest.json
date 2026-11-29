@@ -1,0 +1,10 @@
+{
+  "name": "Snow Game",
+  "short_name": "Snow Game",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#9fc3e6",
+  "theme_color": "#9fc3e6"
+}
