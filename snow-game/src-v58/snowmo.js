@@ -112,7 +112,7 @@ export class SnowmoFleet {
       const mesh = makeSnowmobile(s.color);
       useSnowmoModel(mesh, s.color, i);       // the Meshy model replaces the built-in shapes once loaded
       scene.add(mesh);
-      const sm = { id: i, mesh, home: { x: s.x, z: s.z, yaw: s.yaw }, pos: new THREE.Vector3(), yaw: s.yaw, busy: false, q: new THREE.Quaternion() };
+      const sm = { id: i, mesh, home: { x: s.x, z: s.z, yaw: s.yaw }, pos: new THREE.Vector3(), yaw: s.yaw, busy: false, q: new THREE.Quaternion(), ver: 0, vt: 0, by: null };
       this.park(sm, s.x, s.z, s.yaw);
       return sm;
     });
@@ -125,7 +125,19 @@ export class SnowmoFleet {
     sm.mesh.position.copy(sm.pos); sm.mesh.quaternion.copy(sm.q);
     sm.mesh.userData.skis.forEach(k => { k.rotation.y = 0; });
   }
-  goHome(sm) { this.park(sm, sm.home.x, sm.home.z, sm.home.yaw); }
+  goHome(sm) { this.park(sm, sm.home.x, sm.home.z, sm.home.yaw); this.moved(sm); }
+  // Sharing with friends: every game has the same fleet (same ids, same spots). Whenever one is left
+  // somewhere new, its version goes up; everyone parks it where the newest version says.
+  moved(sm) { sm.ver++; sm.vt = Date.now(); sm.mine = true; }
+  snapshot() { return this.list.filter(sm => sm.ver > 0 && !sm.by).map(sm => [sm.id, sm.ver, sm.vt, +sm.pos.x.toFixed(2), +sm.pos.z.toFixed(2), +sm.yaw.toFixed(3)]); }
+  apply(rows) {
+    for (const [id, ver, vt, x, z, yaw] of rows || []) {
+      const sm = this.list[id];
+      if (!sm || sm.busy || ver < sm.ver || (ver === sm.ver && vt <= sm.vt)) continue;
+      sm.ver = ver; sm.vt = vt; sm.mine = false;
+      this.park(sm, x, z, yaw);
+    }
+  }
   // a parked one near p (in reach to hop on)
   nearest(p, maxD = 4) {
     let best = null, bd = maxD;
@@ -136,9 +148,9 @@ export class SnowmoFleet {
     }
     return best;
   }
-  // round them up: any left out on the mountain go back to their lift
+  // round them up: any we left out on the mountain go back to their lift (ones friends left stay put)
   recall(minD = 150) {
-    for (const sm of this.list) if (!sm.busy && Math.hypot(sm.pos.x - sm.home.x, sm.pos.z - sm.home.z) > minD) this.goHome(sm);
+    for (const sm of this.list) if (!sm.busy && sm.mine && Math.hypot(sm.pos.x - sm.home.x, sm.pos.z - sm.home.z) > minD) this.goHome(sm);
   }
   // solid when parked: the rider bumps off them (returns the one you're touching, or null)
   hit(p) {
@@ -213,7 +225,7 @@ export class SnowmoRide {
     const v = Math.hypot(this.vel.x, this.vel.z);
     if (v > 1) { const k = Math.min(12, v * v / 16) / v; sm.pos.x += this.vel.x * k; sm.pos.z += this.vel.z * k; }
     const fleetPark = this.fleet;
-    if (fleetPark) fleetPark.park(sm, sm.pos.x, sm.pos.z, sm.yaw);
+    if (fleetPark) { fleetPark.park(sm, sm.pos.x, sm.pos.z, sm.yaw); fleetPark.moved(sm); }
     this.sm = null;
     this.rider.endSled();
     return out;

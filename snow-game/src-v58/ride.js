@@ -24,6 +24,9 @@ export class RideTogether {
     this.crownId = null;           // whoever has the highest score right now wears the crown
     this.myScore = 0;
     this.crown = makeCrown(); this.crown.visible = false; scene.add(this.crown);
+    this.fleet = null;             // the parked snowmobiles (shared: see SnowmoFleet.moved)
+    this.mySled = () => null;      // the one we're riding, if any
+    this.pkT = 0;
     net.on = (event, m) => {
       if (event === 'rs') this._receive(m);
       else if (event === 'bye') this._drop(m.id);
@@ -80,6 +83,8 @@ export class RideTogether {
   _drop(id) {
     const f = this.friends.get(id);
     if (!f) return;
+    this._releaseSled(f);
+    if (f.sm) { f.sm.visible = false; this.scene.remove(f.sm); }
     f.rider.root.visible = false; this.scene.remove(f.rider.root);
     this.friends.delete(id);
   }
@@ -165,13 +170,16 @@ export class RideTogether {
     if (this.sendT < 1 / SEND_HZ) return;
     this.sendT = 0;
     const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli' || mode === 'snowmo';
+    // where the snowmobiles we've moved are parked (twice a second)
+    let pk; if ((this.pkT += 1) >= 6 && this.fleet) { this.pkT = 0; pk = this.fleet.snapshot(); if (!pk.length) pk = undefined; }
+    const mine = mode === 'snowmo' ? this.mySled() : null;
     const t = this.tag, tg = t && (t.left > 0 || t.endT > 0) ? { g: t.g, it: t.it, s: t.s, left: +Math.max(0, t.left).toFixed(1), from: t.from, mine: +(t.times[this.net.id] || 0).toFixed(1) } : undefined;
     this.myScore = out ? Math.round(score) : 0;           // (only while out on the mountain)
     const sc = this.myScore || undefined;
-    if (!out) { this.net.send('rs', { id: this.net.id, n: name, off: 1, tg }); return; }
+    if (!out) { this.net.send('rs', { id: this.net.id, n: name, off: 1, tg, pk }); return; }
     const p = rider.root.position, q = rider.root.quaternion;
     this.net.send('rs', { id: this.net.id, n: name, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)],
-      s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
+      s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, sm: mine ? mine.id : undefined, pk, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
       v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined });
   }
 
@@ -181,9 +189,10 @@ export class RideTogether {
     if (m.tg) { this._tagMsg(m.tg); if (this.tag && this.tag.g === m.tg.g) this.tag.reported[m.id] = m.tg.mine; }
     if (m.v && !(f.rider.shoveT > 0.05)) { f.rider.shoveT = 0.35; f.rider.shoveDir = new THREE.Vector3(m.v[0], 0, m.v[1]); }
     f.score = m.off ? 0 : (m.sc || 0);
-    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; return; }
+    if (m.pk && this.fleet) this.fleet.apply(m.pk);
+    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; this._releaseSled(f); return; }
     f.off = false;
-    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
+    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', sm: m.sm, c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
     if (f.snaps.length > 30) f.snaps.shift();
   }
 
@@ -203,16 +212,41 @@ export class RideTogether {
       r.pos.copy(r.root.position); r.crouch = b.c; r.lean = b.l;
       if (r.state !== b.st) { r.state = b.st; if (b.st === 'crash') r.getupT = -1; if (b.st === 'lift') r.sitE = 1; }
       r.root.visible = true;
-      // on a snowmobile: draw theirs under them and sit them on it
+      // on a snowmobile: it's one of the parked ones (the same in every game), so it rides under them
+      // and stays wherever they leave it, for anyone to take. (An older game doesn't say which: draw a spare.)
       if (b.st === 'snowmo') {
-        if (!f.sm) { f.sm = makeSnowmobile(0x3a3f47); useSnowmoModel(f.sm, 0x3a3f47, [...this.friends.values()].indexOf(f)); this.scene.add(f.sm); }
-        f.sm.visible = true; f.sm.position.copy(r.root.position); f.sm.quaternion.copy(r.root.quaternion);
+        const sled = this._takeSled(f, b.sm);
+        let mesh;
+        if (sled) { mesh = sled.mesh; sled.pos.copy(r.root.position); if (f.sm) f.sm.visible = false; }
+        else {
+          if (!f.sm) { f.sm = makeSnowmobile(0x3a3f47); useSnowmoModel(f.sm, 0x3a3f47, [...this.friends.values()].indexOf(f)); this.scene.add(f.sm); }
+          mesh = f.sm; mesh.visible = true;
+        }
+        mesh.position.copy(r.root.position); mesh.quaternion.copy(r.root.quaternion);
         r.sledPose(seatPose(b.l || 0, 0, 10)); f.onSm = true;
         continue;
       }
-      if (f.onSm) { f.onSm = false; if (f.sm) f.sm.visible = false; r.endSled(); }
+      if (f.onSm) { f.onSm = false; if (f.sm) f.sm.visible = false; this._releaseSled(f); r.endSled(); }
       r.renderRemote(dt, { chute: !!b.chute });
     }
+  }
+
+  // a friend is riding parked snowmobile `id`: it's theirs until they get off
+  _takeSled(f, id) {
+    const sm = this.fleet && id !== undefined && id !== null ? this.fleet.list[id] : null;
+    if (f.smRef && f.smRef !== sm) this._releaseSled(f);
+    if (!sm || sm === this.mySled() || (sm.by && sm.by !== f.id)) return null;
+    sm.busy = true; sm.by = f.id; f.smRef = sm;
+    return sm;
+  }
+  // they got off (or left): it stays parked right where they were, free for anyone
+  _releaseSled(f) {
+    const sm = f.smRef; if (!sm) return;
+    f.smRef = null;
+    if (sm.by !== f.id) return;
+    sm.busy = false; sm.by = null;
+    const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(sm.mesh.quaternion);
+    this.fleet.park(sm, sm.mesh.position.x, sm.mesh.position.z, Math.atan2(fw.x, -fw.z));
   }
 
   // ---------- the crown ----------

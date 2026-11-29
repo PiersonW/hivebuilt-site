@@ -1,6 +1,7 @@
 // Rider: a simple primitive-built snowboarder plus the board physics.
 import * as THREE from 'three';
 import { SHAPES, buildBoard, buildSkis, dressRider, dressPole } from './ridermodel.js';
+import { WORLD } from './terrain.js';
 
 const G = 9.81;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1125,11 +1126,12 @@ export class Rider {
     this.pos.addScaledVector(this.vel, dt);
     this.flyDist += Math.hypot(this.vel.x, this.vel.z) * dt;
     this.yaw = this.flyYaw; this.airYaw = this.flyYaw;
-    // stay over the mountain
-    const W = this.terrain;
-    if (Math.abs(this.pos.x) > -W.x0 - 40 || this.pos.z > W.z0 - 30) {
-      // near the edge of the world: ease back toward the middle of the mountain
-      const want = Math.atan2(-this.pos.x, -60);
+    // stay over the map (the resort, the backside bowl and the backcountry): near any edge, ease back
+    // toward the middle of the world
+    const M = 40, p = this.pos;
+    if (p.x < WORLD.x0 + M || p.x > WORLD.x1 - M || p.z > WORLD.zTop - M || p.z < WORLD.zBot + M) {
+      const cx = (WORLD.x0 + WORLD.x1) / 2, cz = (WORLD.zTop + WORLD.zBot) / 2;
+      const want = Math.atan2(cx - p.x, -(cz - p.z));
       this.flyYaw += wrap(want - this.flyYaw) * 1.2 * dt;
     }
     this._flyContact();

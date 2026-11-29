@@ -1,6 +1,6 @@
 // Game setup and main loop.
 import * as THREE from 'three';
-import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY } from './terrain.js';
+import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY, SUMMIT } from './terrain.js';
 import { SnowmoFleet, SnowmoRide } from './snowmo.js';
 import { setupSky, buildRange, buildLodge } from './scenery.js';
 import { Rider } from './rider.js';
@@ -365,6 +365,7 @@ lifts.forEach((l, li) => {
 });
 const fleet = new SnowmoFleet(scene, terrain, snowmoSpots);
 const smRide = new SnowmoRide(terrain, rider); smRide.fleet = fleet; smRide.world = WORLD;
+ride.fleet = fleet; ride.mySled = () => smRide.sm;      // friends see (and can take) the snowmobiles we leave around
 const smHintEl = document.createElement('div'); smHintEl.id = 'snowmo-hint'; smHintEl.className = 'hidden'; document.body.appendChild(smHintEl);
 const smLook = { yaw: 0, pitch: 0 };
 let smAcc = 0, smWasBC = false;
@@ -446,35 +447,64 @@ const smTrack = { state: 'ride', climbing: false, root: { position: smRide.pos, 
 const BC_RUN = { id: 'bc', name: 'The Backcountry', diff: 'black' };
 
 // ---------- calling in the helicopter ----------
-// Stuck somewhere (out in the backcountry with no snowmobile, say)? K / hold Y: it flies in, lands beside
-// you and takes you back over the resort, where you jump out whenever you like (like the heli drop).
-const pickup = { on: false, side: new THREE.Vector3(), holdY: 0, eta: 0 };
+// Stuck somewhere (out in the backcountry with no snowmobile, say)? K / hold Y: it flies in and lands on
+// a clear spot near you. Walk (push) over to the door and climb in (G / Y), it lifts off and climbs high
+// over the summit, high enough to wingsuit anywhere on the map; jump out whenever you like.
+const PICKUP_ALT = SUMMIT_Y() + 500;
+function SUMMIT_Y() { return terrain.heightAt(SUMMIT.x, SUMMIT.z); }
+const pickup = { on: false, spot: new THREE.Vector3(), holdY: 0, t: 0 };
+let tagResume = null;        // during tag: where you were when you opened the menu (see showMenu)
+// a landing spot 14-24 m from you: no trees or rocks under the rotors, not too steep (toward the resort if it can)
+function landingSpot(p) {
+  const toward = Math.atan2(80 - p.x, -(-500 - p.z));
+  let best = null;
+  for (const r of [16, 20, 24, 14]) for (let k = 0; k < 16; k++) {
+    const a = toward + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
+    const x = p.x + Math.sin(a) * r, z = p.z - Math.cos(a) * r;
+    if (x < WORLD.x0 + 15 || x > WORLD.x1 - 15 || z > WORLD.zTop - 15 || z < WORLD.zBot + 15) continue;
+    let clear = terrain.slopeAt(x, z) < 0.45;
+    for (let i = 0; clear && i < 12; i++) { const b = i / 12 * Math.PI * 2; for (const rr of [0, 3.5, 7]) if (terrain.treeNear(x + Math.cos(b) * rr, z + Math.sin(b) * rr)) { clear = false; break; } }
+    if (clear) { best = new THREE.Vector3(x, terrain.heightAt(x, z), z); break; }
+  }
+  if (best) return best;
+  const a = toward; return new THREE.Vector3(p.x + Math.sin(a) * 16, 0, p.z - Math.cos(a) * 16).setY(terrain.heightAt(p.x + Math.sin(a) * 16, p.z - Math.cos(a) * 16));
+}
 function callHeli() {
   if (pickup.on) return;
-  pickup.on = true;
-  // it comes in from over the resort, and lands on that side of you
-  const toward = new THREE.Vector3(80 - rider.pos.x, 0, -500 - rider.pos.z); if (toward.lengthSq() < 1e4) toward.set(-1, 0, 0);
+  if (ride.tagOn) { hud.popup('🏷️ No helicopter during tag: ride it out!', 0, true); return; }
+  pickup.on = true; pickup.t = 0;
+  pickup.spot.copy(landingSpot(rider.pos));
+  // it comes in from over the resort
+  const toward = new THREE.Vector3(80 - pickup.spot.x, 0, -500 - pickup.spot.z); if (toward.lengthSq() < 1e4) toward.set(-1, 0, 0);
   toward.normalize();
-  pickup.side.copy(toward).multiplyScalar(8);
-  const from = rider.pos.clone().addScaledVector(toward, 420); from.y = terrain.heightAt(from.x, from.z) + 60;
-  heli.fetch(terrain, from, rider.pos.clone().add(pickup.side));
-  hud.popup('🚁 Helicopter on its way! Wait where you are', 0);
+  const from = pickup.spot.clone().addScaledVector(toward, 420); from.y = terrain.heightAt(from.x, from.z) + 60;
+  heli.fetch(terrain, from, pickup.spot);
+  hud.popup('🚁 Helicopter on its way! It will land near you', 0);
   ach.unlock('heli_call');
 }
 function cancelPickup() { if (!pickup.on) return; pickup.on = false; heli.hide(); }
-function updatePickup(dt) {
+function updatePickup(dt, inp) {
   if (!pickup.on) return;
   if (game.mode !== 'run') { if (game.mode !== 'heli') cancelPickup(); return; }
-  heli.target.copy(rider.pos).add(pickup.side);
-  const hp = heli.group.position, d = Math.hypot(hp.x - rider.pos.x, hp.z - rider.pos.z);
+  const hp = heli.group.position;
   // rotor wash: snow blown about under it when it's down low
   if (hp.y - terrain.heightAt(hp.x, hp.z) < 14 && Math.random() < 0.8) {
     const a = Math.random() * 6.28, r = 3 + Math.random() * 6, q = new THREE.Vector3(hp.x + Math.cos(a) * r, terrain.heightAt(hp.x + Math.cos(a) * r, hp.z + Math.sin(a) * r), hp.z + Math.sin(a) * r);
     emitPowder(1, q, new THREE.Vector3(Math.cos(a) * 8, 1, Math.sin(a) * 8));
   }
-  const near = heli.hovering && d < 13 && rider.state === 'ride' && rider.speed < 5;
-  setSmHint(near ? '🚁 Climbing aboard…' : `🚁 Helicopter coming: ${Math.max(1, Math.round(d / 30))} s · wait where you are`);
-  if (near) { pickup.t = (pickup.t || 0) + dt; if (pickup.t > 0.6) boardPickup(); } else pickup.t = 0;
+  const pad = input.padName || IS_XBOX;
+  if (!heli.landed) {
+    const d = Math.hypot(hp.x - pickup.spot.x, hp.z - pickup.spot.z);
+    setSmHint(d > 25 ? `🚁 Helicopter coming: ${Math.max(1, Math.round(d / 30))} s` : '🚁 Landing…');
+    return;
+  }
+  // down: walk over to either door and climb in
+  const doorD = Math.min(...[-1, 1].map(s => { heli.group.updateMatrixWorld(); const q = heli.group.localToWorld(new THREE.Vector3(s * 1.6, -1.6, 0.2)); return Math.hypot(q.x - rider.pos.x, q.z - rider.pos.z); }));
+  const near = doorD < 3.2 && rider.state === 'ride' && rider.speed < 6;
+  if (near) {
+    setSmHint(`🚁 ${pad ? '<b>Y</b>' : '<b>G</b>'}: climb in`);
+    if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) boardPickup();
+  } else setSmHint(`🚁 The helicopter is down: walk over to the door · ${Math.round(doorD)} m`);
 }
 function boardPickup() {
   pickup.on = false; pickup.t = 0;
@@ -483,12 +513,10 @@ function boardPickup() {
   game.mode = 'heli';
   hud.show(false);
   heliUi.classList.remove('hidden');
-  heliUi.innerHTML = `<div class="heli-title">🚁 Heading back to the resort</div>Jump out whenever you like: ${input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>'}`;
-  // fly back west over the top of the resort, then back and forth along the ridge like the heli drop
-  const z = -25;
-  heli.fetching = false;
-  heli.patrol(terrain, new THREE.Vector3(330, 0, z), new THREE.Vector3(-330, 0, z), heli.group.position.clone());
-  heli.leg = 1; heli.speed = 12;
+  heliUi.innerHTML = `<div class="heli-title">🚁 Up over the peaks</div>High enough to wingsuit anywhere on the map. Jump out whenever you like: ${input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>'}`;
+  // lift off, then climb back and forth over the summit
+  const a = new THREE.Vector3(SUMMIT.x + 260, 0, SUMMIT.z - 60), b = new THREE.Vector3(SUMMIT.x - 260, 0, SUMMIT.z - 60);
+  heli.takeOff(a, b, PICKUP_ALT);
   rider.state = 'heli';
   rider.flip = 0; rider.alignQ.identity();
   heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
@@ -608,7 +636,7 @@ const game = {
 };
 window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
-window.__game.snowmo = { fleet, ride: smRide, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, BACKCOUNTRY };
+window.__game.snowmo = { fleet, ride: smRide, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
 function setStance(regular) {
   game.regular = regular;
@@ -689,8 +717,13 @@ optRow('stance-row', () => { if (game.sport !== 'ski') setStance(!game.regular);
 
 // Start a run at the top (or at `at`, e.g. the lift unload point).
 function startRun(at = null, yaw = 0) {
+  if (!at && ride.tagOn && tagResume) {
+    at = tagResume.pos.clone(); at.y = terrain.heightAt(at.x, at.z); yaw = tagResume.yaw; tagResume = null;
+    setTimeout(() => hud.popup('🏷️ Tag is on: back where you were', 0), 50);
+  }
   if (smRide.active) { smRide.dismount(); setSmHint(null); }
   cancelPickup();
+  document.getElementById('heli-ui').classList.add('hidden');
   game.mode = 'run';
   comp = null; compHudEl.classList.add('hidden'); sbx.stop();
   // drop keyboard focus from the menu (a focused button or the name box would eat the arrow keys)
@@ -722,6 +755,7 @@ try { heliSeen = localStorage.getItem('snowHeliSeen') === '1'; } catch {}
 if (ach.has('heli')) heliSeen = true;      // you've done it before
 let heliCam = 0;
 function startHeli() {
+  if (ride.tagOn && tagResume) { startRun(); return; }      // (no helicopter rides to the top during tag)
   startRun();
   game.mode = 'heli';
   hud.show(false);
@@ -1812,7 +1846,13 @@ function renderHints() {
   if (hintsEl._h !== h) { hintsEl.innerHTML = h; hintsEl._h = h; }
 }
 
+// During a round of tag you can't respawn at the top: the menu remembers where you were, and starting
+// again (summit or helicopter) puts you back there (tagResume).
 function showMenu() {
+  if (ride.tagOn && (game.mode === 'run' || game.mode === 'snowmo')) {
+    const p = (game.mode === 'snowmo' ? smRide.pos : rider.pos).clone();
+    tagResume = { pos: p, yaw: game.mode === 'snowmo' ? smRide.yaw : rider.yaw };
+  } else if (!ride.tagOn) tagResume = null;
   if (net.code) leaveOnline(false);
   if (smRide.active) smRide.dismount();
   cancelPickup(); setSmHint(null);
@@ -1994,7 +2034,7 @@ function tick(dt, now) {
   } else if (game.mode === 'online') {
     updateOnline(dt, inp);
   } else if (game.mode === 'run') {
-    if (inp.restartPressed) { if (comp && comp.online) backToRoom(); else if (comp) enterComp(comp.id); else startRun(); }
+    if (inp.restartPressed) { if (comp && comp.online) backToRoom(); else if (comp) enterComp(comp.id); else if (ride.tagOn) hud.popup('🏷️ No restarting during tag: ride it out!', 0, true); else startRun(); }
     else if (inp.menuPressed) showMenu();
     if (inp.pausePressed) game.paused = !game.paused;
     acc += game.paused ? 0 : dt;
@@ -2131,7 +2171,7 @@ function tick(dt, now) {
     trailMap.draw(rider.pos, ride.mapDots());
   }
 
-  updatePickup(dt);
+  updatePickup(dt, inp);
   if (game.mode !== 'menu' && lobby.active) { lobby.hide(); toggleHowto(false); }
   if (!(game.mode === 'run' && game.paused)) npcs.update(dt, camera.position, rider.pos);
 

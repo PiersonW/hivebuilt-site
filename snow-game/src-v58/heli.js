@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { useHeliModel } from './helimodel.js';
 
+const SKID = 1.81;      // cabin centre to the bottom of the skids
+
 export class Helicopter {
   constructor(scene) {
     const g = new THREE.Group();
@@ -53,6 +55,7 @@ export class Helicopter {
   // gently at each end, holding a steady height over the ridge.
   patrol(terrain, a, b, pos) {
     this.terrain = terrain; this.route = [a, b]; this.leg = 1; this.speed = 17;
+    this.altAbs = null; this.lift = null; this.landed = false; this.fetching = false;
     this.home = null; this.leaving = 0; this.vel.set(0, 0, 0);
     this.group.position.copy(pos);
     this.yaw = Math.atan2(b.x - pos.x, -(b.z - pos.z));
@@ -70,18 +73,29 @@ export class Helicopter {
 
   doorPoint() { return this.door().pos; }
 
-  leave() { this.leaving = 0.001; this.route = null; this.fetching = false; }
+  leave() { this.leaving = 0.001; this.route = null; this.fetching = false; this.landed = false; this.lift = null; }
 
-  hide() { this.group.visible = false; this.leaving = 0; this.route = null; this.fetching = false; }
+  hide() { this.group.visible = false; this.leaving = 0; this.route = null; this.fetching = false; this.landed = false; this.lift = null; this.altAbs = null; }
 
-  // Called in to pick you up: comes in from `from`, flies to `target` (keep it updated: you can still move),
-  // drops down and hovers with its skids just over the snow beside you. `hovering` is true once it's there.
+  // Called in to pick you up: comes in high from `from`, flies to the landing spot `target`, comes down and
+  // lands on the snow there (skids on the ground, rotors turning). `landed` is true once it's down.
   fetch(terrain, from, target) {
     this.terrain = terrain; this.fetching = true; this.target = target.clone();
     this.route = null; this.home = null; this.leaving = 0; this.vel.set(0, 0, 0);
+    this.landed = false; this.lift = null; this.altAbs = null;
     this.group.position.copy(from);
     this.yaw = Math.atan2(target.x - from.x, -(target.z - from.z)); this.bank = 0; this.speed = 0;
     this.group.visible = true; this.hovering = false;
+  }
+
+  // You're aboard: lift straight up off the snow, then fly to and back and forth between a and b,
+  // climbing to `alt` (metres above sea level, and always at least 60 m over the snow).
+  takeOff(a, b, alt) {
+    this.fetching = false; this.landed = false; this.hovering = false;
+    this.route = [a, b]; this.speed = 0; this.altAbs = alt; this.bank = 0;
+    const p = this.group.position;
+    this.leg = Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? 0 : 1;
+    this.lift = 0;
   }
 
   update(dt) {
@@ -112,16 +126,38 @@ export class Helicopter {
       if (d > 0.5) { const k = Math.min(d, this.speed * dt) / d; p.x += dx * k; p.z += dz * k; }
       let ground = -Infinity;
       for (const [ox, oz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) ground = Math.max(ground, T.heightAt(p.x + ox, p.z + oz));
-      // high on the way in, down to the snow at the end (skids 1.75 m under the cabin)
-      const alt = ground + (d > 90 ? 45 : 2.3 + Math.max(0, d - 10) * 0.5);
-      p.y += (alt - p.y) * Math.min(1, dt * (d > 90 ? 0.8 : 1.6)) + Math.sin(this.t * 1.3) * 0.004;
-      this.hovering = d < 9 && p.y - ground < 3.4;
+      // high on the way in, then down onto the snow at the spot (skids 1.81 m under the cabin)
+      const gc = T.heightAt(p.x, p.z);
+      const alt = d > 90 ? ground + 45 : d > 4 ? ground + 3 + (d - 4) * 0.5 : gc + SKID + Math.max(0, d - 1) * 0.6;
+      p.y += (alt - p.y) * Math.min(1, dt * (d > 90 ? 0.8 : 1.4)) + (d > 4 ? Math.sin(this.t * 1.3) * 0.004 : 0);
       this.vel.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(this.speed);
       this.group.rotation.set(Math.min(0.22, this.speed * 0.006), -this.yaw, -this.bank, 'YXZ');
+      // touchdown: skids flat on the slope
+      if (d < 1.2 && p.y - gc < SKID + 0.25) {
+        this.fetching = false; this.landed = true; this.hovering = true; this.speed = 0; this.vel.set(0, 0, 0);
+        p.x = t.x; p.z = t.z; p.y = T.heightAt(p.x, p.z) + SKID;
+        const n = T.normalAt(p.x, p.z, new THREE.Vector3());
+        this.groundQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n)
+          .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -this.yaw, 0)));
+        this.group.quaternion.copy(this.groundQ);
+      }
+    } else if (this.landed) {
+      // sitting on the snow, rotors turning, waiting for you
+      this.group.quaternion.copy(this.groundQ);
+    } else if (this.lift !== null && this.lift !== undefined && this.route) {
+      // lifting off: straight up, levelling out
+      this.lift += dt;
+      const p = this.group.position;
+      p.y += Math.min(9, this.lift * 4) * dt;
+      const level = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -this.yaw, 0, 'YXZ'));
+      this.group.quaternion.slerp(level, Math.min(1, dt * 1.5));
+      this.vel.set(0, Math.min(9, this.lift * 4), 0);
+      if (this.lift > 3.2) this.lift = null;
     } else if (this.route) {
       const T = this.terrain, p = this.group.position, tgt = this.route[this.leg];
-      // (picked you up out in the backcountry: hurry back over the resort)
-      this.speed += ((p.x > 340 ? 34 : 17) - this.speed) * Math.min(1, dt * 0.5);
+      // (picked you up: hurry over to the route, then cruise along it)
+      const far = this.altAbs ? Math.min(...this.route.map(q => Math.hypot(q.x - p.x, q.z - p.z))) > 150 : p.x > 340;
+      this.speed += ((far ? 34 : 17) - this.speed) * Math.min(1, dt * 0.5);
       if (Math.hypot(tgt.x - p.x, tgt.z - p.z) < 40) this.leg = 1 - this.leg;
       const want = Math.atan2(tgt.x - p.x, -(tgt.z - p.z));
       let d = want - this.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -133,7 +169,11 @@ export class Helicopter {
       // hold ~140 m over the highest snow just below and ahead (room for a long wingsuit flight)
       let ground = -Infinity;
       for (const k of [0, 25, 50, 80]) ground = Math.max(ground, T.heightAt(p.x + f.x * k, p.z + f.z * k));
-      p.y += (ground + 140 - p.y) * Math.min(1, dt * 0.6) + Math.sin(this.t * 1.3) * 0.01;
+      if (this.altAbs) {
+        // climbing to a set height (no faster than ~22 m/s), never closer than 60 m to the snow
+        const dy = (Math.max(this.altAbs, ground + 60) - p.y) * Math.min(1, dt * 0.6);
+        p.y += Math.max(-22 * dt, Math.min(22 * dt, dy)) + Math.sin(this.t * 1.3) * 0.01;
+      } else p.y += (ground + 140 - p.y) * Math.min(1, dt * 0.6) + Math.sin(this.t * 1.3) * 0.01;
       this.vel.copy(f).multiplyScalar(this.speed);
       this.group.rotation.set(0.06, -this.yaw, -this.bank, 'YXZ');      // nose a touch down, banking in turns
     } else if (this.home) {
