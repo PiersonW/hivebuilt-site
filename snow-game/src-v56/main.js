@@ -789,7 +789,11 @@ function applyStickLook(dt, inp, skip) {
   camera.position.copy(t).add(off);
   camera.position.y = Math.max(camera.position.y, terrain.heightAt(camera.position.x, camera.position.z) + 0.8);
   if (terrain.under) terrain.mine.clampCamera(camera.position, rider.pos);
-  camera.lookAt(t);
+  // the chase camera aims a little ahead of and beside you; while looking around we aim at you.
+  // Slide between the two as the view swings back, so handing back to the chase camera doesn't pop.
+  const w = Math.min(1, (Math.abs(stickLook.yaw) + Math.abs(stickLook.pitch)) / 0.35);
+  const ws = w * w * (3 - 2 * w);
+  camera.lookAt(chase.look.clone().lerp(t, ws));
 }
 
 // ---------- look around (Shift + arrows when stopped or under the parachute) ----------
