@@ -14,8 +14,8 @@ export const IS_TOUCH = (() => {
 
 const BUTTONS = [
   // id, label, key, modes it shows in
-  ['jump', 'JUMP', 'Space', ['run', 'heli', 'lift']],
-  ['grab', 'GRAB', 'KeyA', ['run']],
+  ['jump', 'JUMP', 'Space', ['run', 'heli', 'lift', 'snowmo']],
+  ['grab', 'GRAB', 'KeyA', ['run', 'snowmo']],
   ['grind', 'GRIND', 'KeyE', ['run']],
   ['brake', 'BRAKE', 'ShiftLeft', ['run']],
 ];
@@ -44,7 +44,8 @@ export class TouchControls {
     el.id = 'touch';
     el.innerHTML = `<div id="t-stick-zone"><div id="t-stick"><div id="t-knob"></div></div></div>` +
       `<div id="t-btns">${BUTTONS.map(([id, label]) => `<div class="t-btn" id="t-${id}" data-id="${id}">${label}</div>`).join('')}</div>` +
-      `<div class="t-btn t-small" id="t-menu">☰</div>`;
+      `<div class="t-btn t-small" id="t-menu">☰</div>` +
+      `<div class="t-btn hidden" id="t-act"></div>`;
     document.body.appendChild(el);
     this.stick = { id: null, x0: 0, y0: 0 };
     const zone = el.querySelector('#t-stick-zone'), base = el.querySelector('#t-stick'), knob = el.querySelector('#t-knob');
@@ -79,6 +80,12 @@ export class TouchControls {
     };
     for (const [id, , code] of BUTTONS) hold(el.querySelector(`#t-${id}`), code);
     hold(el.querySelector('#t-menu'), 'Escape');
+    // the one extra button that shows when there's something to do here (hop on / off a snowmobile, climb in, call the helicopter)
+    this.act = el.querySelector('#t-act'); this.actCode = null;
+    this.act.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.actCode) return; this.act.classList.add('down'); this.input.keys.add(this.actCode); this.input.tapped.add(this.actCode); });
+    const actUp = (e) => { e.preventDefault(); this.act.classList.remove('down'); for (const k of ['KeyG', 'KeyK']) this.input.keys.delete(k); };
+    this.act.addEventListener('pointerup', actUp); this.act.addEventListener('pointercancel', actUp);
+    this.act.addEventListener('contextmenu', (e) => e.preventDefault());
     this.btns = Object.fromEntries(BUTTONS.map(([id, , , modes]) => [id, { el: el.querySelector(`#t-${id}`), modes }]));
     this.setMode('off');
   }
@@ -90,9 +97,20 @@ export class TouchControls {
     this.el.querySelector('#t-stick-zone').classList.toggle('hidden', mode === 'lift');
     this.el.querySelector('#t-menu').classList.toggle('hidden', mode === 'lift');
     for (const [id, b] of Object.entries(this.btns)) b.el.classList.toggle('hidden', !b.modes.includes(mode));
-    this.btns.jump.el.textContent = mode === 'lift' ? 'JUMP OFF' : 'JUMP';
+    this.btns.jump.el.textContent = mode === 'lift' ? 'JUMP OFF' : mode === 'snowmo' ? 'HOP' : 'JUMP';
+    this.btns.grab.el.textContent = mode === 'snowmo' ? 'TRICK' : 'GRAB';
     // leaving a screen: let go of everything
-    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape']) this.input.keys.delete(k);
+    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape', 'KeyG', 'KeyK']) this.input.keys.delete(k);
     this.input.touchSteer = 0; this.input.touchY = 0;
+  }
+
+  // act = ['HOP ON', 'KeyG'] or null
+  setAction(act) {
+    const label = act ? act[0] : null;
+    if (label === this.actLabel) return;
+    this.actLabel = label; this.actCode = act ? act[1] : null;
+    if (label) this.act.textContent = label;
+    this.act.classList.toggle('hidden', !label);
+    this.act.classList.remove('down');
   }
 }

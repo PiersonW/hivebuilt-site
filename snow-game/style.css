@@ -230,6 +230,8 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #t-grab { right: 108px; bottom: 6px; width: 70px; height: 70px; }
 #t-grind { right: 92px; bottom: 92px; width: 70px; height: 70px; }
 #t-brake { right: 8px; bottom: 112px; width: 70px; height: 70px; }
+#t-act { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 206px); width: auto; height: 52px; padding: 0 20px; border-radius: 26px; font-size: 15px; background: rgba(230, 110, 40, 0.8); border-color: #fff; }
+#t-act.hidden { display: none; }
 #t-menu { left: max(10px, env(safe-area-inset-left)); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }
 body.touch #controls-help, body.touch #lift-hint, body.touch .hint, body.touch #menu-controls { display: none !important; }
 body.touch #speedo { right: auto; left: 50%; transform: translateX(-50%) scale(0.6); transform-origin: bottom center; bottom: 0; }

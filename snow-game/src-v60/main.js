@@ -380,15 +380,19 @@ const smLook = { yaw: 0, pitch: 0 };
 let smAcc = 0, smWasBC = false;
 const inBackcountry = (p) => p.x > BACKCOUNTRY.crest + 6;
 const padOrKey = (pad, key) => input.padName || IS_XBOX ? pad : key;
-function setSmHint(html) { if (html) { if (smHintEl.innerHTML !== html) smHintEl.innerHTML = html; smHintEl.classList.remove('hidden'); } else smHintEl.classList.add('hidden'); }
+// act: the phone button that goes with this hint, e.g. ['HOP ON', 'KeyG'] (phones have no G or K key)
+let smAct = null;
+function setSmHint(html, act = null) { smAct = html ? act : null; if (html) { if (smHintEl.innerHTML !== html) smHintEl.innerHTML = html; smHintEl.classList.remove('hidden'); } else smHintEl.classList.add('hidden'); }
+// what a hint names: the controller button, the key, or (on a phone) the on-screen button
+const btnName = (pad, padTxt, keyTxt, touchTxt) => `<b>${pad ? padTxt : IS_TOUCH ? touchTxt : keyTxt}</b>`;
 function startSnowmo(sm) {
   game.mode = 'snowmo';
   smRide.mount(sm);
   rider.state = 'sled'; rider.climbing = false;
   smLook.yaw = 0; smLook.pitch = 0; smAcc = 0;
   hud.show(true); hud.clearPopups();
-  hud.popup(`🏍️ ${padOrKey('RT gas · LT brake / reverse · A hop · Y hop off', '↑ gas · ↓ brake / reverse · Space hop · G hop off')}`, 0);
-  setTimeout(() => { if (smRide.active) hud.popup(`🤸 In the air: ${padOrKey('stick down / up to flip, ← → to spin, X Superman · B Nac-Nac · LB Can-Can · Y No Hander', '↓ / ↑ to flip, ← → to spin, A Superman · S Nac-Nac · D Can-Can · F No Hander')}`, 0); }, 3500);
+  hud.popup(`🏍️ ${IS_TOUCH && !input.padName ? 'Stick up: gas · down: brake · HOP OFF to get off' : padOrKey('RT gas · LT brake / reverse · A hop · Y hop off', '↑ gas · ↓ brake / reverse · Space hop · G hop off')}`, 0);
+  setTimeout(() => { if (smRide.active) hud.popup(`🤸 In the air: ${IS_TOUCH && !input.padName ? 'stick to flip and spin · TRICK' : padOrKey('stick down / up to flip, ← → to spin, X Superman · B Nac-Nac · LB Can-Can · Y No Hander', '↓ / ↑ to flip, ← → to spin, A Superman · S Nac-Nac · D Can-Can · F No Hander')}`, 0); }, 3500);
   ach.unlock('snowmo');
   sfx.click();
 }
@@ -530,7 +534,7 @@ function updatePickup(dt, inp) {
   const doorD = Math.min(...[-1, 1].map(s => { heli.group.updateMatrixWorld(); const q = heli.group.localToWorld(new THREE.Vector3(s * 1.6, -1.6, 0.2)); return Math.hypot(q.x - rider.pos.x, q.z - rider.pos.z); }));
   const near = doorD < 3.2 && rider.state === 'ride' && rider.speed < 6;
   if (near) {
-    setSmHint(`🚁 ${pad ? '<b>Y</b>' : '<b>G</b>'}: climb in`);
+    setSmHint(IS_TOUCH && !pad ? '🚁 Tap <b>CLIMB IN</b>' : `🚁 ${btnName(pad, 'Y', 'G', 'CLIMB IN')}: climb in`, ['CLIMB IN', 'KeyG']);
     if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) boardPickup();
   } else setSmHint(`🚁 The helicopter is down: walk over to the door · ${Math.round(doorD)} m`);
 }
@@ -558,7 +562,7 @@ function updateSnowmoDoor(inp, dt) {
   const pad = input.padName || IS_XBOX;
   if (pickup.on) return;
   if (sm) {
-    setSmHint(`🏍️ ${pad ? '<b>Y</b>' : '<b>G</b>'}: hop on the snowmobile`);
+    setSmHint(IS_TOUCH && !pad ? '🏍️ Tap <b>HOP ON</b> to ride the snowmobile' : `🏍️ ${btnName(pad, 'Y', 'G', 'HOP ON')}: hop on the snowmobile`, ['HOP ON', 'KeyG']);
     if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) startSnowmo(sm);
     pickup.holdY = 0;
     return;
@@ -568,7 +572,7 @@ function updateSnowmoDoor(inp, dt) {
   pickup.holdY = slow && pad && inp.grab === 'Nose Grab' ? pickup.holdY + dt : 0;
   if (slow && (inp.taps.has('KeyK') || pickup.holdY > 1)) { pickup.holdY = 0; callHeli(); return; }
   const bc = inBackcountry(rider.pos);
-  if (bc && slow) setSmHint(`🚁 Stuck? ${pad ? 'Hold <b>Y</b>' : 'Press <b>K</b>'} to call the helicopter`);
+  if (bc && slow) setSmHint(`🚁 Stuck? ${pad ? 'Hold <b>Y</b>' : IS_TOUCH ? 'Tap <b>CALL HELI</b>' : 'Press <b>K</b>'} to call the helicopter`, ['CALL HELI', 'KeyK']);
   else if (bc && rider.state === 'ride') setSmHint(null);
   else setSmHint(null);
 }
@@ -662,7 +666,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -2365,7 +2369,8 @@ function tick(dt, now) {
   friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled' || game.mode === 'snowmo'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
-    touch.setMode(open ? 'off' : m === 'run' || m === 'snowmo' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
+    touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : null);
+    touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
     document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }
   rideEvents(dt);
