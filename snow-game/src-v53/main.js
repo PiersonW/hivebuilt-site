@@ -27,7 +27,8 @@ import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
-import { preloadModel } from './skinrig.js';
+import { preloadModel, setLowModels } from './skinrig.js';
+import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
 import { RELIC_COUNT } from './mine.js';
@@ -42,6 +43,8 @@ const canvas = document.getElementById('game');
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const gfxParam = new URLSearchParams(location.search).get('gfx');
 const LOW_GFX = gfxParam ? gfxParam === 'low' : IS_XBOX || IS_TOUCH;     // phones too
+// low graphics: smaller textures and lighter rider models (must be set before anything loads)
+setLowTextures(LOW_GFX); setLowModels(LOW_GFX);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_GFX });
 renderer.setPixelRatio(LOW_GFX ? 1 : Math.min(2, window.devicePixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -351,7 +354,8 @@ function resolveChar(N) {
 }
 setChar((() => { try { return localStorage.getItem('snowChar') || CHARACTERS[0].id; } catch { return CHARACTERS[0].id; } })(), false);
 // fetch the other riders' models in the background, so friends and race bots appear in theirs straight away
-setTimeout(() => { for (const c of CHARACTERS) if (c.model) preloadModel(c.model); }, 1500);
+// (not on low graphics: there, only the riders actually on screen get loaded)
+if (!LOW_GFX) setTimeout(() => { for (const c of CHARACTERS) if (c.model) preloadModel(c.model); }, 1500);
 
 // snowboarder or skier
 function setSport(sport) {

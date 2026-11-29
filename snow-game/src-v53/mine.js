@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { smoothstep, rng, noise2, fbm } from './noise.js';
+import { isLowTextures } from './art.js';
 
 const DS = 1;               // m between centre-line samples
 const R = 0.45;             // rider radius against the walls
@@ -680,11 +681,16 @@ export class Mine {
     const nearJoin = (s) => c === this.main && this.corr.some(b => b !== c && b.joins && [0, b.L].some(e => Math.abs(this._project(c, ...b.point(e)).s - s) < 26));
     const sky = (s) => c.sky(s);
     // rails (two strips) and ties, frozen under the ice
+    // (rails in 3 m lengths; ties every metre, or every other one on low graphics)
+    const RS = 3, low = isLowTextures();
     for (let i = 0; i < c.n - 1; i++) {
       const s = i * c.ds;
       if (c.pitAt(s) || c.pitAt(s + c.ds) || inJoin(s)) continue;
-      for (const v of [-0.55, 0.55]) put(box, 0.42, 0.3, 0.24, 1, sky(s), at(s + c.ds / 2, v, -0.12, 0, 0, 0, 0.08, 0.1, c.ds + 0.02));
-      if (rr() < 0.88) put(box, 0.38, 0.27, 0.17, 2, sky(s), at(s, (rr() - 0.5) * 0.1, -0.22, (rr() - 0.5) * 0.15, 0, 0, 1.7, 0.08, 0.22));
+      if (i % RS === 0 && !c.pitAt(s + RS * c.ds) && !inJoin(s + RS * c.ds) && s + RS * c.ds < c.L)
+        for (const v of [-0.55, 0.55]) put(box, 0.42, 0.3, 0.24, 1, sky(s), at(s + RS * c.ds / 2, v, -0.12, 0, 0, 0, 0.08, 0.1, RS * c.ds + 0.04));
+      else if (i % RS === 0)
+        for (const v of [-0.55, 0.55]) put(box, 0.42, 0.3, 0.24, 1, sky(s), at(s + c.ds / 2, v, -0.12, 0, 0, 0, 0.08, 0.1, c.ds + 0.02));
+      if ((!low || i % 2 === 0) && rr() < 0.88) put(box, 0.38, 0.27, 0.17, 2, sky(s), at(s, (rr() - 0.5) * 0.1, -0.22, (rr() - 0.5) * 0.15, 0, 0, 1.7, 0.08, 0.22));
     }
     // broken rails hanging into each shaft
     for (const g of c.gaps) for (const [e, d] of [[g.s, 1], [g.s + g.w, -1]]) for (const v of [-0.55, 0.55]) {
@@ -718,7 +724,7 @@ export class Mine {
     }
     // icicles from the roof
     for (let s = (c === this.main ? c.sIn + 3 : 2); s < (c === this.main ? c.sOut - 3 : c.L - 2); s += 0.9) {
-      if (rr() > 0.6 || inJoin(s)) continue;
+      if (rr() > (isLowTextures() ? 0.3 : 0.6) || inJoin(s)) continue;
       const hw = c.hw(s), v = (rr() * 2 - 1) * hw * 0.8, top = c.roofW(s, v) + 0.2;
       const len = 0.35 + 2.1 * rr() ** 2.2, w = top - len;
       if (w < 4.2) continue;
