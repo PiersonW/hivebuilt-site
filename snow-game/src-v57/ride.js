@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Rider } from './rider.js';
 import { makeSnowmobile, seatPose } from './snowmo.js';
+import { useSnowmoModel } from './snowmomodel.js';
 import { applyLook, charOf, cssColor } from './characters.js';
 
 const SEND_HZ = 12, DELAY = 0.18;
@@ -204,7 +205,7 @@ export class RideTogether {
       r.root.visible = true;
       // on a snowmobile: draw theirs under them and sit them on it
       if (b.st === 'snowmo') {
-        if (!f.sm) { f.sm = makeSnowmobile(0x3a3f47); this.scene.add(f.sm); }
+        if (!f.sm) { f.sm = makeSnowmobile(0x3a3f47); useSnowmoModel(f.sm, 0x3a3f47, [...this.friends.values()].indexOf(f)); this.scene.add(f.sm); }
         f.sm.visible = true; f.sm.position.copy(r.root.position); f.sm.quaternion.copy(r.root.quaternion);
         r.sledPose(seatPose(b.l || 0, 0, 10)); f.onSm = true;
         continue;

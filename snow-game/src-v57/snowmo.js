@@ -9,6 +9,7 @@
 //
 // The model is built from simple shapes (no art file needed). It faces -z, ground at y = 0, about 3.1 m long.
 import * as THREE from 'three';
+import { useSnowmoModel } from './snowmomodel.js';
 
 const G = 9.81;
 const VMAX = 31;            // m/s flat out on packed snow (~112 km/h)
@@ -109,6 +110,7 @@ export class SnowmoFleet {
     this.T = terrain;
     this.list = spots.map((s, i) => {
       const mesh = makeSnowmobile(s.color);
+      useSnowmoModel(mesh, s.color, i);       // the Meshy model replaces the built-in shapes once loaded
       scene.add(mesh);
       const sm = { id: i, mesh, home: { x: s.x, z: s.z, yaw: s.yaw }, pos: new THREE.Vector3(), yaw: s.yaw, busy: false, q: new THREE.Quaternion() };
       this.park(sm, s.x, s.z, s.yaw);

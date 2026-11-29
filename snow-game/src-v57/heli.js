@@ -1,6 +1,7 @@
 // The helicopter that drops you at the start: hovers high over the mountain with the door open,
 // then peels away once you jump.
 import * as THREE from 'three';
+import { useHeliModel } from './helimodel.js';
 
 export class Helicopter {
   constructor(scene) {
@@ -36,6 +37,7 @@ export class Helicopter {
     this.t = 0;
     this.leaving = 0;
     this.vel = new THREE.Vector3();
+    useHeliModel(this);       // the Meshy model replaces these blocks once it has loaded
   }
 
   // Hover at `pos`, nose pointing along `yaw` (0 = downhill, -z).
