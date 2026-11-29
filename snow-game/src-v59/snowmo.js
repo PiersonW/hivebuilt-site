@@ -190,6 +190,32 @@ export function seatPose(ln = 0, st = 0, sp = 0) {
   };
 }
 
+// Snowmobile tricks in the air: four body tricks (held on the grab buttons) plus flips and spins.
+//   Superman: hands on the bars, body and legs stretched out flat behind the sled
+//   Nac-Nac: one leg swung back over the seat to the other side
+//   Can-Can: one leg kicked across over the hood
+//   No Hander: stand up and let go of the bars, arms out wide
+export const SLED_TRICKS = ['Superman', 'Nac-Nac', 'Can-Can', 'No Hander'];
+const TRICK_POSE = [
+  { hip: V(0, 1.3, 0.85), neck: V(0, 1.3, 0.25), feet: [V(0.16, 1.42, 1.72), V(-0.16, 1.42, 1.72)], hands: [V(0.36, 1.2, -0.17), V(-0.36, 1.2, -0.17)], kneePole: V(0, 1, 0) },
+  { hip: V(-0.14, 1.05, 0.45), neck: V(-0.05, 1.6, 0.2), feet: [V(-0.88, 1.0, 1.05), V(-0.52, 0.39, 0.25)], hands: [V(0.36, 1.15, -0.17), V(-0.36, 1.15, -0.17)], kneePole: V(0, 0.3, 1) },
+  { hip: V(0.05, 1.02, 0.42), neck: V(0.02, 1.6, 0.32), feet: [V(-0.7, 1.25, -0.6), V(-0.52, 0.39, 0.25)], hands: [V(0.36, 1.15, -0.17), V(-0.36, 1.15, -0.17)], kneePole: V(0, 0.6, -1) },
+  { hip: V(0, 1.08, 0.38), neck: V(0, 1.66, 0.3), feet: [V(0.52, 0.39, 0.25), V(-0.52, 0.39, 0.25)], hands: [V(0.78, 1.78, 0.35), V(-0.78, 1.78, 0.35)], kneePole: V(0, 0.6, 1) },
+];
+// blend the seated pose (from seatPose) toward trick i by w (0..1)
+export function trickPose(base, i, w) {
+  const t = TRICK_POSE[i]; if (!t || !(w > 0)) return base;
+  const flip = (v) => V(-v.x, v.y, -v.z), mix = (a, b) => a.clone().lerp(flip(b), w);
+  return {
+    hip: mix(base.hip, t.hip), neck: mix(base.neck, t.neck),
+    feet: [mix(base.feet[0], t.feet[0]), mix(base.feet[1], t.feet[1])],
+    hands: [mix(base.hands[0], t.hands[0]), mix(base.hands[1], t.hands[1])],
+    kneePole: base.kneePole.clone().lerp(t.kneePole, w).normalize(),
+  };
+}
+const wrapA = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;   // -π..π: how far from upright
+const PIVOT = 0.8;          // flips and spins turn about this point above the skis (the sled's middle)
+
 export class SnowmoRide {
   constructor(terrain, rider) {
     this.T = terrain; this.rider = rider;
@@ -199,6 +225,7 @@ export class SnowmoRide {
     this.q = new THREE.Quaternion(); this.steerS = 0; this.lean = 0; this.trackPh = 0;
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.camSnap = true;
     this.throttle = 0; this.events = [];
+    this.pitchA = 0; this.pitchV = 0; this.spinA = 0; this.spinV = 0; this.trick = -1; this.trickW = 0; this.pitchLock = false;
     this._n = new THREE.Vector3(); this._n2 = new THREE.Vector3();
   }
   get speed() { return Math.hypot(this.vel.x, this.vel.z, this.vel.y); }
@@ -207,10 +234,19 @@ export class SnowmoRide {
   mount(sm) {
     this.sm = sm; sm.busy = true;
     this.pos.copy(sm.pos); this.yaw = sm.yaw; this.vel.set(0, 0, 0);
-    this.air = false; this.airT = 0; this.steerS = 0; this.lean = 0; this.mountT = 0;
+    this.air = false; this.airT = 0; this.steerS = 0; this.lean = 0; this.mountT = 0; this._clearTricks();
     this.T.normalAt(this.pos.x, this.pos.z, this.up);
     this.camSnap = true; this.topSpeed = 0;
   }
+
+  _clearTricks() { this.pitchA = 0; this.pitchV = 0; this.spinA = 0; this.spinV = 0; this.trick = -1; this.trickW = 0; }
+  _takeoff(inp) {
+    this.air = true; this.airT = 0; this._clearTricks();
+    this.pitchLock = Math.abs(inp.pitch || 0) > 0.3;      // (gas held off the lip doesn't start a front flip)
+    this.events.push({ type: 'takeoff' });
+  }
+  // the trick you're in now, for friends to see: [index, weight] or null
+  trickState() { return this.trickW > 0.03 && this.trick >= 0 ? [this.trick, +this.trickW.toFixed(2)] : null; }
 
   // off the snowmobile: it parks where it is. Returns where you land and how fast you're going.
   dismount() {
@@ -231,7 +267,8 @@ export class SnowmoRide {
     return out;
   }
 
-  // one physics step. inp: steer (-1..1, + = right), throttle 0..1, brake 0..1, hop (pressed)
+  // one physics step. inp: steer (-1..1, + = right), throttle 0..1, brake 0..1, hop (pressed);
+  // in the air: pitch (-1..1, + = back: backflip), trick (index into SLED_TRICKS, held; -1 for none)
   step(dt, inp) {
     const T = this.T, p = this.pos, v = this.vel;
     this.events.length = 0;
@@ -264,12 +301,13 @@ export class SnowmoRide {
       const sp = Math.abs(vf), turn = this.steerS * Math.min(1.7, 0.2 + sp * 0.22) / (1 + sp * 0.018);
       this.yaw += turn * (vf < -0.2 ? -1 : 1) * dt;
       v.copy(Fp).multiplyScalar(vf).addScaledVector(Rp, vl);
-      if (inp.hop) { v.addScaledVector(n, 4.6); this.air = true; this.airT = 0; this.events.push({ type: 'hop' }); }
+      if (inp.hop) { v.addScaledVector(n, 4.6); this._takeoff(inp); this.events.push({ type: 'hop' }); }
     } else {
       // in the air: fall, steer a little, tip the nose toward where you're going
       v.y -= G * dt;
-      this.yaw += this.steerS * 0.7 * dt;
+      this.yaw += this.steerS * 0.5 * dt;
       this.airT += dt;
+      this._airTricks(dt, inp);
       const dir = v.clone().normalize();
       const want = new THREE.Vector3(0, 1, 0).addScaledVector(dir, -dir.y * 0.4).normalize();
       this.up.lerp(want, Math.min(1, dt * 1.6)).normalize();
@@ -282,12 +320,23 @@ export class SnowmoRide {
         const n = this._normal(p.x, p.z), impact = -v.dot(n);
         this.air = false;
         v.addScaledVector(n, Math.max(0, impact));
-        this.events.push({ type: 'land', impact, airT: this.airT });
-        if (impact > 17) this.events.push({ type: 'crash', reason: 'Landed too hard' });
+        // how you came down: upright, nose first, upside down, sideways, or still mid-trick
+        const pe = Math.abs(wrapA(this.pitchA)), se = Math.abs(wrapA(this.spinA));
+        let bad = null, sketchy = null;
+        if (impact > 17) bad = 'Landed too hard';
+        else if (pe > 2.2) bad = 'Landed upside down';
+        else if (pe > 1.0) bad = wrapA(this.pitchA) > 0 ? 'Landed on the tail' : 'Landed on the nose';
+        else if (se > 2.3) this.yaw += Math.PI;                  // came round 180: riding away backwards
+        else if (se > 1.0) bad = 'Landed sideways';
+        if (!bad && this.trickW > 0.55) sketchy = `Still in the ${SLED_TRICKS[this.trick]}`;
+        if (!bad && se <= 2.3) this.yaw += wrapA(this.spinA) * 0.5;
+        this.events.push({ type: 'land', impact, airT: this.airT, bad, sketchy });
+        if (bad) this.events.push({ type: 'crash', reason: bad });
+        this._clearTricks();
       }
       p.y = h;
     } else if (!this.air && p.y > h + 0.12) {
-      this.air = true; this.airT = 0;          // off a lip, a kicker or a crest
+      this._takeoff(inp);                      // off a lip, a kicker or a crest
     } else if (!this.air) p.y = h;
     // trees, rocks, towers and buildings
     const t = T.treeNear(p.x, p.z) || T.treeNear(p.x + F.x * 1.3, p.z + F.z * 1.3);
@@ -305,6 +354,27 @@ export class SnowmoRide {
     return this.events;
   }
 
+  // flips (pitch), spins (steer) and body tricks (held buttons), once you're clear of the lip. Let go and
+  // the sled settles back toward upright, so a half-done flip or a tap of steer doesn't put you on your head.
+  _airTricks(dt, inp) {
+    if (this.airT < 0.12) return;
+    let pitch = inp.pitch || 0;
+    if (this.pitchLock) { if (Math.abs(pitch) < 0.3) this.pitchLock = false; pitch = 0; }
+    const pv = Math.abs(pitch) > 0.3 ? pitch * 5.2 : -wrapA(this.pitchA) * 2.6;
+    this.pitchV += (pv - this.pitchV) * Math.min(1, dt * 5);
+    const steer = inp.steer || 0;
+    const sv = Math.abs(steer) > 0.5 ? steer * 3.4 : -wrapA(this.spinA) * 2.6;
+    this.spinV += (sv - this.spinV) * Math.min(1, dt * 5);
+    const dp = this.pitchV * dt, ds = this.spinV * dt;
+    this.pitchA += dp; this.spinA += ds;
+    this.events.push({ type: 'rot', flip: -dp, spin: ds });
+    const want = inp.trick ?? -1;
+    if (want >= 0 && (want === this.trick || this.trickW < 0.05)) this.trick = want;
+    const tw = want >= 0 && want === this.trick ? 1 : 0;
+    this.trickW += (tw - this.trickW) * Math.min(1, dt * 8);
+    if (this.trickW > 0.6 && this.trick >= 0) this.events.push({ type: 'grab', name: SLED_TRICKS[this.trick], dt });
+  }
+
   // the slope under the snowmobile: averaged over its length so small bumps don't rock it about
   _normal(x, z) {
     const T = this.T, F = [Math.sin(this.yaw), -Math.cos(this.yaw)];
@@ -316,12 +386,15 @@ export class SnowmoRide {
   updateVisual(dt) {
     const sm = this.sm; if (!sm) return;
     this.mountT += dt;
-    const q = basisQ(this.yaw, this.up);
+    const q = basisQ(this.yaw + this.spinA, this.up);
     // lean into turns (body roll)
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.lean += (-this.steerS * Math.min(1, sp / 12) * 0.12 - this.lean) * Math.min(1, dt * 5);
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), this.lean));
-    sm.mesh.position.copy(this.pos); sm.mesh.quaternion.copy(q);
+    // flips turn about the sled's middle, not its skis
+    if (this.pitchA) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.pitchA));
+    const at = this.pos.clone().addScaledVector(this.up, PIVOT).sub(new THREE.Vector3(0, PIVOT, 0).applyQuaternion(q));
+    sm.mesh.position.copy(at); sm.mesh.quaternion.copy(q);
     sm.pos.copy(this.pos); sm.yaw = this.yaw;
     const ud = sm.mesh.userData;
     ud.skis.forEach(k => { k.rotation.y = -this.steerS * 0.45; });
@@ -331,8 +404,8 @@ export class SnowmoRide {
     // the rider: seated, feet on the running boards, hands on the grips; leaning into the turn, and
     // standing up a little off jumps and on rough ground
     const r = this.rider, ln = this.steerS * Math.min(1, sp / 8); r.lean = ln; r.crouch = 0;
-    const pose = seatPose(ln, this.air ? Math.min(1, this.airT * 3) : 0, sp);
-    r.root.position.copy(this.pos); r.root.quaternion.copy(q);
+    const pose = trickPose(seatPose(ln, this.air ? Math.min(1, this.airT * 3) : 0, sp), this.trick, this.trickW);
+    r.root.position.copy(at); r.root.quaternion.copy(q);
     r.pos.copy(this.pos); r.vel.copy(this.vel);
     r.sledPose(pose);
     this.worldQ = q;

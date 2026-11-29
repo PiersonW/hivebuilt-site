@@ -4,7 +4,7 @@
 // with their name floating above their head.
 import * as THREE from 'three';
 import { Rider } from './rider.js';
-import { makeSnowmobile, seatPose } from './snowmo.js';
+import { makeSnowmobile, seatPose, trickPose } from './snowmo.js';
 import { useSnowmoModel } from './snowmomodel.js';
 import { applyLook, charOf, cssColor } from './characters.js';
 
@@ -173,13 +173,14 @@ export class RideTogether {
     // where the snowmobiles we've moved are parked (twice a second)
     let pk; if ((this.pkT += 1) >= 6 && this.fleet) { this.pkT = 0; pk = this.fleet.snapshot(); if (!pk.length) pk = undefined; }
     const mine = mode === 'snowmo' ? this.mySled() : null;
+    const tp = mode === 'snowmo' && this.myTrick ? this.myTrick() || undefined : undefined;   // a trick on the snowmobile
     const t = this.tag, tg = t && (t.left > 0 || t.endT > 0) ? { g: t.g, it: t.it, s: t.s, left: +Math.max(0, t.left).toFixed(1), from: t.from, mine: +(t.times[this.net.id] || 0).toFixed(1) } : undefined;
     this.myScore = out ? Math.round(score) : 0;           // (only while out on the mountain)
     const sc = this.myScore || undefined;
     if (!out) { this.net.send('rs', { id: this.net.id, n: name, off: 1, tg, pk }); return; }
     const p = rider.root.position, q = rider.root.quaternion;
     this.net.send('rs', { id: this.net.id, n: name, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)],
-      s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, sm: mine ? mine.id : undefined, pk, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
+      s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, sm: mine ? mine.id : undefined, tp, pk, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
       v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined });
   }
 
@@ -192,7 +193,7 @@ export class RideTogether {
     if (m.pk && this.fleet) this.fleet.apply(m.pk);
     if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; this._releaseSled(f); return; }
     f.off = false;
-    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', sm: m.sm, c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
+    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', sm: m.sm, tp: m.tp, c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
     if (f.snaps.length > 30) f.snaps.shift();
   }
 
@@ -223,7 +224,7 @@ export class RideTogether {
           mesh = f.sm; mesh.visible = true;
         }
         mesh.position.copy(r.root.position); mesh.quaternion.copy(r.root.quaternion);
-        r.sledPose(seatPose(b.l || 0, 0, 10)); f.onSm = true;
+        r.sledPose(b.tp ? trickPose(seatPose(b.l || 0, 1, 10), b.tp[0], b.tp[1]) : seatPose(b.l || 0, 0, 10)); f.onSm = true;
         continue;
       }
       if (f.onSm) { f.onSm = false; if (f.sm) f.sm.visible = false; this._releaseSled(f); r.endSled(); }

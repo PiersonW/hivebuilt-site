@@ -1,7 +1,7 @@
 // Game setup and main loop.
 import * as THREE from 'three';
 import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY, SUMMIT } from './terrain.js';
-import { SnowmoFleet, SnowmoRide } from './snowmo.js';
+import { SnowmoFleet, SnowmoRide, SLED_TRICKS } from './snowmo.js';
 import { setupSky, buildRange, buildLodge } from './scenery.js';
 import { Rider } from './rider.js';
 import { TrickTracker } from './tricks.js';
@@ -11,7 +11,7 @@ import { Hud, fmtTime } from './hud.js';
 import { Chairlift } from './lift.js';
 import { Recorder, Replayer } from './replay.js';
 import { TrailMap } from './trailmap.js';
-import { BTN } from './input.js';
+import { BTN, GRAB_NAMES } from './input.js';
 import { Npcs } from './npcs.js';
 import { Helicopter } from './heli.js';
 import { Achievements } from './achievements.js';
@@ -140,6 +140,7 @@ const ghost = new Rider(scene, terrain);        // model used for highlight repl
 const recorder = new Recorder();
 const replayer = new Replayer(ghost);
 const tricks = new TrickTracker();
+const smTricks = new TrickTracker();     // tricks on the snowmobile
 const input = new Input();
 const touch = IS_TOUCH ? new TouchControls(input) : null;
 const chase = new ChaseCam(camera, terrain);
@@ -365,7 +366,7 @@ lifts.forEach((l, li) => {
 });
 const fleet = new SnowmoFleet(scene, terrain, snowmoSpots);
 const smRide = new SnowmoRide(terrain, rider); smRide.fleet = fleet; smRide.world = WORLD;
-ride.fleet = fleet; ride.mySled = () => smRide.sm;      // friends see (and can take) the snowmobiles we leave around
+ride.fleet = fleet; ride.mySled = () => smRide.sm; ride.myTrick = () => smRide.trickState();      // friends see (and can take) the snowmobiles we leave around
 const smHintEl = document.createElement('div'); smHintEl.id = 'snowmo-hint'; smHintEl.className = 'hidden'; document.body.appendChild(smHintEl);
 const smLook = { yaw: 0, pitch: 0 };
 let smAcc = 0, smWasBC = false;
@@ -379,6 +380,7 @@ function startSnowmo(sm) {
   smLook.yaw = 0; smLook.pitch = 0; smAcc = 0;
   hud.show(true); hud.clearPopups();
   hud.popup(`🏍️ ${padOrKey('RT gas · LT brake / reverse · A hop · Y hop off', '↑ gas · ↓ brake / reverse · Space hop · G hop off')}`, 0);
+  setTimeout(() => { if (smRide.active) hud.popup(`🤸 In the air: ${padOrKey('stick down / up to flip, ← → to spin, X Superman · B Nac-Nac · LB Can-Can · Y No Hander', '↓ / ↑ to flip, ← → to spin, A Superman · S Nac-Nac · D Can-Can · F No Hander')}`, 0); }, 3500);
   ach.unlock('snowmo');
   sfx.click();
 }
@@ -398,27 +400,38 @@ function updateSnowmo(dt, inp) {
   if (inp.menuPressed) { leaveSnowmo(); showMenu(); return; }
   if (inp.pausePressed) game.paused = !game.paused;
   const k = (c) => input.keys.has(c);
-  if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) { leaveSnowmo(); sfx.click(); return; }
+  if (!smRide.air && (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y))) { leaveSnowmo(); sfx.click(); return; }   // (in the air Y is a trick)
   const throttle = Math.max(k('ArrowUp') || k('KeyW') ? 1 : 0, inp.rt || 0, (inp.stickY || 0) < -0.4 ? Math.min(1, -(inp.stickY || 0)) : 0, IS_TOUCH && inp.up ? 1 : 0);
   const brake = Math.max(k('ArrowDown') || k('KeyS') ? 1 : 0, inp.lt || 0, (inp.stickY || 0) > 0.4 ? Math.min(1, inp.stickY) : 0, IS_TOUCH && inp.down ? 1 : 0);
   let hop = inp.taps.has('Space') || inp.padTaps.has(BTN.A);
+  // in the air: arrows / left stick flip you (down = backflip), the grab buttons are body tricks
+  const pitch = Math.max(-1, Math.min(1, (k('ArrowDown') ? 1 : 0) - (k('ArrowUp') ? 1 : 0) + (inp.stickY || 0) + (IS_TOUCH ? (inp.down ? 1 : 0) - (inp.up ? 1 : 0) : 0)));
+  const trick = inp.grab ? GRAB_NAMES.indexOf(inp.grab) : -1;
   smAcc += game.paused ? 0 : dt;
-  let crash = null;
+  let crash = null, crashLost = null;
   while (smAcc >= STEP) {
-    const evs = smRide.step(STEP, { steer: inp.steer || 0, throttle, brake, hop });
+    const evs = smRide.step(STEP, { steer: inp.steer || 0, throttle, brake, hop, pitch, trick });
     hop = false;
     smAcc -= STEP;
     for (const ev of evs) {
       if (ev.type === 'crash') crash = ev.reason;
       else if (ev.type === 'bump') { chase.shake = 0.3; sfx.hit(); }
+      else if (ev.type === 'takeoff') smTricks.begin();
+      else if (ev.type === 'rot' || ev.type === 'grab') smTricks.handle(ev);
       else if (ev.type === 'land') {
         if (ev.impact > 5) { chase.shake = Math.min(0.8, ev.impact / 18); emitPowder(Math.min(40, 8 + Math.round(ev.impact * 2)), smRide.pos, smRide.vel, 2.5); }
-        if (ev.airT > 0.9 && !crash) { const pts = Math.round(ev.airT * 250 / 10) * 10; game.score += pts; hud.popup(`🏍️ Snowmobile air ${ev.airT.toFixed(1)} s`, pts); }
+        const clean = !ev.bad && !ev.sketchy, had = smTricks.active && smTricks.parts().length > 0;
+        const res = smTricks.active ? smTricks.finish(clean, ev.airT) : null;
+        if (ev.bad) { if (res) crashLost = res.name; }
+        else if (had && res) {
+          if (ev.sketchy) hud.popup(`😬 ${ev.sketchy}: no points<span class="pts">${res.name}</span>`, 0, true);
+          else { game.score += res.points; hud.popup(`🏍️ ${res.mult > 1 ? `${res.name} <small>x${res.mult}</small>` : res.name}`, res.points); sledTrickAch(res); sfx.click(); }
+        } else if (ev.airT > 0.9) { const pts = Math.round(ev.airT * 250 / 10) * 10; game.score += pts; hud.popup(`🏍️ Snowmobile air ${ev.airT.toFixed(1)} s`, pts); }
       }
     }
     if (crash) break;
   }
-  if (crash) { leaveSnowmo(`💥 ${crash}`); sfx.crash(); chase.shake = 0.8; hud.popup(crash, 0, true); return; }
+  if (crash) { leaveSnowmo(`💥 ${crash}`); sfx.crash(); chase.shake = 0.8; hud.popup(`${crash}${crashLost ? `<span class="pts">lost: ${crashLost}</span>` : ''}`, 0, true); return; }
   if (game.started || smRide.speed > 0.5) { game.started = true; if (!game.paused) game.time += dt; }
   smRide.updateVisual(dt);
   // camera: the right stick / mouse swings it round, and it eases back behind you
@@ -434,13 +447,20 @@ function updateSnowmo(dt, inp) {
     powderAcc += dt * (sp * 0.8 + throttle * 12) * (terrain.groomAt(at.x, at.z) < 0.4 ? 1 : 0.4);
     while (powderAcc >= 1) { powderAcc -= 1; emitPowder(1, at, smRide.vel.clone().multiplyScalar(0.3).addScaledVector(back, 3 + throttle * 4)); }
   }
-  hud.update({ score: game.score, time: game.time, speed: sp, live: '' });
+  hud.update({ score: game.score, time: game.time, speed: sp, live: smRide.air && smTricks.active ? smTricks.liveName() : '' });
   const bc = inBackcountry(smRide.pos);
   if (bc && !smWasBC) { hud.popup('🏔️ The Backcountry: no runs, no patrol. Ride it out or call the 🚁', 0); ach.unlock('backcountry'); }
   smWasBC = bc;
   const ra = bc ? null : terrain.runAt(smRide.pos.x, smRide.pos.z);
   hud.setRun(bc ? BC_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : { id: 'snowmo', name: 'Snowmobile', diff: 'blue' });
   setSmHint(null);
+}
+// achievements for tricks landed on the snowmobile
+function sledTrickAch(res) {
+  const n = res.name;
+  if (/Backflip/.test(n)) ach.unlock('sled_flip');
+  if (/Double|Triple|\dx /.test(n) && /Flip|flip/.test(n)) ach.unlock('sled_double');
+  for (const t of SLED_TRICKS) if (n.includes(t)) ach.addToSet('sled_tricks', t);
 }
 // (a stand-in for the snowmobile so it leaves a wide track in the snow)
 const smTrack = { state: 'ride', climbing: false, root: { position: smRide.pos, visible: true }, sport: 'board', brakeAmt: 0, boardslide: 0.45 };
@@ -636,7 +656,7 @@ const game = {
 };
 window.__game = { tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
-window.__game.snowmo = { fleet, ride: smRide, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
+window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
 function setStance(regular) {
   game.regular = regular;
