@@ -1,7 +1,7 @@
 // The mountain: a heightmap with several groomed runs carved into it, kickers, a cliff,
 // forest, rocks, trail signs and finish gates at the base. Downhill is -z.
 import * as THREE from 'three';
-import { fbm, noise2, rng, smoothstep } from './noise.js';
+import { fbm, noise2, rng, smoothstep, ridged } from './noise.js';
 import { tex } from './art.js';
 import { SbxCourse } from './sbxcourse.js';
 import { Mine } from './mine.js';
@@ -13,6 +13,10 @@ export const WORLD = { x0: -390, x1: 820, zTop: 660, zBot: -1490 };   // north o
 // The backcountry: a big wild basin east of the resort, over the boundary ridge (crest at x = crest).
 // Only reachable on a snowmobile (on foot you can't cross the rope on the crest). z0..z1 is the basin's length.
 export const BACKCOUNTRY = { crest: 430, z0: -1250, z1: 10, gate: { x: 430, z: -1185 } };
+// Big mountains out in the backcountry (only there: the resort's terrain is untouched): [x, z, height m, radius m].
+// Bell-shaped with craggy ridges: about twice as wide as tall, so the faces stay snowy (about 37 degrees) with
+// rock only on the steepest ridges; big-mountain lines, and avalanches.
+export const BC_PEAKS = [[655, -960, 220, 360], [705, -620, 250, 390], [640, -330, 170, 300], [720, -120, 200, 330]];
 export const SUMMIT = { x: 50, z: 26 };    // top of the mountain / Summit Express
 export const RIDGE_TOP = { x: -300, z: -612 };
 export const EXPRESS_TOP = { x: 86, z: 26 };    // Summit Express top station, right of the summit
@@ -283,8 +287,23 @@ export class Terrain {
       if (x > 720) { const f = x - 720; basin += 0.2 * f + 0.003 * f * f; }
       const inB = smoothstep(B.z0 - 220, B.z0, z) * (1 - smoothstep(B.z1, B.z1 + 220, z));
       w = basin + (high - basin) * (1 - inB);
+      // the backcountry peaks (kept clear of the boundary ridge and the snowmobile gate)
+      w += this._bcPeaks(x, z) * smoothstep(B.crest + 40, B.crest + 240, x);
     }
     return w;
+  }
+
+  _bcPeaks(x, z) {
+    let h = 0;
+    for (const [px, pz, ph, pr] of BC_PEAKS) {
+      const d2 = ((x - px) ** 2 + (z - pz) ** 2) / (pr * pr);
+      if (d2 > 2.2) continue;
+      const bell = Math.exp(-3 * d2);
+      // ridges and gullies running down from the top, and a rough, rocky summit
+      const crag = 0.86 + 0.28 * ridged(x / 230 + px * 0.01, z / 230 + pz * 0.01, 3);
+      h = Math.max(h, ph * bell * crag);
+    }
+    return h;
   }
 
   // Gullies, launch ridges and cliff bands carved into the natural snow (off the groomed runs).
@@ -876,7 +895,9 @@ totalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * texture2D(lampTex, vBakedUv).r *
         const g = Math.hypot(dx, dz);
         c.copy(snow).lerp(powder, 0.5 + 0.5 * fbm(x / 60, z / 60, 2));
         c.lerp(groomed, this.groom[q] * 0.9);
-        const rk = smoothstep(0.7, 1.15, g) * (1 - this.groom[q]);
+        // (out in the backcountry the big peaks hold snow on steeper faces: rock only on the steepest ridges)
+        const bc = x > BACKCOUNTRY.crest + 40;
+        const rk = smoothstep(bc ? 1.15 : 0.7, bc ? 1.7 : 1.15, g) * (1 - this.groom[q]);
         rky[v] = rk;     // (the rock colour comes from the rock texture in the shader)
         col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
         uv[v * 2] = x / 5; uv[v * 2 + 1] = z / 5;

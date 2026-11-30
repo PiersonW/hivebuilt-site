@@ -1,7 +1,7 @@
 // Game setup and main loop.
 import * as THREE from 'three';
 import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY, SUMMIT } from './terrain.js';
-import { SnowmoFleet, SnowmoRide, SLED_TRICKS } from './snowmo.js';
+import { SnowmoFleet, SnowmoRide, SLED_TRICKS, passengerPose } from './snowmo.js';
 import { setupSky, buildRange, buildLodge } from './scenery.js';
 import { Rider } from './rider.js';
 import { TrickTracker } from './tricks.js';
@@ -404,7 +404,9 @@ lifts.forEach((l, li) => {
 });
 const fleet = new SnowmoFleet(scene, terrain, snowmoSpots);
 const smRide = new SnowmoRide(terrain, rider); smRide.fleet = fleet; smRide.world = WORLD;
-ride.fleet = fleet; ride.mySled = () => smRide.sm; ride.myTrick = () => smRide.trickState();      // friends see (and can take) the snowmobiles we leave around
+ride.fleet = fleet; ride.mySled = () => smRide.sm; ride.myTrick = () => smRide.trickState();
+// the vehicle we're driving (friends riding along sit on it)
+ride.myVehicle = (kind) => kind === 'sm' ? (smRide.active && smRide.sm ? smRide.sm.mesh : null) : (game.mode === 'heli' && heli.group.visible ? heli.group : null);      // friends see (and can take) the snowmobiles we leave around
 const smHintEl = document.createElement('div'); smHintEl.id = 'snowmo-hint'; smHintEl.className = 'hidden'; document.body.appendChild(smHintEl);
 const smLook = { yaw: 0, pitch: 0 };
 let smAcc = 0, smWasBC = false;
@@ -627,6 +629,91 @@ function boardPickup() {
   heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
   sfx.click();
 }
+// ---------- riding along with a friend (they drive: whoever got on first) ----------
+let pass = null;            // { id, kind: 'sm' | 'h', seat, name, last: Vector3, vel: Vector3 }
+function friendRideNear() {
+  if (!ride.active) return null;
+  let best = null, bd = 1e9;
+  for (const f of ride.friends.values()) {
+    if (f.off || !f.snaps.length || f.rd) continue;
+    let p = null, kind = null, r = 0;
+    if (f.onSm) { const v = ride.vehicleOf(f.id, 'sm'); if (v) { p = v.position; kind = 'sm'; r = 3.4; } }
+    else if (f.st === 'heli' && f.heliLanded && f.heli && f.heli.group.visible) { p = f.heli.group.position; kind = 'h'; r = 6; }
+    if (!p) continue;
+    const d = Math.hypot(p.x - rider.pos.x, p.z - rider.pos.z);
+    if (d < r && Math.abs(p.y - rider.pos.y) < 4 && d < bd) { bd = d; best = { f, kind, seat: ride.freeSeat(f.id, kind) }; }
+  }
+  return best;
+}
+function boardFriend(f, kind, seat) {
+  cancelPickup(); setSmHint(null);
+  pass = { id: f.id, kind, seat, name: f.name, last: rider.pos.clone(), vel: new THREE.Vector3(), t: 0 };
+  game.mode = 'passenger';
+  rider.state = kind === 'sm' ? 'sled' : 'heli'; rider.climbing = false; rider.vel.set(0, 0, 0);
+  heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
+  hud.popup(kind === 'sm' ? `🏍️ Riding with ${escapeHtml(f.name)} · ${pressTo('Y', 'G', 'HOP OFF')} to hop off` : `🚁 In ${escapeHtml(f.name)}'s helicopter · ${jumpName()} to jump out`, 0);
+  sfx.click();
+}
+// off again: hop off the snowmobile beside it (carrying its speed), or dive out of the helicopter in the wingsuit
+function leavePassenger(why = null, crash = false) {
+  const p = pass; if (!p) return;
+  pass = null;
+  game.mode = 'run'; hud.show(true);
+  const v = ride.vehicleOf(p.id, p.kind), here = rider.pos.clone(), vel = p.vel.clone();
+  if (p.kind === 'h') {
+    const st = v ? ride.seat('h', v, p.seat) : null, out = st ? st.out : new THREE.Vector3(1, 0, 0);
+    const high = here.y - terrain.heightAt(here.x, here.z) > 8;
+    if (high) {
+      const dir = out.clone().multiplyScalar(14).add(vel.setY(0));
+      sfx.jumpOut(); rider.startFlying(here, Math.atan2(dir.x, -dir.z), Math.min(22, dir.length()));
+    } else { const q = here.clone().addScaledVector(out, 3); q.y = terrain.heightAt(q.x, q.z); rider.reset(q, Math.atan2(out.x, -out.z)); rider.vel.set(0, 0, 0); }
+  } else {
+    rider.endSled();
+    const side = v ? new THREE.Vector3(1, 0, 0).applyQuaternion(v.quaternion).setY(0).normalize() : new THREE.Vector3(1, 0, 0);
+    const q = here.clone().addScaledVector(side, crash ? 0 : 1.1); q.y = terrain.heightAt(q.x, q.z);
+    const hs = Math.hypot(vel.x, vel.z);
+    rider.reset(q, hs > 2 ? Math.atan2(vel.x, -vel.z) : rider.yaw);
+    rider.vel.copy(vel).setY(Math.min(vel.y, 2));
+    if (crash) rider.doCrash(why || 'Thrown off the snowmobile!');
+  }
+  chase.snap(rider); game.holdJump = true;
+  if (why && !crash) hud.popup(why, 0);
+}
+function updatePassenger(dt, inp) {
+  if (inp.menuPressed) { leavePassenger(); showMenu(); return; }
+  const f = ride.friends.get(pass.id), v = ride.vehicleOf(pass.id, pass.kind);
+  // the driver got off, crashed or jumped out: so do you
+  if (!f || f.off || !v) { leavePassenger(pass.kind === 'sm' ? 'The driver got off' : 'The pilot jumped out!'); return; }
+  if (pass.kind === 'sm' && f.st === 'crash') { leavePassenger(`💥 ${f.name} crashed: you're thrown off!`, true); return; }
+  if (pass.kind === 'h' && f.st !== 'heli') { leavePassenger('The pilot jumped out!'); return; }
+  const st = ride.seat(pass.kind, v, pass.seat);
+  // how fast the vehicle is going (for when you get off)
+  if (dt > 0) { const nv = st.pos.clone().sub(pass.last).divideScalar(dt); if (nv.length() < 80) pass.vel.lerp(nv, Math.min(1, dt * 6)); }
+  pass.last.copy(st.pos);
+  rider.pos.copy(st.pos); rider.root.position.copy(st.pos);
+  if (pass.kind === 'sm') { rider.root.quaternion.copy(st.quat); rider.sledPose(passengerPose()); }
+  else { rider.state = 'heli'; rider.yaw = st.yaw; rider.airYaw = st.yaw; rider.updateVisual(dt, {}); }
+  // get off: G / Y / the phone's HOP OFF on a snowmobile; jump out of a helicopter
+  if (pass.kind === 'sm' && (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y))) { leavePassenger(); sfx.click(); return; }
+  if (pass.kind === 'h' && (inp.confirmPressed || inp.taps.has('Space') || inp.padTaps.has(BTN.A))) { leavePassenger(); return; }
+  // camera: behind the snowmobile, or swung round the helicopter (look around as usual)
+  if (pass.kind === 'sm') {
+    const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(v.quaternion).setY(0).normalize();
+    const cp = v.position.clone().addScaledVector(fw, -7.5); cp.y += 3.2; cp.y = Math.max(cp.y, terrain.heightAt(cp.x, cp.z) + 1);
+    camera.position.lerp(cp, 1 - Math.exp(-5 * dt));
+    camera.lookAt(v.position.x + fw.x * 4, v.position.y + 1.2, v.position.z + fw.z * 4);
+  } else {
+    heliCam.yaw -= ((inp.lookX || 0) + (inp.steer || 0)) * 1.4 * dt + (inp.mouseX || 0) * 0.005;
+    heliCam.pitch = Math.max(-0.25, Math.min(1.2, heliCam.pitch - (inp.lookY || 0) * 1.0 * dt + (inp.mouseY || 0) * 0.004));
+    const c = v.position, D = 30;
+    const cp = new THREE.Vector3(c.x + Math.sin(heliCam.yaw) * Math.cos(heliCam.pitch) * D, c.y + Math.sin(heliCam.pitch) * D, c.z + Math.cos(heliCam.yaw) * Math.cos(heliCam.pitch) * D);
+    cp.y = Math.max(cp.y, terrain.heightAt(cp.x, cp.z) + 3);
+    camera.position.lerp(cp, 1 - Math.exp(-6 * dt)); camera.lookAt(c.x, c.y - 4, c.z);
+  }
+  if (Math.abs(camera.fov - 62) > 0.1) { camera.fov = 62; camera.updateProjectionMatrix(); }
+  hud.show(false);
+}
+
 // on foot by a parked snowmobile: hop on; anywhere on the snow: call the helicopter
 function updateSnowmoDoor(inp, dt) {
   if (game.mode !== 'run' || comp || terrain.under) { if (!pickup.on) setSmHint(null); return; }
@@ -638,6 +725,15 @@ function updateSnowmoDoor(inp, dt) {
   if (sm) {
     setSmHint(`🏍️ ${pressTo('Y', 'G', 'HOP ON')} to hop on the snowmobile`, ['HOP ON', 'KeyG']);
     if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) startSnowmo(sm);
+    pickup.holdY = 0;
+    return;
+  }
+  // a friend on their snowmobile, or in their landed helicopter, right here: ride along
+  const lift = rider.state === 'ride' && rider.speed < 10 ? friendRideNear() : null;
+  if (lift) {
+    const what = lift.kind === 'sm' ? `ride with ${escapeHtml(lift.f.name)}` : `climb into ${escapeHtml(lift.f.name)}'s ${lift.f.heli && lift.f.heli.isUfo ? 'UFO' : 'helicopter'}`;
+    setSmHint(lift.seat < 0 ? `${lift.kind === 'sm' ? '🏍️' : '🚁'} ${escapeHtml(lift.f.name)}'s ${lift.kind === 'sm' ? 'snowmobile' : 'helicopter'} is full` : `${lift.kind === 'sm' ? '🏍️' : '🚁'} ${pressTo('Y', 'G', 'RIDE ALONG')} to ${what}`, lift.seat < 0 ? null : ['RIDE ALONG', 'KeyG']);
+    if (lift.seat > 0 && (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y))) boardFriend(lift.f, lift.kind, lift.seat);
     pickup.holdY = 0;
     return;
   }
@@ -741,7 +837,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { lodgeTVs, reel, weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { hud, friendRideNear, boardFriend, passenger: () => pass, heli, lodgeTVs, reel, weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -876,11 +972,70 @@ function startHeli() {
   rider.flip = 0; rider.alignQ.identity();
   heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
 }
+// ---------- flying the helicopter yourself ----------
+const heliText = () => {
+  const pad = input.padName || IS_XBOX, touch = IS_TOUCH && !input.padName, jump = pad ? '<b>A</b>' : touch ? '<b>JUMP</b>' : '<b>Space</b>';
+  if (heli.piloted) return `<div class="heli-title">🕹️ You're flying!</div>` + (pad ? '<b>Left stick</b> fly and turn · <b>RT</b> up · <b>LT</b> down · <b>Y</b> autopilot'
+    : touch ? '<b>Stick</b> fly and turn · <b>UP</b> / <b>DOWN</b> · <b>AUTO</b> autopilot' : '<b>↑ ↓</b> forward / back · <b>← →</b> turn · <b>W</b> up · <b>S</b> down · <b>F</b> autopilot')
+    + (heli.landed ? `<br>🛬 Landed · ${jump} step out · ${pad ? 'RT' : touch ? 'UP' : 'W'} take off` : ` · ${jump} jump out`);
+  const take = pad ? '<b>Y</b>' : touch ? '<b>FLY</b>' : '<b>F</b>';
+  return heli.isUfo ? `<div class="heli-title">🛸 Beamed up!</div>It's taking you up over the peaks. Jump out whenever you like: ${jump} · ${take} fly it yourself`
+    : `<div class="heli-title">🚁 Up over the peaks</div>High enough to wingsuit anywhere on the map. Jump out whenever you like: ${jump} · ${take} fly it yourself`;
+};
+function toggleHeliPilot() {
+  if (!heli.piloted) { heli.piloted = true; heli.terrain = terrain; heli.vy = 0; heli.speed = heli.speed || 0; hud.popup('🕹️ You have the controls', 0); }
+  else {
+    heli.piloted = false;
+    const a = new THREE.Vector3(SUMMIT.x + 260, 0, SUMMIT.z - 60), b = new THREE.Vector3(SUMMIT.x - 260, 0, SUMMIT.z - 60);
+    if (heli.landed) heli.takeOff(a, b, PICKUP_ALT);
+    else { heli.route = [a, b]; heli.altAbs = PICKUP_ALT; heli.leg = 0; heli.lift = null; }
+    hud.popup('🤖 Autopilot', 0);
+  }
+  heliUiText = '';
+  sfx.click();
+}
+let heliUiText = '';
+// landed and stepping out: you're on the snow beside it, and it waits there for you (climb back in as usual)
+function stepOutOfHeli() {
+  const d = heli.door(), out = d.out.clone().setY(0).normalize();
+  const p = d.pos.clone().addScaledVector(out, 3.2); p.y = terrain.heightAt(p.x, p.z);
+  heli.piloted = false;
+  heliUi.classList.add('hidden');
+  rider.reset(p, Math.atan2(out.x, -out.z)); rider.vel.set(0, 0, 0);
+  game.mode = 'run'; hud.show(true); chase.snap(rider);
+  pickup.on = true; pickup.t = 0; pickup.spot.copy(heli.group.position);
+  game.holdJump = true;
+}
+
 function updateHeliMode(dt, inp) {
   if (inp.menuPressed) { showMenu(); return; }
+  // take the controls (F / Y / the phone's FLY button), or hand back to the autopilot
+  if ((inp.taps.has('KeyF') || inp.padTaps.has(BTN.Y)) && heli.rise >= 1) toggleHeliPilot();
+  const kk = (c) => input.keys.has(c);
+  if (heli.piloted) {
+    const sy = inp.stickY || 0;
+    heli.ctl.fwd = Math.abs(sy) > 0.15 ? -sy : (kk('ArrowUp') || (IS_TOUCH && inp.up) ? 1 : 0) - (kk('ArrowDown') || (IS_TOUCH && inp.down) ? 1 : 0);
+    heli.ctl.turn = inp.steer || 0;
+    heli.ctl.lift = Math.max(-1, Math.min(1, (kk('KeyW') ? 1 : 0) - (kk('KeyS') ? 1 : 0) + (inp.rt || 0) - (inp.lt || 0)));
+  }
+  const ht = heliText(); if (ht !== heliUiText) { heliUiText = ht; heliUi.innerHTML = ht; }
   const d = heli.door();
   rider.pos.copy(d.pos); rider.yaw = Math.atan2(d.out.x, -d.out.z); rider.airYaw = rider.yaw;
   rider.updateVisual(dt, {});
+  // flying it: a chase camera behind and above it (the mouse / right stick still look around)
+  if (heli.piloted) {
+    heliCam.yaw -= (inp.lookX || 0) * 1.4 * dt + (inp.mouseX || 0) * 0.005;
+    heliCam.yaw *= 1 - Math.min(1, dt * ((inp.lookX || inp.mouseX) ? 0 : 1.5));
+    const c = heli.group.position, a = heli.yaw + Math.PI + heliCam.yaw;
+    const cp = new THREE.Vector3(c.x + Math.sin(a) * 22, c.y + 8, c.z - Math.cos(a) * 22);
+    cp.y = Math.max(cp.y, terrain.heightAt(cp.x, cp.z) + 3);
+    camera.position.lerp(cp, 1 - Math.exp(-4 * dt));
+    camera.lookAt(c.x + Math.sin(heli.yaw) * 14, c.y, c.z - Math.cos(heli.yaw) * 14);
+    if (Math.abs(camera.fov - 62) > 0.1) { camera.fov = 62; camera.updateProjectionMatrix(); }
+    if (inp.confirmPressed || inp.taps.has('Space') || inp.padTaps.has(BTN.A)) {
+      if (heli.landed) { stepOutOfHeli(); return; }
+    } else return;
+  }
   // camera: well out from the helicopter so you see all of it and the mountain; arrows / right stick / mouse look around
   const k = (c) => input.keys.has(c);
   const lx = (k('ArrowRight') ? 1 : 0) - (k('ArrowLeft') ? 1 : 0) + (inp.lookX || 0) + (inp.steer && !k('ArrowLeft') && !k('ArrowRight') ? inp.steer : 0);
@@ -2445,6 +2600,8 @@ function tick(dt, now) {
     updateSled(dt, inp);
   } else if (game.mode === 'snowmo') {
     updateSnowmo(dt, inp);
+  } else if (game.mode === 'passenger') {
+    updatePassenger(dt, inp);
   } else if (game.mode === 'online') {
     updateOnline(dt, inp);
   } else if (game.mode === 'run') {
@@ -2620,7 +2777,11 @@ function tick(dt, now) {
   clockT -= dt; if (clockT <= 0) { clockT = 0.5; const wi = weather.label().split(' ')[0], dl = dayNight.label(); const t = weather.kind === 'sunny' ? dl : dayNight.L > 0.8 ? dl.replace(/^\S+/, wi) : `${dl} · ${wi}`; if (clockEl.textContent !== t) { clockEl.textContent = t; clockEl.title = weather.label(); } }
   updateCreatures(dt);
   lodgeTVs.update(dt, (game.mode === 'shop' || game.mode === 'lodge') && lodge.inside);
-  ride.send(dt, rider, game.mode, racerName(), game.score);
+  ride.send(dt, rider, game.mode, racerName(), game.score, {
+    rd: pass ? [pass.id, pass.kind, pass.seat] : undefined,
+    // our helicopter, while we're in it or it's coming for / waiting for us (friends see it and can climb in)
+    hv: heli.group.visible && !heli.leaving && (game.mode === 'heli' || pickup.on) ? (() => { const p = heli.group.position, q = heli.group.quaternion; return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3), heli.isUfo ? 1 : 0, heli.landed ? 1 : 0]; })() : undefined,
+  });
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);
   ride.updateCrown(dt, rider);
@@ -2640,8 +2801,8 @@ function tick(dt, now) {
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setNames(ride.active && !open && m !== 'menu', ride.showNames);
-    touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : m === 'shop' && !counterOpen ? shopAct : null);
-    touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : m === 'sled' && sledView !== 'result' ? 'sled' : 'off');
+    touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : m === 'shop' && !counterOpen ? shopAct : m === 'heli' && heli.rise >= 1 ? [heli.piloted ? 'AUTO' : 'FLY', 'KeyF'] : m === 'passenger' && pass && pass.kind === 'sm' ? ['HOP OFF', 'KeyG'] : null);
+    touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? (heli.piloted ? 'pilot' : 'heli') : m === 'passenger' ? (pass && pass.kind === 'h' ? 'heli' : 'ride') : m === 'lift' ? 'lift' : m === 'sled' && sledView !== 'result' ? 'sled' : 'off');
     document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }
   rideEvents(dt);

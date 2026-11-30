@@ -63,7 +63,8 @@ export class Creatures {
       geo.computeBoundingBox(); const b = geo.boundingBox;
       geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);    // feet on y = 0, centred
       geo.computeBoundingBox();
-      return [f, { geo, mat: mesh.material, h: geo.boundingBox.max.y }];
+      const h = geo.boundingBox.max.y;
+      return [f, { geo, mat: mesh.material, h, legs: legInfo(geo, h, f === 'yeti') }];
     }).catch((e) => { console.warn('creature model failed to load', f, e); return [f, null]; })))
       .then((list) => { this.models = Object.fromEntries(list); this._populate(); });
   }
@@ -71,9 +72,34 @@ export class Creatures {
   _mesh(kind) {
     const K = KINDS[kind], m = this.models[K.file];
     if (!m) return null;
-    const o = new THREE.Mesh(m.geo, m.mat), s = K.h / m.h;
+    // each animal gets its own copy of the material (same textures) so its legs can swing to its own step
+    const L = m.legs, U = { uPhase: { value: 0 }, uAmp: { value: 0 }, uTop: { value: L.top }, uSplit: { value: L.split },
+      uZF: { value: L.zf }, uZB: { value: L.zb }, uBiped: { value: L.biped ? 1 : 0 } };
+    const mat = m.mat.clone();
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform float uPhase, uAmp, uTop, uSplit, uZF, uZB, uBiped;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+// legs: everything below the belly swings from the hip, diagonal pairs together (a trot); the swing fades in
+// just below the body so the hips bend instead of tearing
+if (transformed.y < uTop && uAmp > 0.001) {
+  float left = transformed.x > 0.0 ? 1.0 : -1.0;
+  float front = uBiped > 0.5 ? 1.0 : (transformed.z > uSplit ? 1.0 : -1.0);
+  float off = (left * front > 0.0) ? 0.0 : 3.14159;
+  float w = smoothstep(uTop, uTop * 0.7, transformed.y);
+  float a = uAmp * sin(uPhase + off) * w;
+  float pz = uBiped > 0.5 ? 0.0 : (front > 0.0 ? uZF : uZB);
+  vec2 d = vec2(transformed.z - pz, transformed.y - uTop);
+  float c = cos(a), s = sin(a);
+  transformed.z = pz + d.x * c - d.y * s;
+  transformed.y = uTop + d.x * s + d.y * c;
+}`);
+    };
+    mat.customProgramCacheKey = () => 'creature-legs';
+    const o = new THREE.Mesh(m.geo, mat), s = K.h / m.h;
     o.scale.setScalar(s); o.castShadow = !this.low;
     const g = new THREE.Group(); g.add(o); this.group.add(g);
+    g.userData.legs = U;
     return g;
   }
 
@@ -177,10 +203,15 @@ export class Creatures {
     }
     a.pos.set(nx, this.T.terrainHeight(nx, nz), nz);
     // walking / running: a bob and a sway (the models don't have legs that move); grazing: head a little down
-    a.phase += dt * (0.6 + a.speed * (a.speed > 5 ? 0.55 : 1.8));
-    const gait = Math.min(1, a.speed / 1.5), bob = Math.abs(Math.sin(a.phase)) * (a.speed > 5 ? 0.14 : 0.04) * gait * a.K.h;
-    const pitch = (a.speed > 5 ? 0.09 : 0.03) * Math.sin(a.phase * 2) * gait + (a.state === 'graze' ? 0.07 : 0);
-    const roll = 0.03 * Math.sin(a.phase) * gait;
+    // one leg cycle per stride (longer strides running), the legs swing further the faster it goes, and the body
+    // only rises a little with each step (it used to bounce along like a toy)
+    const run = a.speed > 5, stride = a.K.h * (run ? 1.7 : 0.8);
+    a.phase += dt * 2 * Math.PI * a.speed / stride;
+    const gait = Math.min(1, a.speed / 1.2);
+    const U = a.g.userData.legs; if (U) { U.uPhase.value = a.phase; U.uAmp.value = gait * (run ? 0.55 : 0.32); }
+    const bob = Math.abs(Math.sin(a.phase)) * (run ? 0.035 : 0.01) * gait * a.K.h;
+    const pitch = (run ? 0.035 : 0.01) * Math.sin(a.phase * 2) * gait + (a.state === 'graze' ? 0.07 : 0);
+    const roll = 0.012 * Math.sin(a.phase) * gait;
     const n = this.T.normalAt(nx, nz, new THREE.Vector3()).lerp(UP, 0.4).normalize();
     a.q.setFromUnitVectors(UP, n)
       .multiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.PI - a.yaw))      // (the models face +z)
@@ -229,6 +260,29 @@ export class Creatures {
     if (!a) return;
     this.group.remove(a.g); this.animals.splice(this.animals.indexOf(a), 1);
   }
+}
+
+// Where a model's legs are (it's a still mesh: the shader swings them): the belly height they hang from, where
+// front and back feet split, and the front and back hip positions. Found from the vertices: the feet are the
+// bottom 8%, split at the widest gap between them; the belly is where the space between them fills in.
+function legInfo(geo, h, biped) {
+  const p = geo.attributes.position, n = p.count;
+  if (biped) return { top: 0.42 * h, split: 0, zf: 0, zb: 0, biped: true };
+  const zs = [];
+  for (let i = 0; i < n; i++) if (p.getY(i) < 0.08 * h) zs.push(p.getZ(i));
+  zs.sort((a, b) => a - b);
+  let gap = 0, gi = 1;
+  for (let i = 1; i < zs.length; i++) if (zs[i] - zs[i - 1] > gap) { gap = zs[i] - zs[i - 1]; gi = i; }
+  const split = zs.length > 1 ? (zs[gi] + zs[gi - 1]) / 2 : 0;
+  let top = 0.35 * h;
+  for (let b = 2; b < 60; b++) {
+    const y0 = b * h / 60, y1 = (b + 1) * h / 60; let cnt = 0;
+    for (let i = 0; i < n; i++) { const y = p.getY(i); if (y >= y0 && y < y1 && Math.abs(p.getZ(i) - split) < gap * 0.25) cnt++; }
+    if (cnt > 10) { top = (y0 + y1) / 2; break; }
+  }
+  const fr = zs.filter(z => z > split), bk = zs.filter(z => z <= split);
+  const avg = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  return { top, split, zf: avg(fr), zb: avg(bk), biped: false };
 }
 
 function turn(yaw, want, rate, dt) { const d = wrap(want - yaw); return yaw + Math.max(-rate * dt, Math.min(rate * dt, d)); }

@@ -14,11 +14,13 @@ export const IS_TOUCH = (() => {
 
 const BUTTONS = [
   // id, label, key, modes it shows in
-  ['jump', 'JUMP', 'Space', ['run', 'heli', 'lift', 'snowmo', 'sled']],
+  ['jump', 'JUMP', 'Space', ['run', 'heli', 'lift', 'snowmo', 'sled', 'pilot']],
   ['grab', 'GRAB', 'KeyA', ['run', 'snowmo']],
   ['grind', 'GRIND', 'KeyE', ['run']],
   ['brake', 'BRAKE', 'ShiftLeft', ['run', 'sled']],
   ['manual', 'MANUAL', 'KeyQ', ['run']],
+  ['hup', 'UP', 'KeyW', ['pilot']],
+  ['hdown', 'DOWN', 'KeyS', ['pilot']],
 ];
 
 export class TouchControls {
@@ -100,7 +102,7 @@ export class TouchControls {
     // the one extra button that shows when there's something to do here (hop on / off a snowmobile, climb in, call the helicopter)
     this.act = el.querySelector('#t-act'); this.actCode = null;
     this.act.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.actCode) return; this.act.classList.add('down'); this.input.keys.add(this.actCode); this.input.tapped.add(this.actCode); });
-    const actUp = (e) => { e.preventDefault(); this.act.classList.remove('down'); for (const k of ['KeyG', 'KeyK', 'Enter']) this.input.keys.delete(k); };
+    const actUp = (e) => { e.preventDefault(); this.act.classList.remove('down'); for (const k of ['KeyG', 'KeyK', 'Enter', 'KeyF']) this.input.keys.delete(k); };
     this.act.addEventListener('pointerup', actUp); this.act.addEventListener('pointercancel', actUp);
     this.act.addEventListener('contextmenu', (e) => e.preventDefault());
     this.btns = Object.fromEntries(BUTTONS.map(([id, , , modes]) => [id, { el: el.querySelector(`#t-${id}`), modes }]));
@@ -118,7 +120,7 @@ export class TouchControls {
     this.btns.jump.el.textContent = mode === 'lift' ? 'JUMP OFF' : mode === 'snowmo' ? 'HOP' : mode === 'sled' ? 'PUSH' : 'JUMP';
     this.btns.grab.el.textContent = mode === 'snowmo' ? 'TRICK' : 'GRAB';
     // leaving a screen: let go of everything
-    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape', 'KeyG', 'KeyK', 'KeyN', 'KeyQ']) this.input.keys.delete(k);
+    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape', 'KeyG', 'KeyK', 'KeyN', 'KeyQ', 'KeyW', 'KeyS', 'KeyF']) this.input.keys.delete(k);
     this.input.touchSteer = 0; this.input.touchY = 0; this.input.touchLookX = 0; this.input.touchLookY = 0;
   }
 

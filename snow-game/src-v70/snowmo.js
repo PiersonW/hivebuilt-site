@@ -190,6 +190,13 @@ export function seatPose(ln = 0, st = 0, sp = 0) {
   };
 }
 
+// Riding on the back behind the driver: the same seat, hands resting on the knees instead of on the bars.
+export function passengerPose() {
+  const p = seatPose(0, 0, 0);
+  p.hands = [V(-0.26, 0.95, 0.22), V(0.26, 0.95, 0.22)];
+  return p;
+}
+
 // Snowmobile tricks in the air: four body tricks (held on the grab buttons) plus flips and spins.
 //   Superman: hands on the bars, body and legs stretched out flat behind the sled
 //   Nac-Nac: one leg swung back over the seat to the other side

@@ -4,9 +4,10 @@
 // with their name floating above their head.
 import * as THREE from 'three';
 import { Rider } from './rider.js';
-import { makeSnowmobile, seatPose, trickPose } from './snowmo.js';
+import { makeSnowmobile, seatPose, trickPose, passengerPose } from './snowmo.js';
 import { useSnowmoModel } from './snowmomodel.js';
 import { applyLook, charOf, cssColor } from './characters.js';
+import { Helicopter } from './heli.js';
 
 const SEND_HZ = 12, DELAY = 0.18;
 const TAG_TIME = 180, TAG_RANGE = 2.3, NO_TAGBACK = 3;   // a 3-minute round; touch within 2.3 m; no tag-backs for 3 s
@@ -27,6 +28,7 @@ export class RideTogether {
     this.crown = makeCrown(); this.crown.visible = false; scene.add(this.crown);
     this.fleet = null;             // the parked snowmobiles (shared: see SnowmoFleet.moved)
     this.mySled = () => null;      // the one we're riding, if any
+    this.myVehicle = () => null;   // (kind 'sm' | 'h') -> our own snowmobile or helicopter group while we're driving it
     this.pkT = 0;
     net.on = (event, m) => {
       if (event === 'rs') this._receive(m);
@@ -92,6 +94,7 @@ export class RideTogether {
     if (!f) return;
     this._releaseSled(f);
     if (f.sm) { f.sm.visible = false; this.scene.remove(f.sm); }
+    if (f.heli) f.heli.hideRemote();
     f.rider.root.visible = false; this.scene.remove(f.rider.root);
     this.friends.delete(id);
   }
@@ -173,12 +176,13 @@ export class RideTogether {
   hitFriend(f, nx, nz, name, k) { this.net.send('shove', { to: f.id, n: name, nx, nz, k }); }
 
   // every frame: send our own rider (when we're out on the mountain)
-  send(dt, rider, mode, name, score = 0) {
+  // extra: { rd: [driver id, 'sm' | 'h', seat] while riding along, hv: our helicopter [x,y,z, qx,qy,qz,qw, ufo, landed] }
+  send(dt, rider, mode, name, score = 0, extra = {}) {
     if (!this.active) return;
     this.sendT += dt;
     if (this.sendT < 1 / SEND_HZ) return;
     this.sendT = 0;
-    const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli' || mode === 'snowmo';
+    const out = mode === 'run' || mode === 'lift' || mode === 'liftwait' || mode === 'heli' || mode === 'snowmo' || mode === 'passenger';
     // where the snowmobiles we've moved are parked (twice a second)
     let pk; if ((this.pkT += 1) >= 6 && this.fleet) { this.pkT = 0; pk = this.fleet.snapshot(); if (!pk.length) pk = undefined; }
     const mine = mode === 'snowmo' ? this.mySled() : null;
@@ -190,7 +194,8 @@ export class RideTogether {
     const p = rider.root.position, q = rider.root.quaternion;
     this.net.send('rs', { id: this.net.id, n: name, p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)],
       s: Math.max(0, STATES.indexOf(mode === 'snowmo' ? 'snowmo' : rider.state)), sc, sm: mine ? mine.id : undefined, tp, pk, c: +rider.crouch.toFixed(2), l: +rider.lean.toFixed(2), k: rider.sport === 'ski' ? 1 : 0, ch: rider.chute ? 1 : 0, g: rider.regular ? 1 : 0, tg,
-      v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined });
+      v: rider.shoveT > 0.2 && rider.shoveDir ? [+rider.shoveDir.x.toFixed(2), +rider.shoveDir.z.toFixed(2)] : undefined,
+      rd: extra.rd, hv: extra.hv });
   }
 
   _receive(m) {
@@ -200,9 +205,10 @@ export class RideTogether {
     if (m.v && !(f.rider.shoveT > 0.05)) { f.rider.shoveT = 0.35; f.rider.shoveDir = new THREE.Vector3(m.v[0], 0, m.v[1]); }
     f.score = m.off ? 0 : (m.sc || 0);
     if (m.pk && this.fleet) this.fleet.apply(m.pk);
-    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; this._releaseSled(f); return; }
+    if (m.off) { f.off = true; f.rider.root.visible = false; f.snaps.length = 0; if (f.sm) f.sm.visible = false; if (f.heli) f.heli.hideRemote(); this._releaseSled(f); return; }
     f.off = false;
-    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', sm: m.sm, tp: m.tp, c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g });
+    f.snaps.push({ t: performance.now() / 1000, p: new THREE.Vector3(...m.p), q: new THREE.Quaternion(...m.q), st: STATES[m.s] || 'ride', sm: m.sm, tp: m.tp, c: m.c, l: m.l, ski: m.k, chute: m.ch, reg: m.g, rd: m.rd, hv: m.hv });
+    f.st = STATES[m.s] || 'ride'; f.rd = m.rd || null;
     if (f.snaps.length > 30) f.snaps.shift();
   }
 
@@ -216,6 +222,27 @@ export class RideTogether {
       while (i > 0 && S[i - 1].t > at) i--;
       const b = S[i], a = S[Math.max(0, i - 1)], u = b.t > a.t ? Math.max(0, Math.min(1.2, (at - a.t) / (b.t - a.t))) : 1;
       const r = f.rider;
+      // their helicopter (sent while they're in it, or it's coming for them / waiting for them)
+      if (b.hv) {
+        if (!f.heli) f.heli = new Helicopter(this.scene);
+        const A = a.hv || b.hv, B = b.hv, k = Math.min(1, u);
+        this._hp = this._hp || new THREE.Vector3(); this._hq = this._hq || new THREE.Quaternion(); this._hq2 = this._hq2 || new THREE.Quaternion();
+        this._hp.set(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k);
+        this._hq.set(A[3], A[4], A[5], A[6]).slerp(this._hq2.set(B[3], B[4], B[5], B[6]), k);
+        f.heli.showRemote(this._hp, this._hq, !!B[7], dt, this.T);
+        f.heliLanded = !!B[8];
+      } else if (f.heli && f.heli.group.visible) { f.heli.hideRemote(); f.heliLanded = false; }
+      // riding along on someone's snowmobile or in their helicopter: sit in the seat as this game sees that vehicle
+      if (b.rd) {
+        const v = this.vehicleOf(b.rd[0], b.rd[1]);
+        if (v) {
+          const st = this.seat(b.rd[1], v, b.rd[2]);
+          r.root.visible = true; r.root.position.copy(st.pos); r.pos.copy(st.pos);
+          if (b.rd[1] === 'sm') { r.root.quaternion.copy(st.quat); r.sledPose(passengerPose()); f.onSm = false; }
+          else { if (f.onSm) { f.onSm = false; r.endSled(); } r.state = 'heli'; r.yaw = st.yaw; r.airYaw = st.yaw; r.updateVisual(dt, {}); }
+          continue;
+        }
+      }
       if ((b.ski === 1) !== (r.sport === 'ski')) r.setSport(b.ski ? 'ski' : 'board');
       if (!!b.reg !== r.regular) r.setStance(!!b.reg);
       r.root.position.lerpVectors(a.p, b.p, u); r.root.quaternion.slerpQuaternions(a.q, b.q, Math.min(1, u));
@@ -240,6 +267,41 @@ export class RideTogether {
       r.renderRemote(dt, { chute: !!b.chute });
     }
   }
+
+  // ---------- riding along ----------
+  // the vehicle someone is driving, as this game draws it (id = our own id: ours)
+  vehicleOf(id, kind) {
+    if (id === this.net.id) return this.myVehicle(kind);
+    const f = this.friends.get(id);
+    if (!f || f.off) return null;
+    if (kind === 'sm') return f.onSm ? ((f.smRef && f.smRef.mesh) || f.sm || null) : null;
+    return f.heli && f.heli.group.visible ? f.heli.group : null;
+  }
+  // a passenger seat on it: snowmobile seats 1-2 behind the driver; helicopter seats 1-3 in the doorways.
+  // -> { pos, quat (snowmobile), yaw (facing out of a helicopter door) }
+  seat(kind, obj, n) {
+    obj.updateMatrixWorld();
+    if (kind === 'sm') {
+      const pos = obj.localToWorld(new THREE.Vector3(0, n > 1 ? 0.16 : 0.05, n > 1 ? 1.35 : 0.72));
+      return { pos, quat: obj.getWorldQuaternion(new THREE.Quaternion()), yaw: 0 };
+    }
+    const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()));
+    const yaw = Math.atan2(fw.x, -fw.z), right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+    const drv = right.z < 0 ? 1 : -1;                       // (the driver sits in the downhill door, see Helicopter.door)
+    const side = n === 2 ? drv : -drv, fz = n === 1 ? 0.2 : -1.1;
+    const pos = obj.localToWorld(new THREE.Vector3(side * 1.35, -1.75, fz));
+    const out = right.clone().multiplyScalar(side);
+    return { pos, yaw: Math.atan2(out.x, -out.z), out, quat: null };
+  }
+  // the first free passenger seat on someone's vehicle (-1: full)
+  freeSeat(id, kind) {
+    const max = kind === 'sm' ? 2 : 3, taken = new Set();
+    for (const f of this.friends.values()) if (!f.off && f.rd && f.rd[0] === id && f.rd[1] === kind) taken.add(f.rd[2]);
+    for (let n = 1; n <= max; n++) if (!taken.has(n)) return n;
+    return -1;
+  }
+  // how many friends are riding along with us right now
+  passengers() { let n = 0; for (const f of this.friends.values()) if (!f.off && f.rd && f.rd[0] === this.net.id) n++; return n; }
 
   // a friend is riding parked snowmobile `id`: it's theirs until they get off
   _takeSled(f, id) {

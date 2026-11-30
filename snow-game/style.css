@@ -244,6 +244,8 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #t-grind { right: 92px; bottom: 92px; width: 70px; height: 70px; }
 #t-brake { right: 8px; bottom: 112px; width: 70px; height: 70px; }
 #t-manual { right: 190px; bottom: 30px; width: 64px; height: 64px; font-size: 11px; }
+#t-hup { right: 8px; bottom: 112px; width: 70px; height: 70px; }
+#t-hdown { right: 108px; bottom: 6px; width: 70px; height: 70px; }
 #t-act { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 206px); width: auto; height: 52px; padding: 0 20px; border-radius: 26px; font-size: 15px; background: rgba(230, 110, 40, 0.8); border-color: #fff; }
 #t-act.hidden { display: none; }
 #t-menu { left: max(10px, env(safe-area-inset-left)); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }
