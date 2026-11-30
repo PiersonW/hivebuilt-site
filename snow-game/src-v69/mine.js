@@ -25,8 +25,13 @@ const PIT = 16;             // how deep the open shafts go
 const BED = 0.35;           // rock bed under the ice
 const OPEN_WALL = 3.4;      // timber walls of the open cutting
 const NT = 16;              // torches lit at once
-const NCUT = 8;             // junction cut-outs
+const NCUT = 10;            // junction cut-outs
 const RIDER_TOP = 1.75;
+// The Ice Cave: drop into the first shaft and, instead of a dead end, a natural cave runs out of the bottom of it,
+// winds down under the backside bowl (one big cavern on the way) and comes out on the slope just beside and below
+// the Long Jump landing. No rails, timber or torches: glowing blue crystals light it. [x, z] after the shaft.
+const CAVE_PTS = [[188, 112], [204, 210], [226, 300], [248, 380], [262, 450], [268, 505]];
+const CAVE_ZONES = [[0.38, 0.5, 9.5, 11, false]];      // the cavern (fractions of its length)
 
 // Main tunnel centre line (x, z). The first points are the cutting (straight, heading downhill into the
 // slope), then a hairpin back under the mountain, under the summit, along the west side of the bowl, and
@@ -157,6 +162,7 @@ export class Mine {
     for (const [s, w] of MAIN_GAPS) main.gaps.push({ s, w, lip: 1.0, ramp: 7 });
     this._mainFloor();
     for (const b of BRANCHES) this.corr.push(this._branch(b));
+    this.cave = this._cave(); this.corr.push(this.cave);
     this._grid();
     this._solids();
     this.relics = RELICS.map(r => {
@@ -225,6 +231,40 @@ export class Mine {
     c.base = base;
     // keep the overlap with the main tunnel as the main tunnel (its roof is higher, so the branch roof is cut away there)
     c.joins = [{ s0: 0, s1: 30 }, { s0: c.L - 30, s1: c.L }];
+    return c;
+  }
+
+  // The Ice Cave (see CAVE_PTS): from the bottom of the first shaft, through its north-east wall, down to the bowl.
+  _cave() {
+    const m = this.main, g = m.gaps[0], sm = g.s + g.w / 2, T = this.T;
+    const [ax, az] = m.point(sm, m.hw(sm) - 1.5);          // in the shaft, by the wall it leaves through
+    const c = new Corridor(3, 'The Ice Cave', [[ax, az], ...CAVE_PTS], { hw: 4.6, H: 7 });
+    c.cave = true; g.cave = c;                              // (falling into this shaft takes you into the cave)
+    c.zones = CAVE_ZONES.map(([a, e, hw, H, pil]) => [a * c.L, e * c.L, hw, H, pil]);
+    // floor: from the shaft bottom, a steady descent that keeps a good roof of rock overhead, easing up to meet the
+    // snow at the far end (where it opens out)
+    const n = c.n, S = new Float32Array(n), f0 = m.nominal(sm) - PIT;
+    for (let i = 0; i < n; i++) S[i] = T.terrainHeight(c.x[i], c.z[i]);
+    const fE = S[n - 1], L = c.L;
+    for (let i = 0; i < n; i++) {
+      const s = i * c.ds, lin = f0 + (fE - f0) * s / L;
+      const cover = (c.H(s) + 4) * (1 - smoothstep(L - 26, L - 2, s));
+      c.f[i] = Math.min(lin, S[i] - cover);
+    }
+    // smooth it (a few passes), never above the rock cover, and start exactly at the shaft bottom
+    for (let pass = 0; pass < 6; pass++) {
+      const f = Float32Array.from(c.f);
+      for (let i = 1; i < n - 1; i++) { let sum = 0, k = 0; for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { sum += f[j]; k++; } c.f[i] = sum / k; }
+      // (never above the snow, so it meets the slope flush where it comes out, even where the slope dips)
+      for (let i = 0; i < n; i++) { const s = i * c.ds; c.f[i] = Math.min(c.f[i], S[i] - (c.H(s) + 2) * (1 - smoothstep(L - 26, L - 2, s)), S[i] - 0.4); }
+      c.f[0] = f0; c.f[n - 1] = Math.min(fE, S[n - 1] - 0.4);
+    }
+    // where it opens out (no rock left over the roof) near the far end
+    let i1 = n - 1; while (i1 > n / 2 && S[i1] - c.f[i1] - c.H(i1 * c.ds) - 1.2 < 0) i1--;
+    c.sIn = -100; c.sOut = Math.min(L - 6, i1 * c.ds);
+    c.sky = (s) => c.open(s) ? 1 : Math.exp(-(c.sOut - s) / 9);   // daylight in from the far end only
+    // where it leaves the shaft: cut the shaft wall (see _cutters)
+    c.joins = [{ s0: 0, s1: 30 }];
     return c;
   }
 
@@ -347,6 +387,20 @@ export class Mine {
   collide(r) {
     const p = r.pos, near = this._near(p.x, p.z);
     if (!near.length) return;
+    // down in the Ice Cave's shaft: its end walls are solid all the way down (only the cave opening leads on)
+    const cg = this.cave && this.main.gaps.find(g => g.cave);
+    if (cg) {
+      const q = near.find(x => x.c === this.main);
+      if (q && q.s > cg.s - 1 && q.s < cg.s + cg.w + 1 && p.y < this.main.nominal(q.s) - 3) {
+        const [tx, tz] = this.main.dir(q.s), lo = cg.s + 0.5, hi = cg.s + cg.w - 0.5;
+        const d = q.s < lo ? lo - q.s : q.s > hi ? hi - q.s : 0;
+        if (d) {
+          p.x += tx * d; p.z += tz * d;
+          const va = r.vel.x * tx + r.vel.z * tz;
+          if (va * d < 0) { r.vel.x -= tx * va * 1.3; r.vel.z -= tz * va * 1.3; }
+        }
+      }
+    }
     // inside any corridor? (where two overlap, the union counts)
     let host = null, hk = Infinity;
     for (const q of near) {
@@ -373,7 +427,9 @@ export class Mine {
     }
     // fell into a shaft
     const g = c.pitAt(s);
-    if (g && p.y < c.nominal(s) - 2.5) {
+    if (g && g.cave && p.y < c.nominal(s) - 2.5 && !g.caveSaid) { g.caveSaid = true; this.events.push({ type: 'cave' }); }
+    if (g && g.cave && p.y > c.nominal(s) - 1) g.caveSaid = false;      // (say it again next time you drop in)
+    if (g && !g.cave && p.y < c.nominal(s) - 2.5) {
       r.doCrash('Fell down a mine shaft!');
       const back = Math.max(c === this.main ? c.sIn + 10 : 4, g.s - 55);
       const [bx, bz] = c.point(back), [dx, dz] = c.dir(back);
@@ -460,7 +516,7 @@ export class Mine {
       T.H[k] += (want - T.H[k]) * w;
     }
     // the way out: a short cutting down to the bowl floor
-    for (const [s0, s1] of [[c.sOut - 4, c.L]]) {
+    for (const [c, s0, s1] of [[this.main, this.main.sOut - 4, this.main.L], ...(this.cave ? [[this.cave, this.cave.sOut - 4, this.cave.L]] : [])]) {
       for (let s = s0; s <= s1; s += 1) {
         const [px, pz] = c.point(s), hw = c.hw(s), f = c.nominal(s);
         const R2 = hw + 22;
@@ -470,7 +526,8 @@ export class Mine {
           const x = T.x0 + i * 3, z = T.z0 - j * 3, q = this._project(c, x, z, Math.round(s / c.ds));
           if (Math.abs(q.s - s) > 0.6 || q.beyond || q.s < 0.3 || q.s > c.L - 0.3) continue;
           const a = Math.abs(q.lat), ends = smoothstep(0, 8, Math.min(q.s, c.L - q.s));    // (meets the snow smoothly at the end)
-          const want = a <= hw + 0.6 ? f - 1.4 * ends : f + Math.min(OPEN_WALL - 0.3, T.H[j * W + i] - f) * ends + (a - hw - 0.6) * 1.6;
+          const dip = c.cave ? 0 : 1.4;     // (the cave: the snow is its floor out here, so no step down)
+          const want = a <= hw + 0.6 ? f - dip * ends : f + Math.min(OPEN_WALL - 0.3, T.H[j * W + i] - f) * ends + (a - hw - 0.6) * 1.6;
           const k = j * W + i;
           if (want < T.H[k]) T.H[k] = want;
           if (a < hw + 6) T.groom[k] = 1;
@@ -548,6 +605,7 @@ export class Mine {
         const [ax, az] = c.point(s0), [bx, bz] = c.point(s1);
         let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
         add([ax, az], c.nominal(s0), dx, dz, l, (c.nominal(s0) - c.nominal(s1)) / l, c.hw(s1) - 0.3, c.H(s1) - 0.3, c.wallH(s1) - 0.15, m.id, false);
+        if (c.cave) continue;      // (the cave leaves from the bottom of a shaft: only the shaft wall needs cutting)
         // the side passage's walls, floor and ice inside the main tunnel
         const ms = this._project(m, ax, az).s, ma = ms - 30, mb = ms + 30;
         const [mx0, mz0] = m.point(ma), [mx1, mz1] = m.point(mb);
@@ -578,6 +636,7 @@ export class Mine {
     for (let i = 0; i < c.n; i++) ss.push(i * c.ds);
     for (const g of c.gaps) ss.push(g.s - 0.02, g.s + 0.02, g.s + g.w - 0.02, g.s + g.w + 0.02);
     if (c.sIn > 0) ss.push(c.sIn - 0.01, c.sIn + 0.01, c.sOut - 0.01, c.sOut + 0.01);
+    if (c.cave) ss.push(c.sOut - 0.01, c.sOut + 0.01);
     ss.sort((a, b) => a - b);
     const NFL = 6, NWL = 6, NAR = 14;
     let prevClosed = null, prevOpen = null;
@@ -586,6 +645,7 @@ export class Mine {
       const [px, pz] = c.point(s), [tx, tz] = c.dir(s), nx = -tz, nz = tx;
       const hw = c.hw(s), H = c.H(s), wh = c.wallH(s), f = c.nominal(s), pit = c.pitAt(s);
       const bed = pit ? -PIT - 0.5 : -BED, sky = c.sky(s), open = c.open(s);
+      if (c.cave && open) continue;                        // (the cave just ends at its mouth: no walls out on the slope)
       const ring = [];
       // profile points (v across, w up, kind: 0 floor, 1 wall, 2 roof)
       const prof = [];
@@ -605,7 +665,7 @@ export class Mine {
         // rough rock: push the walls and roof outward a little (never inward, so you never clip them)
         let vv = v, ww = w;
         if (kind === 1 || kind === 2) {
-          const n = Math.max(0, 0.25 + 0.55 * fbm(s / 5 + k * 0.37, k * 0.9 + c.id * 7, 3)) + (kind === 2 ? 0.25 : 0);
+          const n = Math.max(0, 0.25 + 0.55 * fbm(s / 5 + k * 0.37, k * 0.9 + c.id * 7, 3)) + (kind === 2 ? 0.25 : 0) + (c.cave ? 0.9 * Math.max(0, fbm(s / 9 + k * 0.21, k * 0.6 + 40, 3)) : 0);
           const ox = kind === 1 ? Math.sign(v) : v / hw, oy = kind === 1 ? 0 : (w - wh) / (H - wh);
           const ol = Math.hypot(ox, oy) || 1;
           vv += ox / ol * n; ww += oy / ol * n;
@@ -613,7 +673,8 @@ export class Mine {
         // colour: brown-grey rock, darker low down, frosted pale blue high up; timber in the cutting
         let r, g, b, type = 0;
         const t = 0.82 + 0.18 * noise2(s / 3.3 + k, c.id * 3.1 + k * 0.7);
-        if (kind === 3) { r = 0.55 * t; g = 0.38 * t; b = 0.24 * t; type = 2; }
+        if (kind === 3 && !c.cave) { r = 0.55 * t; g = 0.38 * t; b = 0.24 * t; type = 2; }
+        else if (kind === 3) { r = 0.5 * t; g = 0.47 * t; b = 0.45 * t; }            // (the cave's mouth: bare rock)
         else if (kind === 0) { r = 0.42 * t; g = 0.4 * t; b = 0.4 * t; type = 0.25; }
         else {
           const frost = smoothstep(0.55, 0.95, (w - bed) / (H - bed)) * (0.6 + 0.4 * noise2(s / 7, k * 0.5));
@@ -650,6 +711,7 @@ export class Mine {
     ss.sort((a, b) => a - b);
     for (const s of ss) {
       if (c.pitAt(s)) { prev = null; continue; }
+      if (c.cave && s > c.sOut + 0.02) break;          // (past the cave's mouth the snow is the floor)
       const [px, pz] = c.point(s), [tx, tz] = c.dir(s), nx = -tz, nz = tx, hw = c.hw(s) + 0.1, y = c.floorAt(s), sky = c.sky(s);
       const ring = [];
       for (let k = 0; k <= N; k++) { const v = -hw + 2 * hw * k / N; ring.push(vtx(px + nx * v, y, pz + nz * v, sky)); }
@@ -729,7 +791,7 @@ export class Mine {
       }
       railRun.length = 0;
     };
-    for (let i = 0; i < c.n; i++) {
+    for (let i = 0; i < c.n && !c.cave; i++) {      // (no rails in the cave)
       const s = i * c.ds;
       // under the ice all the way (under the kickers too, where the ice is thicker), broken at the shafts and joins
       const ok = !inJoin(s) && !c.gaps.some(g => s > g.s - 0.4 && s < g.s + g.w + 0.4);
@@ -746,7 +808,7 @@ export class Mine {
     // torches along the walls, alternating sides; timber sets in the narrow parts
     let side = 1;
     for (let s = (c === this.main ? Math.max(0, c.sIn - 6) : 34); s < (c === this.main ? Math.min(c.L, c.sOut + 6) : c.L - 34); s += 10.5) {
-      if (nearGap(s, 4) || inJoin(s)) continue;
+      if (nearGap(s, 4) || inJoin(s) || c.cave) continue;
       side = -side;
       const hw = c.hw(s), v = side * (hw - 0.05);
       { const [qx, qz] = c.point(s, v * 1.05); if (this._near(qx, qz).some(q => q.c !== c && Math.abs(q.lat) < q.c.hw(q.s) + 1)) { side = -side; continue; } }
@@ -764,7 +826,7 @@ export class Mine {
       this.torches.push({ x: fx, y: c.nominal(e) + 3.45, z: fz, ph: rr() * 6.28 });
     }
     for (let s = (c === this.main ? c.sIn + 8 : 40); s < (c === this.main ? c.sOut - 8 : c.L - 40); s += 13) {
-      if (nearGap(s, 22) || c.pillared(s) || c.hw(s) > c.hw0 + 0.5 || nearJoin(s)) continue;
+      if (nearGap(s, 22) || c.pillared(s) || c.hw(s) > c.hw0 + 0.5 || nearJoin(s) || c.cave) continue;
       const hw = c.hw(s), wh = c.wallH(s), wood = [0.36, 0.25, 0.15];
       for (const sg of [-1, 1]) put(box, ...wood, 2, sky(s), at(s, sg * (hw - 0.15), wh / 2 - 0.1, 0, 0, 0, 0.32, wh + 0.3, 0.32));
       put(box, ...wood, 2, sky(s), at(s, 0, wh + 0.1, 0, 0, (rr() - 0.5) * 0.04, 2 * hw + 0.4, 0.36, 0.36));
@@ -789,7 +851,7 @@ export class Mine {
     }
     // old gear along the walls (solid): mine carts, crates, barrels, and a few smaller things
     for (let s = (c === this.main ? c.sIn + 20 : 45); s < (c === this.main ? c.sOut - 15 : c.L - 45); s += 17 + rr() * 16) {
-      if (nearGap(s, 14) || nearJoin(s)) continue;
+      if (nearGap(s, 14) || nearJoin(s) || c.cave) continue;
       const sg = rr() < 0.5 ? -1 : 1, hw = c.hw(s), kind = rr();
       const v = sg * (hw - 1.05);
       const [x, zz] = c.point(s, v);
@@ -815,6 +877,20 @@ export class Mine {
         put(box, 0.3, 0.3, 0.32, 1, 0, at(s + 0.6, vw - sg * 0.05, 0.12, 0, 0, sg * 0.2, 0.28, 0.35, 0.04));
       }
     }
+    // the Ice Cave: clusters of glowing blue crystals along the walls (they're its lights: see FRAG, ph >= 1000)
+    if (c.cave) {
+      let sd = 1;
+      for (let s = 8; s < c.sOut - 4; s += 9 + rr() * 5) {
+        sd = -sd;
+        const hw = c.hw(s), v = sd * (hw - 0.6);
+        for (let k = 0; k < 4; k++) {
+          const h = 0.5 + rr() * 1.3;
+          put(cone, 0.55, 0.85, 1.0, 4, 0, at(s + (rr() - 0.5) * 1.4, v + (rr() - 0.5) * 0.6, h / 2 - 0.1, rr() * 6, (rr() - 0.5) * 0.6, sd * (0.2 + rr() * 0.4), 0.22 + rr() * 0.18, h, 0.22 + rr() * 0.18));
+        }
+        const [lx, lz] = c.point(s, v - sd * 0.4);
+        this.torches.push({ x: lx, y: c.nominal(s) + 1.3, z: lz, ph: 1000 + rr() * 6.28, crystal: true });
+      }
+    }
     return geos.length ? mergeGeometries(geos) : null;
   }
 
@@ -834,12 +910,13 @@ export class Mine {
 
   // torch flames (and their glow) as camera-facing sprites
   _flames() {
-    const n = this.torches.length;
+    const torches = this.torches.filter(t => !t.crystal);      // (the cave's crystals are lights, not flames)
+    const n = torches.length;
     const base = new THREE.PlaneGeometry(1, 1);
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
     const ip = new Float32Array(n * 2 * 4);
-    this.torches.forEach((t, k) => {
+    torches.forEach((t, k) => {
       ip.set([t.x, t.y, t.z, t.ph], k * 4);                   // flame
       ip.set([t.x, t.y + 0.1, t.z, t.ph + 100], (n + k) * 4);  // glow
     });
@@ -1074,6 +1151,18 @@ export class Mine {
       C.push(new THREE.Vector4(c.H(sm) + 0.4, c.wallH(sm), c.sOut - base, c.L + 5 - base));
       D.push(new THREE.Vector4(0, -2.5, -2.5, 0));
     }
+    // the Ice Cave's mouth, the same way
+    const cv = this.cave;
+    if (cv) {
+      const s0 = cv.sOut - 20, s1 = cv.L + 3, base = Math.max(0, s0 - 3);
+      const [ax, az] = cv.point(base), [bx, bz] = cv.point(Math.min(cv.L, s1));
+      let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+      const sm = (s0 + s1) / 2, slope = (cv.nominal(base) - cv.nominal(Math.min(cv.L, s1))) / l;
+      A.push(new THREE.Vector4(ax, cv.nominal(base), az, l + 3));
+      B.push(new THREE.Vector4(dx, dz, slope, cv.hw(sm) + 0.15));
+      C.push(new THREE.Vector4(cv.H(sm) + 0.4, cv.wallH(sm), cv.sOut - base, cv.L + 5 - base));
+      D.push(new THREE.Vector4(0, -2.5, -2.5, 0));
+    }
     return { A, B, C, D };
   }
 }
@@ -1173,7 +1262,7 @@ void main() {
     if (t.w < 0.0) continue;
     vec3 L = t.xyz - vW; float d = length(L); L /= max(d, 1e-3);
     float a = max(0.0, 1.0 - d / 24.0); a = a * a * (1.3 + 2.5 / (1.0 + d * d * 0.3));
-    vec3 tc = vec3(1.0, 0.55, 0.22) * flick(t.w) * a;
+    vec3 tc = t.w > 999.0 ? vec3(0.32, 0.72, 1.0) * (0.95 + 0.1 * sin(time * 1.4 + t.w)) * a * 1.15 : vec3(1.0, 0.55, 0.22) * flick(t.w) * a;     // (blue: the cave's crystals)
     light += tc * (0.22 + 0.9 * max(dot(N, L), 0.0));
     spec += tc * pow(max(dot(N, normalize(L + V)), 0.0), shin) * ks;
   }

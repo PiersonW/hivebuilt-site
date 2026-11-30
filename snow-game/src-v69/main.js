@@ -192,6 +192,7 @@ const blob = (() => {
 // ---------- The Mines ----------
 const mine = terrain.mine;
 const MINE_RUN = { id: 'mines', name: 'The Mines', diff: 'black' };
+const CAVE_RUN = { id: 'icecave', name: 'The Ice Cave', diff: 'black' };
 const mineLight = new THREE.PointLight(0xffa04a, 0, 26, 1.7);      // torchlight on you underground
 scene.add(mineLight);
 const smoothstepK = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -235,6 +236,9 @@ function updateMine(dt) {
       hud.popup(ev.name, ev.pts);
     } else if (ev.type === 'respawn') {
       chase.snap(rider);
+    } else if (ev.type === 'cave') {
+      hud.popup('🧊 You fell into the Ice Cave! Follow the blue crystals out', 0);
+      chase.shake = 0.5;
     } else if (ev.type === 'enter') {
       if (mineBest) hud.popup(`⛏ The Mines · record ${fmtTime(mineBest)}`, 0);
     } else if (ev.type === 'through') {
@@ -437,6 +441,14 @@ function leaveSnowmo(crash = null) {
   game.holdJump = true;
   setSmHint(null);
 }
+// the snowmobile as the mines see it (mine.collide works on anything with a position, speed and a way to crash)
+const smBody = {
+  crash: null,
+  get pos() { return smRide.pos; }, get vel() { return smRide.vel; },
+  get state() { return smRide.air ? 'air' : 'ride'; },
+  doCrash(why) { this.crash = why.replace('Slammed into', 'Slammed the snowmobile into').replace('Fell down', 'Drove down'); },
+  reset(p, yaw) { smRide.pos.copy(p); smRide.yaw = yaw; smRide.vel.set(0, 0, 0); },
+};
 function updateSnowmo(dt, inp) {
   if (inp.menuPressed) { leaveSnowmo(); showMenu(); return; }
   if (inp.pausePressed) game.paused = !game.paused;
@@ -451,7 +463,10 @@ function updateSnowmo(dt, inp) {
   smAcc += game.paused ? 0 : dt;
   let crash = null, crashLost = null;
   while (smAcc >= STEP) {
+    // in the mines: the snowmobile rides the tunnel floor (terrain.under), and the walls, roof and shafts apply to it
+    terrain.under = mine.locate(smRide.pos);
     const evs = smRide.step(STEP, { steer: inp.steer || 0, throttle, brake, hop, pitch, trick });
+    if (terrain.under) { terrain.under = mine.locate(smRide.pos); if (terrain.under) { smBody.crash = null; mine.collide(smBody); if (smBody.crash) evs.push({ type: 'crash', reason: smBody.crash }); } }
     hop = false;
     smAcc -= STEP;
     for (const ev of evs) {
@@ -481,6 +496,8 @@ function updateSnowmo(dt, inp) {
   if (Math.abs(lx) > 0.05 || Math.abs(ly) > 0.05) { smLook.yaw = Math.max(-Math.PI, Math.min(Math.PI, smLook.yaw - lx * 2.6 * dt)); smLook.pitch = Math.max(-0.2, Math.min(0.9, smLook.pitch - ly * 1.6 * dt)); }
   else { const e = 1 - Math.exp(-4 * dt); smLook.yaw -= smLook.yaw * e; smLook.pitch -= smLook.pitch * e; }
   smRide.cameraTo(camera, dt, smLook);
+  if (terrain.under) mine.clampCamera(camera.position, smRide.pos);     // (keep the camera inside the tunnel)
+  terrain.under = null;
   if (chase.shake > 0) { chase.shake = Math.max(0, chase.shake - dt * 2.5); camera.position.x += (Math.random() - 0.5) * chase.shake * 0.2; camera.position.y += (Math.random() - 0.5) * chase.shake * 0.2; }
   // snow thrown up behind the track
   const sp = Math.hypot(smRide.vel.x, smRide.vel.z);
@@ -2495,7 +2512,7 @@ function tick(dt, now) {
 
     // which run are we on? (for the HUD and the run summary)
     const ra = terrain.under ? null : terrain.runAt(rider.pos.x, rider.pos.z);
-    const onRun = terrain.under ? MINE_RUN : inBackcountry(rider.pos) ? BC_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : null;
+    const onRun = terrain.under ? (terrain.under.c && terrain.under.c.cave ? CAVE_RUN : MINE_RUN) : inBackcountry(rider.pos) ? BC_RUN : ra && ra.d < ra.run.hw + 4 ? ra.run : null;
     hud.setRun(onRun);
     if (onRun && rider.state !== 'crash') {
       const last = game.runsVisited[game.runsVisited.length - 1];

@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=68">
+<link rel="stylesheet" href="style.css?v=69">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -160,6 +160,35 @@
   setTimeout(function () { if (!window.__booted) note('Still not started after 30 s.'); }, 30000);
 })();
 </script>
-<script type="module" src="src-v68/main.js"></script>
+<!-- Auto-update: the web host lets browsers keep this page for up to 10 minutes, so after an update someone can
+     get the old version. Check for a newer one: on load reload straight into it (once); while playing, offer it. -->
+<script>
+window.addEventListener('DOMContentLoaded', function () {
+  function current() { var sc = document.querySelector('script[src*="src-v"]'), m = sc && sc.getAttribute('src').match(/src-v(\d+)\/main\.js/); return m ? +m[1] : 0; }
+  var have = current(); if (!have) return;                 // (testing on this Mac: no version number to compare)
+  function check(onNewer) {
+    fetch(location.pathname + '?latest=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/src-v(\d+)\/main\.js/); if (m && +m[1] > have) onNewer(+m[1]);
+    }).catch(function () {});
+  }
+  // on load: straight into the new version (only once, so a stale copy can never loop)
+  check(function (v) {
+    var k = 'snowUpdatedTo' + v;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) { return; }
+    location.replace(location.pathname + '?v=' + v + location.hash);
+  });
+  // while playing: every 10 minutes, a small "new version" button (it never reloads by itself mid-run)
+  setInterval(function () {
+    check(function (v) {
+      if (document.getElementById('update-btn')) return;
+      var b = document.createElement('button'); b.id = 'update-btn'; b.textContent = '✨ New version of the game! Tap to update';
+      b.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9998;background:#ffd23a;color:#1b2a44;border:0;border-radius:10px;padding:8px 14px;font:bold 14px system-ui,sans-serif;cursor:pointer';
+      b.onclick = function () { location.replace(location.pathname + '?v=' + v + location.hash); };
+      document.body.appendChild(b);
+    });
+  }, 10 * 60 * 1000);
+});
+</script>
+<script type="module" src="src-v69/main.js"></script>
 </body>
 </html>

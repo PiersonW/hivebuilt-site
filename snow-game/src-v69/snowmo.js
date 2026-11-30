@@ -343,7 +343,7 @@ export class SnowmoRide {
     if (t && p.y < (t.y || h) + (t.h || 3)) {
       const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d;
       const into = -(v.x * nx + v.z * nz);
-      if (into > 10) this.events.push({ type: 'crash', reason: `Hit a ${t.kind === 'tree' ? 'tree' : t.kind || 'rock'} on the snowmobile` });
+      if (into > 10) this.events.push({ type: 'crash', reason: t.kind === 'prop' ? 'Crashed the snowmobile into the old mine gear!' : t.kind === 'pillar' ? 'Hit a stone pillar on the snowmobile!' : `Hit a ${t.kind === 'tree' ? 'tree' : t.kind || 'rock'} on the snowmobile` });
       else if (into > 0) { v.x += nx * into * 1.4; v.z += nz * into * 1.4; v.multiplyScalar(0.6); this.events.push({ type: 'bump' }); }
       p.x += nx * 0.15; p.z += nz * 0.15;
     }

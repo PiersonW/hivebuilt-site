@@ -821,7 +821,7 @@ export class Terrain {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 bwp = modelMatrix * vec4(transformed, 1.0);\nvBakedUv = vec2((bwp.x - shadowArea.x) / shadowArea.z, (shadowArea.y - bwp.z) / shadowArea.w);\nvGroom = groomed; vSnowW = bwp.xyz; vRocky = rocky; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 // The Mines: no snow over the cutting or across the mouth of the tunnel
-for (int k = 0; k < 2; k++) {
+for (int k = 0; k < 3; k++) {
   vec3 q = vSnowW - mcA[k].xyz;
   float u = q.x * mcB[k].x + q.z * mcB[k].y;
   if (u < 0.0 || u > mcA[k].w) continue;
@@ -831,7 +831,7 @@ for (int k = 0; k < 2; k++) {
   if (u >= mcC[k].z && u <= mcC[k].w) hlf = hw + 0.3;
   else { if (w > mcC[k].x) continue; float wh = mcC[k].y; hlf = w < wh ? hw : hw * sqrt(max(0.0, 1.0 - pow((w - wh) / (mcC[k].x - wh), 2.0))); }
   if (abs(v) < hlf) discard;
-}`).replace('#include <common>', '#include <common>\nuniform vec4 mcD[2];\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D lampTex;\nuniform float uNight;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
+}`).replace('#include <common>', '#include <common>\nuniform vec4 mcD[3];\nuniform vec4 mcA[3];\nuniform vec4 mcB[3];\nuniform vec4 mcC[3];\nuniform sampler2D shadowTex;\nuniform sampler2D lampTex;\nuniform float uNight;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 // bare rock on the steep faces: a rock photo projected from three sides so cliffs don't look stretched
 if (vRocky > 0.01) {
@@ -853,7 +853,7 @@ diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * texture2D(lampTex, vBakedUv).r * uNight * 0.6;`);
     };
-    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock-mine-lamps';
+    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock-mine-lamps-cave';
     // untracked powder is bright and soft; the groomed runs are a touch flatter and greyer (packed corduroy)
     const snow = new THREE.Color(0.97, 0.98, 1.0), powder = new THREE.Color(0.93, 0.955, 0.995), groomed = new THREE.Color(0.9, 0.915, 0.94);
     const rock = new THREE.Color(0.38, 0.36, 0.35), rockLight = new THREE.Color(0.55, 0.52, 0.49), c = new THREE.Color();
