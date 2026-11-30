@@ -2,8 +2,12 @@
 // then peels away once you jump.
 import * as THREE from 'three';
 import { useHeliModel } from './helimodel.js';
+import { makeUfo } from './ufomodel.js';
 
 const SKID = 1.81;      // cabin centre to the bottom of the skids
+// UFO mode (rescue in the backcountry at night): the same flying, but it hovers UFO_HOVER m over the spot
+// instead of landing, beams you up (RISE_T s), and you jump out of its belly instead of a door.
+const UFO_HOVER = 14, RISE_T = 3.2;
 
 export class Helicopter {
   constructor(scene) {
@@ -40,6 +44,16 @@ export class Helicopter {
     this.leaving = 0;
     this.vel = new THREE.Vector3();
     useHeliModel(this);       // the Meshy model replaces these blocks once it has loaded
+    // the UFO: its own group (kept level, spinning slowly) that follows this one's position in UFO mode
+    this.isUfo = false; this.rise = 1;
+    this.ufo = makeUfo(); this.ufo.group.visible = false; scene.add(this.ufo.group);
+  }
+
+  // Switch between the helicopter and the UFO (call before fetch / patrol).
+  setUfo(on) {
+    this.isUfo = !!on;
+    this.ufo.group.visible = this.isUfo && this.group.visible;
+    if (!on) this.ufo.setBeam(false);
   }
 
   // Hover at `pos`, nose pointing along `yaw` (0 = downhill, -z).
@@ -54,6 +68,7 @@ export class Helicopter {
   // Fly back and forth across the top of the mountain on its own: between two points, turning round
   // gently at each end, holding a steady height over the ridge.
   patrol(terrain, a, b, pos) {
+    this.setUfo(false);      // (the drop at the start is always the helicopter)
     this.terrain = terrain; this.route = [a, b]; this.leg = 1; this.speed = 17;
     this.altAbs = null; this.lift = null; this.landed = false; this.fetching = false;
     this.home = null; this.leaving = 0; this.vel.set(0, 0, 0);
@@ -67,6 +82,15 @@ export class Helicopter {
   door() {
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const side = right.z < 0 ? 1 : -1;            // whichever side faces down the mountain
+    if (this.isUfo) {
+      // the UFO's belly: you hang just under it (floating up from the snow while it beams you up)
+      const belly = this.group.position.clone(); belly.y -= 2.3;
+      if (this.rise < 1 && this.riseFrom) {
+        const k = this.rise * this.rise * (3 - 2 * this.rise);
+        belly.lerpVectors(this.riseFrom, belly, k);
+      }
+      return { pos: belly, out: right.multiplyScalar(side), side };
+    }
     this.group.updateMatrixWorld();
     return { pos: this.group.localToWorld(new THREE.Vector3(side * 1.35, -1.75, 0.2)), out: right.multiplyScalar(side), side };
   }
@@ -75,7 +99,7 @@ export class Helicopter {
 
   leave() { this.leaving = 0.001; this.route = null; this.fetching = false; this.landed = false; this.lift = null; }
 
-  hide() { this.group.visible = false; this.leaving = 0; this.route = null; this.fetching = false; this.landed = false; this.lift = null; this.altAbs = null; }
+  hide() { this.group.visible = false; this.ufo.group.visible = false; this.ufo.setBeam(false); this.rise = 1; this.leaving = 0; this.route = null; this.fetching = false; this.landed = false; this.lift = null; this.altAbs = null; }
 
   // Called in to pick you up: comes in high from `from`, flies to the landing spot `target`, comes down and
   // lands on the snow there (skids on the ground, rotors turning). `landed` is true once it's down.
@@ -90,17 +114,29 @@ export class Helicopter {
 
   // You're aboard: lift straight up off the snow, then fly to and back and forth between a and b,
   // climbing to `alt` (metres above sea level, and always at least 60 m over the snow).
-  takeOff(a, b, alt) {
+  // (UFO: `from` is where you stand on the snow; it beams you up into its belly first, then flies off)
+  takeOff(a, b, alt, from) {
     this.fetching = false; this.landed = false; this.hovering = false;
     this.route = [a, b]; this.speed = 0; this.altAbs = alt; this.bank = 0;
     const p = this.group.position;
     this.leg = Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? 0 : 1;
     this.lift = 0;
+    if (this.isUfo) { this.rise = 0; this.riseFrom = from ? from.clone() : null; this.ufo.setBeam(true); }
   }
 
   update(dt) {
-    if (!this.group.visible) return;
+    if (!this.group.visible) { if (this.ufo.group.visible) this.ufo.group.visible = false; return; }
     this.t += dt;
+    // UFO mode: the helicopter's parts stay hidden (the Meshy model may swap them in at any time)
+    for (const c of this.group.children) c.visible = !this.isUfo;
+    if (this.isUfo) this._ufoFollow(dt);
+    // UFO beaming you up: hold still over the spot until you're inside, then lift off as usual
+    if (this.isUfo && this.rise < 1) {
+      this.rise = Math.min(1, this.rise + dt / RISE_T);
+      if (this.rise >= 1) this.ufo.setBeam(false);
+      this.vel.set(0, 0, 0);
+      return;
+    }
     this.rotor.rotation.y += dt * 28;
     this.tailRotor.rotation.x += dt * 40;
     if (this.leaving > 0) {
@@ -128,12 +164,20 @@ export class Helicopter {
       for (const [ox, oz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) ground = Math.max(ground, T.heightAt(p.x + ox, p.z + oz));
       // high on the way in, then down onto the snow at the spot (skids 1.81 m under the cabin)
       const gc = T.heightAt(p.x, p.z);
-      const alt = d > 90 ? ground + 45 : d > 4 ? ground + 3 + (d - 4) * 0.5 : gc + SKID + Math.max(0, d - 1) * 0.6;
+      const alt = this.isUfo ? (d > 90 ? ground + 45 : ground + UFO_HOVER + Math.max(0, d - 4) * 0.3)
+        : d > 90 ? ground + 45 : d > 4 ? ground + 3 + (d - 4) * 0.5 : gc + SKID + Math.max(0, d - 1) * 0.6;
+      if (this.isUfo && d < 30 && !this.ufo.beamOn) this.ufo.setBeam(true);     // beam on as it comes over you
       p.y += (alt - p.y) * Math.min(1, dt * (d > 90 ? 0.8 : 1.4)) + (d > 4 ? Math.sin(this.t * 1.3) * 0.004 : 0);
       this.vel.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(this.speed);
       this.group.rotation.set(Math.min(0.22, this.speed * 0.006), -this.yaw, -this.bank, 'YXZ');
+      // UFO: no landing, it just stops and hovers over the spot with the beam on
+      if (this.isUfo && d < 1.2 && Math.abs(p.y - alt) < 0.6) {
+        this.fetching = false; this.landed = true; this.hovering = true; this.speed = 0; this.vel.set(0, 0, 0);
+        p.x = t.x; p.z = t.z;
+        this.groundQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -this.yaw, 0));
+      }
       // touchdown: skids flat on the slope
-      if (d < 1.2 && p.y - gc < SKID + 0.25) {
+      else if (!this.isUfo && d < 1.2 && p.y - gc < SKID + 0.25) {
         this.fetching = false; this.landed = true; this.hovering = true; this.speed = 0; this.vel.set(0, 0, 0);
         p.x = t.x; p.z = t.z; p.y = T.heightAt(p.x, p.z) + SKID;
         const n = T.normalAt(p.x, p.z, new THREE.Vector3());
@@ -142,8 +186,9 @@ export class Helicopter {
         this.group.quaternion.copy(this.groundQ);
       }
     } else if (this.landed) {
-      // sitting on the snow, rotors turning, waiting for you
+      // sitting on the snow, rotors turning, waiting for you (UFO: hovering over the spot, bobbing a little)
       this.group.quaternion.copy(this.groundQ);
+      if (this.isUfo) { const p = this.group.position; p.y = this.terrain.heightAt(p.x, p.z) + UFO_HOVER + Math.sin(this.t * 1.4) * 0.25; }
     } else if (this.lift !== null && this.lift !== undefined && this.route) {
       // lifting off: straight up, levelling out
       this.lift += dt;
@@ -181,5 +226,17 @@ export class Helicopter {
       this.group.position.y = this.home.y + Math.sin(this.t * 1.3) * 0.25;
       this.group.rotation.z = Math.sin(this.t * 0.9) * 0.02;
     }
+  }
+
+  // The UFO sits on this group's position (its underside), kept level with a slight tilt into the way it flies.
+  _ufoFollow(dt) {
+    const u = this.ufo;
+    u.group.visible = true;
+    u.group.position.copy(this.group.position);
+    const tiltX = Math.max(-0.25, Math.min(0.25, -this.vel.z * 0.008)), tiltZ = Math.max(-0.25, Math.min(0.25, this.vel.x * 0.008));
+    u.group.rotation.x += (tiltX - u.group.rotation.x) * Math.min(1, dt * 2);
+    u.group.rotation.z += (tiltZ - u.group.rotation.z) * Math.min(1, dt * 2);
+    if (u.beamOn) u.setBeamLength(Math.max(2, this.group.position.y - this.terrain.heightAt(this.group.position.x, this.group.position.z) + 1));
+    u.update(dt);
   }
 }

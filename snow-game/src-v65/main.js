@@ -523,15 +523,20 @@ function callHeli() {
   const toward = new THREE.Vector3(80 - pickup.spot.x, 0, -500 - pickup.spot.z); if (toward.lengthSq() < 1e4) toward.set(-1, 0, 0);
   toward.normalize();
   const from = pickup.spot.clone().addScaledVector(toward, 420); from.y = terrain.heightAt(from.x, from.z) + 60;
+  // at night out in the backcountry, something else answers the call…
+  heli.setUfo(UFO_TEST || (isNight() && inBackcountry(rider.pos)));
   heli.fetch(terrain, from, pickup.spot);
-  hud.popup('🚁 Helicopter on its way! It will land near you', 0);
+  hud.popup(heli.isUfo ? '🛸 Something answered your call…' : '🚁 Helicopter on its way! It will land near you', 0);
   ach.unlock('heli_call');
 }
+// testing: ?ufo=1 sends the UFO to every rescue call (day/night isn't built yet, so isNight() is always false)
+const UFO_TEST = new URLSearchParams(location.search).get('ufo') === '1';
 function cancelPickup() { if (!pickup.on) return; pickup.on = false; heli.hide(); }
 function updatePickup(dt, inp) {
   if (!pickup.on) return;
   if (game.mode !== 'run') { if (game.mode !== 'heli') cancelPickup(); return; }
   const hp = heli.group.position;
+  if (heli.isUfo) { updateUfoPickup(hp); return; }
   // rotor wash: snow blown about under it when it's down low
   if (hp.y - terrain.heightAt(hp.x, hp.z) < 14 && Math.random() < 0.8) {
     const a = Math.random() * 6.28, r = 3 + Math.random() * 6, q = new THREE.Vector3(hp.x + Math.cos(a) * r, terrain.heightAt(hp.x + Math.cos(a) * r, hp.z + Math.sin(a) * r), hp.z + Math.sin(a) * r);
@@ -553,6 +558,22 @@ function updatePickup(dt, inp) {
     setSmHint(`🚁 The helicopter has landed! Ride over to its door to climb in · ${Math.round(doorD)} m`);
   }
 }
+// the UFO: it hovers over the spot with its beam on; ride into the beam and you float up into it
+function updateUfoPickup(hp) {
+  if (!heli.landed) {
+    const d = Math.hypot(hp.x - pickup.spot.x, hp.z - pickup.spot.z);
+    setSmHint(d > 25 ? `🛸 Something is coming: ${Math.max(1, Math.round(d / 30))} s` : '🛸 …');
+    return;
+  }
+  // sparkles drifting up the beam
+  if (Math.random() < 0.6) {
+    const a = Math.random() * 6.28, r = Math.random() * 3, x = hp.x + Math.cos(a) * r, z = hp.z + Math.sin(a) * r;
+    emitPowder(1, new THREE.Vector3(x, terrain.heightAt(x, z) + 0.2, z), new THREE.Vector3(0, 4 + Math.random() * 4, 0));
+  }
+  const d = Math.hypot(hp.x - rider.pos.x, hp.z - rider.pos.z);
+  if (d < 3.2 && rider.state === 'ride' && rider.speed < 9) { boardPickup(); return; }
+  setSmHint(`🛸 A UFO is hovering nearby! Ride into its beam · ${Math.round(d)} m`);
+}
 function boardPickup() {
   pickup.on = false; pickup.t = 0;
   setSmHint(null);
@@ -560,10 +581,13 @@ function boardPickup() {
   game.mode = 'heli';
   hud.show(false);
   heliUi.classList.remove('hidden');
-  heliUi.innerHTML = `<div class="heli-title">🚁 Up over the peaks</div>High enough to wingsuit anywhere on the map. Jump out whenever you like: ${input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>'}`;
-  // lift off, then climb back and forth over the summit
+  const jumpKey = input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>';
+  heliUi.innerHTML = heli.isUfo
+    ? `<div class="heli-title">🛸 Beamed up!</div>It's taking you up over the peaks. Jump out whenever you like: ${jumpKey}`
+    : `<div class="heli-title">🚁 Up over the peaks</div>High enough to wingsuit anywhere on the map. Jump out whenever you like: ${jumpKey}`;
+  // lift off, then climb back and forth over the summit (the UFO beams you up from where you stand first)
   const a = new THREE.Vector3(SUMMIT.x + 260, 0, SUMMIT.z - 60), b = new THREE.Vector3(SUMMIT.x - 260, 0, SUMMIT.z - 60);
-  heli.takeOff(a, b, PICKUP_ALT);
+  heli.takeOff(a, b, PICKUP_ALT, rider.pos);
   rider.state = 'heli';
   rider.flip = 0; rider.alignQ.identity();
   heliCam = { yaw: 0.35, pitch: 0.32, t: 0 };
@@ -837,7 +861,7 @@ function updateHeliMode(dt, inp) {
   camera.position.lerp(cp, heliCam.t < 0.05 ? 1 : 1 - Math.exp(-6 * dt));
   camera.lookAt(c.x, c.y - 6, c.z);
   if (Math.abs(camera.fov - 62) > 0.1) { camera.fov = 62; camera.updateProjectionMatrix(); }
-  if (inp.confirmPressed || inp.taps.has('Space') || inp.padTaps.has(BTN.A)) {
+  if ((inp.confirmPressed || inp.taps.has('Space') || inp.padTaps.has(BTN.A)) && heli.rise >= 1) {      // (not while the UFO is still beaming you up)
     heliUi.classList.add('hidden');
     if (!heliSeen) { heliSeen = true; try { localStorage.setItem('snowHeliSeen', '1'); } catch {} }
     // dive out the downhill door, carrying the helicopter's speed
@@ -2569,7 +2593,7 @@ function tick(dt, now) {
     powder: st === 'ride' ? 1 - Math.min(1, terrain.groomAt(rider.pos.x, rider.pos.z) / 0.3) : 0,
     grinding: st === 'grind', flying: st === 'fly', chute: !!rider.chute,
     lift: onLiftNow ? { seat: game.mode === 'lift' && chairIdx >= 0 ? curLift.seatPoint(chairIdx, -1) : null, towers: curLift.towers } : null,
-    heliDist: heli.group.visible ? camera.position.distanceTo(heli.group.position) : null,
+    heliDist: heli.group.visible && !heli.isUfo ? camera.position.distanceTo(heli.group.position) : null,     // (the UFO is silent)
   });
   renderer.render(scene, camera);
 }
