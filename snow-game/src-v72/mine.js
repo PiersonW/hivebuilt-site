@@ -243,20 +243,27 @@ export class Mine {
     c.zones = CAVE_ZONES.map(([a, e, hw, H, pil]) => [a * c.L, e * c.L, hw, H, pil]);
     // floor: from the shaft bottom, a steady descent that keeps a good roof of rock overhead, easing up to meet the
     // snow at the far end (where it opens out)
-    const n = c.n, S = new Float32Array(n), f0 = m.nominal(sm) - PIT;
-    for (let i = 0; i < n; i++) S[i] = T.terrainHeight(c.x[i], c.z[i]);
+    // S: the snow over the middle; R: the lowest snow across its width. Both from heightAt, which has the Long Jump's
+    // exact hill (up to 1.4 m below the coarse grid): laid out on the grid alone, the roof came out just under the
+    // jump's landing and you could drop through the snow into the cave.
+    const n = c.n, S = new Float32Array(n), R = new Float32Array(n), f0 = m.nominal(sm) - PIT;
+    for (let i = 0; i < n; i++) {
+      S[i] = T.heightAt(c.x[i], c.z[i]); R[i] = S[i];
+      const [tx, tz] = c.dir(i * c.ds);
+      for (const v of [-6.5, -3.5, 3.5, 6.5]) R[i] = Math.min(R[i], T.heightAt(c.x[i] - tz * v, c.z[i] + tx * v));
+    }
     const fE = S[n - 1], L = c.L;
     for (let i = 0; i < n; i++) {
       const s = i * c.ds, lin = f0 + (fE - f0) * s / L;
       const cover = (c.H(s) + 4) * (1 - smoothstep(L - 26, L - 2, s));
-      c.f[i] = Math.min(lin, S[i] - cover);
+      c.f[i] = Math.min(lin, R[i] - cover);
     }
     // smooth it (a few passes), never above the rock cover, and start exactly at the shaft bottom
     for (let pass = 0; pass < 6; pass++) {
       const f = Float32Array.from(c.f);
       for (let i = 1; i < n - 1; i++) { let sum = 0, k = 0; for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { sum += f[j]; k++; } c.f[i] = sum / k; }
       // (never above the snow, so it meets the slope flush where it comes out, even where the slope dips)
-      for (let i = 0; i < n; i++) { const s = i * c.ds; c.f[i] = Math.min(c.f[i], S[i] - (c.H(s) + 2) * (1 - smoothstep(L - 26, L - 2, s)), S[i] - 0.4); }
+      for (let i = 0; i < n; i++) { const s = i * c.ds; c.f[i] = Math.min(c.f[i], R[i] - (c.H(s) + 2) * (1 - smoothstep(L - 26, L - 2, s)), S[i] - 0.4); }
       c.f[0] = f0; c.f[n - 1] = Math.min(fE, S[n - 1] - 0.4);
     }
     // level with the shaft bottom for the first stretch (you land on it), then easing down into the descent
@@ -331,6 +338,9 @@ export class Mine {
     return out;
   }
 
+  // the snow at (x, z) as the mountain has it (with the Long Jump's hill), whatever terrain.under says
+  _snowAt(x, z) { const T = this.T, u = T.under; T.under = null; const h = T.heightAt(x, z); T.under = u; return h; }
+
   // Where is p in the mine? -> { c, s, lat, open, x, y, z } or null (on the mountain)
   locate(p) {
     let best = null, bk = Infinity;
@@ -338,6 +348,9 @@ export class Mine {
       const c = q.c, hw = c.hw(q.s), fl = c.nominal(q.s), open = c.open(q.s);
       if (Math.abs(q.lat) > hw + 1.2) continue;
       if (p.y < fl - PIT - 4 || p.y > fl + (open ? 6 : c.H(q.s) + 0.8)) continue;
+      // up on the snow over a tunnel with its roof under the snow: that's the mountain, not the mine
+      // (inside, you're always well below that snow; only where a roof pokes out of the slope, at a mouth, can't this tell)
+      if (!open && p.y > fl + c.H(q.s) - 1.2) { const snow = this.T.terrainHeight(p.x, p.z), sj = this._snowAt(p.x, p.z); if (Math.min(snow, sj) > fl + c.H(q.s) - 0.5 && p.y > Math.min(snow, sj) - 0.4) continue; }
       const k = Math.abs(q.lat) - hw;
       if (k < bk) { bk = k; best = { c, s: q.s, lat: q.lat, open, x: p.x, y: p.y, z: p.z }; }
     }

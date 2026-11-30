@@ -199,26 +199,27 @@ const smoothstepK = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (
 let mineBest = 0;
 try { mineBest = +localStorage.getItem('snowMineBest') || 0; } catch {}
 const mineClockEl = document.createElement('div'); mineClockEl.id = 'mine-clock'; mineClockEl.className = 'hidden'; document.body.appendChild(mineClockEl);
-let envBase = null, bgBase = null, relicsFound = new Set(), restrictedT = 0;
+let relicsFound = new Set(), restrictedT = 0;
 try { relicsFound = new Set(JSON.parse(localStorage.getItem('snowRelics') || '[]')); } catch {}
-function updateMine(dt) {
-  const run = game.mode === 'run' && !replayer.active;
-  const evs = mine.update(dt, camera, rider, run, game.paused);
-  // underground: the sun and sky fade out and the torches take over
+// underground: the sun and sky fade out and the torches take over. Runs after dayNight.update (and the weather):
+// day/night re-sets these five times a second, and when the mine dimmed them before it, every re-set flashed
+// full daylight for a frame (the sky at the end of a tunnel flickered). The levels come from dayNight's own values.
+function applyMineLight(dt) {
   const k = mine.dark;
-  if (k < 0.002 || envBase === null) envBase = scene.environmentIntensity;
-  // (of whatever the time of day and weather make the light: daynight.js works out sunI / hemiI. Setting the
-  // daytime 4.2 here every frame fought with it and made the light flash at night and in cloudy weather)
   sun.intensity = dayNight.sunI * (1 - 0.97 * k);
   hemi.intensity = dayNight.hemiI * (1 - 0.8 * k);
-  scene.environmentIntensity = envBase * (1 - 0.86 * k);
+  scene.environmentIntensity = dayNight.envI * (1 - 0.86 * k);
   // deep inside, anything behind the rock (the sky) is black
-  if (k < 0.002 || bgBase === null) bgBase = scene.backgroundIntensity;
-  scene.backgroundIntensity = bgBase * (1 - 0.995 * smoothstepK(0.5, 0.9, k));
+  scene.backgroundIntensity = dayNight.bgI * (1 - 0.995 * smoothstepK(0.5, 0.9, k));
   const who = replayer.active ? replayer.pos : rider.pos;
   const t = k > 0.01 ? mine.nearestTorch(who) : null;
   if (t) { if (mineLight.intensity < 0.01) mineLight.position.set(t.x, t.y, t.z); else mineLight.position.lerp(new THREE.Vector3(t.x, t.y, t.z), 1 - Math.exp(-4 * dt)); }
   mineLight.intensity = 38 * k;
+}
+
+function updateMine(dt) {
+  const run = game.mode === 'run' && !replayer.active;
+  const evs = mine.update(dt, camera, rider, run, game.paused);
   if (!run) return;
   for (const ev of evs) {
     if (ev.type === 'relic') {
@@ -2774,6 +2775,7 @@ function tick(dt, now) {
   coolHits(dt);
   dayNight.update(dt, camera);
   updateWeather(dt);
+  applyMineLight(dt);
   clockT -= dt; if (clockT <= 0) { clockT = 0.5; const wi = weather.label().split(' ')[0], dl = dayNight.label(); const t = weather.kind === 'sunny' ? dl : dayNight.L > 0.8 ? dl.replace(/^\S+/, wi) : `${dl} · ${wi}`; if (clockEl.textContent !== t) { clockEl.textContent = t; clockEl.title = weather.label(); } }
   updateCreatures(dt);
   lodgeTVs.update(dt, (game.mode === 'shop' || game.mode === 'lodge') && lodge.inside);
@@ -2819,6 +2821,8 @@ function tick(dt, now) {
     grinding: st === 'grind', flying: st === 'fly', chute: !!rider.chute,
     lift: onLiftNow ? { seat: game.mode === 'lift' && chairIdx >= 0 ? curLift.seatPoint(chairIdx, -1) : null, towers: curLift.towers } : null,
     heliDist: heli.group.visible && !heli.isUfo ? camera.position.distanceTo(heli.group.position) : null,     // (the UFO is silent)
+    snowmo: game.mode === 'snowmo' && smRide.active ? { throttle: smRide.throttle, speed: smRide.speed, air: smRide.air }
+      : game.mode === 'passenger' && pass && pass.kind === 'sm' ? { throttle: 0.5, speed: pass.vel ? pass.vel.length() : 10, air: false } : null,
   });
   renderer.render(scene, camera);
 }

@@ -71,6 +71,20 @@ export class Sfx {
     const tg = ctx.createGain(); tg.gain.value = 0.05; turb.connect(tf); tf.connect(tg); tg.connect(heliG);
     heliG.connect(this.master); rotorSrc.start(); blade.start(); turb.start();
     this.heli = { g: heliG };
+    // snowmobile: a buzzy two-stroke. Two saws an octave apart (a little out of tune with each other) through a
+    // lowpass that opens as it revs, a rough "putter" from the firing pulses, and a rumble of the track on the snow
+    const e1 = ctx.createOscillator(); e1.type = 'sawtooth'; e1.frequency.value = 60;
+    const e2 = ctx.createOscillator(); e2.type = 'square'; e2.frequency.value = 30.6;
+    const eF = ctx.createBiquadFilter(); eF.type = 'lowpass'; eF.frequency.value = 400; eF.Q.value = 2.5;
+    const e2g = ctx.createGain(); e2g.gain.value = 0.5;
+    const putter = ctx.createGain(); putter.gain.value = 0.7;
+    const pLfo = ctx.createOscillator(); pLfo.type = 'triangle'; pLfo.frequency.value = 20;
+    const pAmt = ctx.createGain(); pAmt.gain.value = 0.3; pLfo.connect(pAmt); pAmt.connect(putter.gain);
+    const engG = ctx.createGain(); engG.gain.value = 0;
+    e1.connect(eF); e2.connect(e2g); e2g.connect(eF); eF.connect(putter); putter.connect(engG);
+    const track = loop(this.brown, 'lowpass', 220, 0.7);    // (its own gain, set with the engine's)
+    engG.connect(this.master); e1.start(); e2.start(); pLfo.start();
+    this.engine = { g: engG, f: eF, e1, e2, lfo: pLfo, track, rpm: 0 };
     this.prevTowerD = null; this.towerClose = false;
   }
 
@@ -202,5 +216,19 @@ export class Sfx {
     // helicopter, louder when it's close
     const hv = s.heliDist === null || s.heliDist === undefined || s.mode === 'menu' ? 0 : Math.min(0.9, 30 / Math.max(15, s.heliDist));
     set(this.heli.g.gain, hv, 0.2);
+    // snowmobile engine (s.snowmo: { throttle 0..1, speed m/s, air } while you drive or ride on one)
+    const E = this.engine, sm = quiet ? null : s.snowmo;
+    if (sm) {
+      // revs: idle, up with the throttle and with speed; free-revving when the track's off the snow
+      const want = Math.min(1, 0.12 + Math.min(1, sm.speed / 30) * 0.55 + sm.throttle * (sm.air ? 0.75 : 0.35));
+      E.rpm += (want - E.rpm) * Math.min(1, dt * (want > E.rpm ? 4 : 2.2));
+    } else E.rpm += (0 - E.rpm) * Math.min(1, dt * 3);
+    const f = 38 + 120 * E.rpm;
+    set(E.e1.frequency, f, 0.04); set(E.e2.frequency, f * 0.51, 0.04);
+    set(E.lfo.frequency, f / 3, 0.04);
+    set(E.f.frequency, 300 + 1800 * E.rpm * (sm ? 0.6 + 0.4 * sm.throttle : 1), 0.05);
+    set(E.g.gain, sm ? 0.07 + 0.11 * E.rpm + 0.05 * sm.throttle : 0, sm ? 0.08 : 0.25);
+    set(E.track.g.gain, sm && !sm.air ? 0.35 * Math.min(1, sm.speed / 15) : 0, 0.1);
+    set(E.track.f.frequency, 120 + 250 * Math.min(1, sm ? sm.speed / 30 : 0), 0.1);
   }
 }

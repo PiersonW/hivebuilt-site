@@ -26,6 +26,7 @@ const GREY = { day: C(0xb7bfca), night: C(0x1a212e) };     // overcast sky and f
 export class DayNight {
   constructor(scene, renderer, terrain, { sun, hemi, sunDir, low = false }) {
     this.scene = scene; this.renderer = renderer; this.T = terrain; this.sun = sun; this.hemi = hemi; this.low = low;
+    this.envI = scene.environmentIntensity; this.bgI = scene.backgroundIntensity;     // (what it sets them to; the mines dim from these)
     this.sunDir = sunDir.clone().normalize();
     const hq = new URLSearchParams(location.search).get('hour');
     // offset so that ?hour=h is the time right now
@@ -155,13 +156,13 @@ export class DayNight {
     this.hemiI = this.hemi.intensity = 0.3 * up + 0.22 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
     const photo = S.userData.skyPhoto;
     const envDay = photo ? 1.5 : 0.65;
-    S.environmentIntensity = envDay * (0.06 + 0.94 * up) * W.env;
+    this.envI = S.environmentIntensity = envDay * (0.06 + 0.94 * up) * W.env;
     if (photo) {
       // the sky photo darkens toward dusk; at night it gives way to a dark sky with the stars and moon
       // under heavy cloud (and in snow) the sky is the same grey as the fog
       if (grey > 0.7) { this.greySky = this.greySky || new THREE.Color(); this.greySky.copy(GREY.day).lerp(GREY.night, n); S.background = this.greySky; }
       else if (up < 0.04) { if (S.background !== NIGHT_SKY) S.background = NIGHT_SKY; }
-      else { if (S.background !== photo) S.background = photo; S.backgroundIntensity = 0.9 * Math.max(0.05, up) * (1 - 0.25 * dusk) * (1 - 0.6 * grey); }
+      else { if (S.background !== photo) S.background = photo; this.bgI = S.backgroundIntensity = 0.9 * Math.max(0.05, up) * (1 - 0.25 * dusk) * (1 - 0.6 * grey); }
     }
     if (S.fog) { S.fog.color.copy(sc.copy(FOG.day).lerp(FOG.dusk, dusk * 0.7 * (1 - grey))).lerp(FOG.night, n); S.fog.color.lerp(new THREE.Color().copy(GREY.day).lerp(GREY.night, n), grey); }
     this.renderer.toneMappingExposure = 0.5 + (NIGHT_EXPOSURE - 0.5) * n;
