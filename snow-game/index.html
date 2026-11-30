@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=65">
+<link rel="stylesheet" href="style.css?v=66">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -30,6 +30,7 @@
     <div class="stat stat-day"><span class="label">TODAY</span><span id="hud-day">0</span><small id="hud-vert">0 ft down</small></div>
   </div>
   <div id="run-tag"></div>
+  <div id="hud-clock"></div>
   <div id="speedo"></div>
   <div id="lift-guide" class="hidden"></div>
   <div id="push-hint" class="hidden"></div>
@@ -159,6 +160,6 @@
   setTimeout(function () { if (!window.__booted) note('Still not started after 30 s.'); }, 30000);
 })();
 </script>
-<script type="module" src="src-v65/main.js"></script>
+<script type="module" src="src-v66/main.js"></script>
 </body>
 </html>

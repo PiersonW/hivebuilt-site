@@ -811,6 +811,8 @@ export class Terrain {
     const blank = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType); blank.needsUpdate = true;
     this.bakedUniforms = { shadowTex: { value: blank }, shadowArea: { value: new THREE.Vector4(WORLD.x0, WORLD.zTop, 1, 1) }, rockMap: { value: this.rockTex } };
     const U = this.bakedUniforms;
+    // night: the pools of light under the run lamps (daynight.js bakes lampTex and sets uNight 0..1)
+    U.lampTex = { value: blank }; U.uNight = { value: 0 };
     const MC = this.mine.portalCutters();
     U.mcA = { value: MC.A }; U.mcB = { value: MC.B }; U.mcC = { value: MC.C }; U.mcD = { value: MC.D };
     mat.onBeforeCompile = (sh) => {
@@ -829,7 +831,7 @@ for (int k = 0; k < 2; k++) {
   if (u >= mcC[k].z && u <= mcC[k].w) hlf = hw + 0.3;
   else { if (w > mcC[k].x) continue; float wh = mcC[k].y; hlf = w < wh ? hw : hw * sqrt(max(0.0, 1.0 - pow((w - wh) / (mcC[k].x - wh), 2.0))); }
   if (abs(v) < hlf) discard;
-}`).replace('#include <common>', '#include <common>\nuniform vec4 mcD[2];\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
+}`).replace('#include <common>', '#include <common>\nuniform vec4 mcD[2];\nuniform vec4 mcA[2];\nuniform vec4 mcB[2];\nuniform vec4 mcC[2];\nuniform sampler2D shadowTex;\nuniform sampler2D lampTex;\nuniform float uNight;\nuniform sampler2D rockMap;\nvarying vec2 vBakedUv;\nvarying float vGroom;\nvarying vec3 vSnowW;\nvarying float vRocky;\nvarying vec3 vWN;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 // bare rock on the steep faces: a rock photo projected from three sides so cliffs don't look stretched
 if (vRocky > 0.01) {
@@ -847,8 +849,11 @@ vec3 toCam = normalize(cameraPosition - vSnowW);
 float tw = fract(hsh * 17.0 + dot(toCam, vec3(3.1, 5.7, 2.3)) * 2.0);
 float glint = step(0.993, hsh) * step(0.55, tw) * (1.0 - vGroom) * smoothstep(45.0, 6.0, length(cameraPosition - vSnowW));
 diffuseColor.rgb += glint * 0.9 * (1.0 - baked * 0.7);`);
+      // run lamps at night: warm light on the snow round each lamp (light of its own, not lit by the moon)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * texture2D(lampTex, vBakedUv).r * uNight * 0.6;`);
     };
-    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock-mine';
+    mat.customProgramCacheKey = () => 'snow-baked-shadows-rock-mine-lamps';
     // untracked powder is bright and soft; the groomed runs are a touch flatter and greyer (packed corduroy)
     const snow = new THREE.Color(0.97, 0.98, 1.0), powder = new THREE.Color(0.93, 0.955, 0.995), groomed = new THREE.Color(0.9, 0.915, 0.94);
     const rock = new THREE.Color(0.38, 0.36, 0.35), rockLight = new THREE.Color(0.55, 0.52, 0.49), c = new THREE.Color();

@@ -38,6 +38,7 @@ import { FriendMarkers } from './friendmarkers.js';
 import { RELIC_COUNT } from './mine.js';
 import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
 import { Creatures } from './creatures.js';
+import { DayNight } from './daynight.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -92,6 +93,8 @@ const terrain = new Terrain(scene, { sunDir: SUN_DIR, shadowRes: LOW_GFX ? 1.5 :
 buildRange(scene, terrain);
 // detailed pine models for the trees near the camera
 const treeLod = new TreeLOD(scene, terrain, { radius: LOW_GFX ? 60 : 115, max: LOW_GFX ? 300 : 900 });
+// day and night: a 24-minute day off the real clock (everyone in a party sees the same time), moon, stars, run lamps
+const dayNight = new DayNight(scene, renderer, terrain, { sun, hemi, sunDir: SUN_DIR, low: LOW_GFX });
 const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z);
 for (const dx of [-12, -4, 4, 12]) for (const dz of [-5.5, 5]) terrain.addObstacle(LODGE.x + dx, LODGE.z + dz, 6.2, 13, 'lodge');   // (32 x 24 m)
 const lifts = LIFTS.map(l => new Chairlift(scene, terrain, l.bottom, l.top, { name: l.name, speed: l.speed }));
@@ -707,7 +710,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -1724,8 +1727,9 @@ function updateToday(dt) {
 window.addEventListener('pagehide', saveToday);
 
 // ---------- wildlife ----------
-const isNight = () => false;       // (day and night come later: the yeti only comes out at night)
-let bearT = 0;                      // after a bear gets you: seconds until you're back at the lodge
+const isNight = () => dayNight.isNight();       // the yeti and the UFO only come out at night
+let bearT = 0;
+const clockEl = document.getElementById('hud-clock'); let clockT = 0;                      // after a bear gets you: seconds until you're back at the lodge
 function updateCreatures(dt) {
   const sm = game.mode === 'snowmo', P = sm ? smRide.pos : rider.pos, V = sm ? smRide.vel : rider.vel;
   const active = (game.mode === 'run' || sm) && !game.paused;
@@ -2555,6 +2559,8 @@ function tick(dt, now) {
   // riding together: send yourself, draw your friends
   updateToday(dt);
   coolHits(dt);
+  dayNight.update(dt, camera);
+  clockT -= dt; if (clockT <= 0) { clockT = 0.5; const t = dayNight.label(); if (clockEl.textContent !== t) clockEl.textContent = t; }
   updateCreatures(dt);
   ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
