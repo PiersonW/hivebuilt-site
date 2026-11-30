@@ -40,6 +40,7 @@ import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
 import { Creatures } from './creatures.js';
 import { DayNight } from './daynight.js';
 import { Weather } from './weather.js';
+import { Reel, LodgeTVs, packHighlight, unpackHighlight } from './lodgetv.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -160,6 +161,14 @@ const npcs = new Npcs(scene, terrain, {
 const ghost = new Rider(scene, terrain);        // model used for highlight replays
 const recorder = new Recorder();
 const replayer = new Replayer(ghost);
+// the lodge TVs: the session's top 10 highlights, yours and your friends', each with the rider's name
+const reel = new Reel();
+const lodgeTVs = new LodgeTVs(lodge, scene, renderer, terrain, reel, { spots: lodge.tvSpots, makeGhost: () => new Rider(scene, terrain), low: LOW_GFX });
+recorder.onHighlight = (h) => {
+  if (!reel.wants(h.points)) return;
+  reel.add(h, racerName() || 'You');
+  if (ride.active) rideNet.send('hl', { ...packHighlight(h), who: racerName() || 'A friend' });
+};
 const tricks = new TrickTracker();
 const smTricks = new TrickTracker();     // tricks on the snowmobile
 const input = new Input();
@@ -197,8 +206,10 @@ function updateMine(dt) {
   // underground: the sun and sky fade out and the torches take over
   const k = mine.dark;
   if (k < 0.002 || envBase === null) envBase = scene.environmentIntensity;
-  sun.intensity = 4.2 * (1 - 0.97 * k);
-  hemi.intensity = 0.3 * (1 - 0.8 * k);
+  // (of whatever the time of day and weather make the light: daynight.js works out sunI / hemiI. Setting the
+  // daytime 4.2 here every frame fought with it and made the light flash at night and in cloudy weather)
+  sun.intensity = dayNight.sunI * (1 - 0.97 * k);
+  hemi.intensity = dayNight.hemiI * (1 - 0.8 * k);
   scene.environmentIntensity = envBase * (1 - 0.86 * k);
   // deep inside, anything behind the rock (the sky) is black
   if (k < 0.002 || bgBase === null) bgBase = scene.backgroundIntensity;
@@ -713,7 +724,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { lodgeTVs, reel, weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -1179,6 +1190,7 @@ function closeLodge() {
 
 // ---------- inside the Grand Lodge: walk around, try on gear, pay at the counter ----------
 const shopHintEl = document.getElementById('shop-hint'), shopBagEl = document.getElementById('shop-bag'), counterEl = document.getElementById('counter-panel');
+let shopAct = null;          // the phone button in the lodge (sit down / stand up)
 let counterOpen = false, counterSel = 0, counterMsg = '', shopNear = null, shopAlarmT = 0, shopMsg = '', shopMsgT = 0;
 function shopUi(on) { shopBagEl.classList.toggle('hidden', !on); if (!on) { shopHintEl.classList.add('hidden'); counterEl.classList.add('hidden'); counterOpen = false; } renderBag(); }
 function enterShop(where = 'door') {
@@ -1279,6 +1291,8 @@ function updateShop(dt, inp) {
   const near = lodge.nearby(), key = input.padName || IS_XBOX ? 'A' : 'Enter';
   let hint = '';
   if (near && near.counter) hint = `🛎️ Counter · <b>${key}</b> pay for gear / sign up for competitions`;
+  else if (near && near.sitting) hint = `📺 Watching the highlights · <b>${IS_TOUCH && !input.padName ? 'STAND UP' : key}</b> or walk to get up`;
+  else if (near && near.seat) hint = `🛋️ Couch · <b>${IS_TOUCH && !input.padName ? 'SIT' : key}</b> sit down and watch the highlights`;
   else if (near) {
     const its = near.items.map(id => ITEM_BY_ID[id]), wearing = near.items.every(id => wardrobe.wear[ITEM_BY_ID[id].slot] === id);
     const owned = its.every(i => wardrobe.owned.has(i.id));
@@ -1291,7 +1305,9 @@ function updateShop(dt, inp) {
   shopHintEl.classList.remove('hidden');
   shopHintEl.classList.toggle('alarm', shopAlarmT > 0);
   shopNear = near;
-  if (inp.confirmPressed && near) { if (near.counter) openCounter(); else tryDisplay(near); }
+  if (inp.confirmPressed && near) { if (near.counter) openCounter(); else if (near.sitting) lodge.stand(); else if (near.seat) lodge.sit(near.seat); else tryDisplay(near); }
+  // phones: a button for the couch
+  shopAct = near && near.seat ? [near.sitting ? 'STAND UP' : 'SIT', 'Enter'] : null;
   lodge.cameraTo(camera, dt, (inp.lookX || 0) * 1.3);
 }
 shopHintEl.onclick = () => { if (game.mode !== 'shop' || counterOpen || !shopNear) return; if (shopNear.counter) openCounter(); else tryDisplay(shopNear); };
@@ -1959,6 +1975,8 @@ function rideEvents(dt) {
       const why = ev.k === 'sm' ? `Run over by ${ev.name}'s snowmobile!` : ev.k === 'bump' ? `Crashed into ${ev.name}!` : `Shoved over by ${ev.name}!`;
       if (down) { if (rider.state === 'grind') rider.rail = null; rider.doCrash(why); }
       else hud.popup(`${escapeHtml(ev.name)} shoved you!`, 0, true);
+    } else if (ev.type === 'highlight') {
+      const h = unpackHighlight(ev.m); if (h) reel.add(h, String(ev.m.who || 'A friend').slice(0, 14));
     } else if (ev.type === 'tagstart') {
       const msg = ev.me ? "🏷️ Tag! You're IT. Catch someone!" : `🏷️ Tag! ${escapeHtml(ev.itName)} is IT. Stay away!`;
       tagNews = { html: msg, t: 5 }; if (showPop) hud.popup(msg, 0, ev.me);
@@ -2584,6 +2602,7 @@ function tick(dt, now) {
   updateWeather(dt);
   clockT -= dt; if (clockT <= 0) { clockT = 0.5; const wi = weather.label().split(' ')[0], dl = dayNight.label(); const t = weather.kind === 'sunny' ? dl : dayNight.L > 0.8 ? dl.replace(/^\S+/, wi) : `${dl} · ${wi}`; if (clockEl.textContent !== t) { clockEl.textContent = t; clockEl.title = weather.label(); } }
   updateCreatures(dt);
+  lodgeTVs.update(dt, (game.mode === 'shop' || game.mode === 'lodge') && lodge.inside);
   ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);
@@ -2604,7 +2623,7 @@ function tick(dt, now) {
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
     touch.setNames(ride.active && !open && m !== 'menu', ride.showNames);
-    touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : null);
+    touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : m === 'shop' && !counterOpen ? shopAct : null);
     touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : m === 'sled' && sledView !== 'result' ? 'sled' : 'off');
     document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }

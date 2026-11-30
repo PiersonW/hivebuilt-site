@@ -100,7 +100,7 @@ export class TouchControls {
     // the one extra button that shows when there's something to do here (hop on / off a snowmobile, climb in, call the helicopter)
     this.act = el.querySelector('#t-act'); this.actCode = null;
     this.act.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this.actCode) return; this.act.classList.add('down'); this.input.keys.add(this.actCode); this.input.tapped.add(this.actCode); });
-    const actUp = (e) => { e.preventDefault(); this.act.classList.remove('down'); for (const k of ['KeyG', 'KeyK']) this.input.keys.delete(k); };
+    const actUp = (e) => { e.preventDefault(); this.act.classList.remove('down'); for (const k of ['KeyG', 'KeyK', 'Enter']) this.input.keys.delete(k); };
     this.act.addEventListener('pointerup', actUp); this.act.addEventListener('pointercancel', actUp);
     this.act.addEventListener('contextmenu', (e) => e.preventDefault());
     this.btns = Object.fromEntries(BUTTONS.map(([id, , , modes]) => [id, { el: el.querySelector(`#t-${id}`), modes }]));

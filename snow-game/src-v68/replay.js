@@ -59,7 +59,9 @@ export class Recorder {
       if (n < 2) return false;
       const frames = new Float32Array(n * F);
       for (let i = 0; i < n; i++) frames.set(this.buf.subarray(((h.start + i) % RING) * F, ((h.start + i) % RING) * F + F), i * F);
-      this.highlights.push({ name: h.name, points: h.points, frames, n, sport: this.sport || 'board', char: this.char });
+      const hl = { name: h.name, points: h.points, frames, n, sport: this.sport || 'board', char: this.char };
+      this.highlights.push(hl);
+      if (this.onHighlight) this.onHighlight(hl);      // (the lodge TVs keep the whole session's best)
       this.highlights.sort((a, b) => b.points - a.points);
       this.highlights.length = Math.min(3, this.highlights.length);
       return false;

@@ -33,6 +33,7 @@ export class RideTogether {
       else if (event === 'bye') this._drop(m.id);
       else if (event === 'shove' && m.to === this.net.id) this.events.push({ type: 'shoved', name: m.n, nx: m.nx, nz: m.nz, k: m.k || null });
       else if (event === 'tag') this._tagMsg(m);
+      else if (event === 'hl') this.events.push({ type: 'highlight', m });     // a friend's trick for the lodge TVs
     };
     net.onPlayers = (list) => {
       const ids = new Set(list.map(p => p.id));

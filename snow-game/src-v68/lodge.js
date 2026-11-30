@@ -11,6 +11,7 @@ import { applyLook } from './characters.js';
 import { buildBoard } from './ridermodel.js';
 import { ITEMS, ITEM, SLOTS, helmetMesh, gogglesMesh, gearModel, gearModelsReady } from './gear.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Fire } from './lodgetv.js';
 
 // Meshy models of the lodge and its furniture (assets/lodge, made from Pierson's concept art). Each one
 // replaces a code-built stand-in once it has loaded; if a file can't load, the stand-in stays.
@@ -45,7 +46,11 @@ export function placeModel(name, parent, { x = 0, y = 0, z = 0, ry = 0, w, h, d,
   }).catch((e) => { console.warn('Lodge model failed to load, keeping the built-in one:', name, e); });
 }
 
-const W2 = 15, D2 = 10, WALL = 6, RIDGE = 11, MEZZ = 3.6;      // half width (x), half depth (z), wall and ridge height
+const W2 = 15, D2 = 10, WALL = 6, RIDGE = 11, MEZZ = 3.6;
+// the fireplace: height, width, depth (the Meshy model's own proportions), and its fire: how far in from the front,
+// how high the hearth is, how wide and tall the flames are
+const FP = { h: 11.4, w: 5.7, d: 3.2, fireIn: 0.9, fireY: 0.3, fireW: 2.4, fireH: 2.0 };
+const COUCH_X = 10.2;     // the TV couches (facing the TVs on the fireplace wall, about 4.7 m back)      // half width (x), half depth (z), wall and ridge height
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -176,7 +181,8 @@ export class Lodge {
     for (const z of [-4, 2]) add(new THREE.PlaneGeometry(1.1, 2.2), banM, mz1 + 0.12, MEZZ + 0.1, z, { ry: Math.PI / 2 });
     // lamps under the mezzanine and on the posts
     for (const z of [-8, -4, 0, 4, 8]) box(0.5, 0.12, 0.5, lampM, -12.3, MEZZ - 0.2, z);
-    for (const s of [-1, 1]) for (const z of [-5, 0, 5]) { box(0.26, 0.4, 0.26, lampM, s * (W2 - 0.4), 3.2, z); box(0.3, 0.06, 0.3, ironM, s * (W2 - 0.4), 3.43, z); }
+    // (on the fireplace wall the lanterns sit outside the TVs, see tvSpots)
+    for (const s of [-1, 1]) for (const z of s < 0 ? [-5, 0, 5] : [-8.3, 8.3]) { box(0.26, 0.4, 0.26, lampM, s * (W2 - 0.4), 3.2, z); box(0.3, 0.06, 0.3, ironM, s * (W2 - 0.4), 3.43, z); }
 
     // ---- the gear shop: shelves along the left wall ----
     const shelfM = planks(1, 0.3, 0xb07a48, 0.5);
@@ -291,8 +297,13 @@ export class Lodge {
     for (const [dz, h] of [[-0.5, 0.75], [0.05, 1.0], [0.55, 0.7]]) { const f = add(new THREE.ConeGeometry(0.28, h, 6), fireM, fx - 0.6, 0.75 + h / 2, dz, { to: fph }); this.fires.push(f); }
     const plaque = canvasTex(256, 192, (c, w, h) => { c.fillStyle = '#3b3f47'; c.fillRect(0, 0, w, h); drawEmblem(c, w / 2, h / 2 + 10, 92, '#f4f4f4'); });
     add(new THREE.PlaneGeometry(2.0, 1.5), glowMat({ map: plaque, glow: 0.5 }), fx - 0.71, 4.1, 0, { ry: -Math.PI / 2, to: fph });
-    placeModel('fireplace', g, { x: W2 - 0.85, z: 0, ry: -Math.PI / 2, h: 5.7, standIn: fph });
-    solid(fx - 1.2, W2, -2.8, 2.8);
+    // twice the size it was (the kids asked): 11.4 m tall, so the chimney goes on up through the sloping roof
+    placeModel('fireplace', g, { x: W2 - FP.d / 2 - 0.05, z: 0, ry: -Math.PI / 2, h: FP.h, standIn: fph });
+    solid(W2 - FP.d - 0.3, W2, -FP.w / 2, FP.w / 2);
+    // a real fire in the firebox (the Meshy model has no flames of its own)
+    this.fire = new Fire(g, { x: W2 - FP.d + FP.fireIn, y: FP.fireY, z: 0, w: FP.fireW, h: FP.fireH });
+    // where the two TVs hang, either side of the fireplace (see lodgetv.js)
+    this.tvSpots = [-1, 1].map(s => ({ x: W2 - 0.12, y: 3.3, z: s * (FP.w / 2 + 2.3), ry: -Math.PI / 2 }));
     // skis and a board leaning by the fireplace
     // rug, sofas, armchairs and a coffee table
     const rug = canvasTex(512, 384, (c, w, h) => {
@@ -316,12 +327,19 @@ export class Lodge {
     placeModel('sofa', g, { x: 5.6, z: 0, ry: Math.PI / 2, w: 2.8, standIn: sofa(5.6, 0, Math.PI / 2, 2.8) });
     for (const sz of [-1, 1]) placeModel('armchair', g, { x: 8.6, z: sz * 2.3, ry: sz < 0 ? 0 : Math.PI, w: 1.15, standIn: sofa(8.6, sz * 2.3, sz < 0 ? 0 : Math.PI, 1.3) });
     box(1.8, 0.42, 1.0, planks(1, 0.4, 0xb07a48, 0.5), 8.6, 0.21, 0); solid(7.7, 9.5, -0.5, 0.5);
+    // a couch in front of each TV, three seats on each (walk up and sit down to watch, see sit())
+    this.seats = [];
+    for (const s of [-1, 1]) {
+      const cz = s * (FP.w / 2 + 2.3);
+      placeModel('sofa', g, { x: COUCH_X, z: cz, ry: Math.PI / 2, w: 2.8, standIn: sofa(COUCH_X, cz, Math.PI / 2, 2.8) });
+      for (const dz of [-0.85, 0, 0.85]) this.seats.push({ pos: V(COUCH_X + 0.08, 0, cz + dz), yaw: Math.PI / 2, front: V(COUCH_X + 1.05, 0, cz + dz), tv: V(W2 - 0.2, 3.2, cz) });
+    }
     box(0.3, 0.3, 0.3, glowMat({ color: 0x2f7d3a, glow: 0.3 }), 8.6, 0.58, 0);
     // side tables with lamps
     for (const z of [-2.4, 2.4]) { box(0.6, 0.6, 0.6, darkM, 5.6, 0.3, z * 0.9 + Math.sign(z) * 0.4); box(0.36, 0.42, 0.36, lampM, 5.6, 0.85, z * 0.9 + Math.sign(z) * 0.4); }
     // little Christmas trees in planters by the pillars and the glass
     const treeM = glowMat({ color: 0x2e6b36, roughness: 0.9, glow: 0.22 }), potM = planks(1, 0.3, 0xb07a48, 0.5);
-    for (const [x, z, s] of [[-8.4, -8.8, 1], [6.8, -9.2, 1.2], [-6.9, -9.2, 1.0], [12.6, 4.2, 1.1], [12.6, -4.2, 1.1], [2.8, 8.9, 0.8], [-2.9, 7.4, 0.7]]) {
+    for (const [x, z, s] of [[-8.4, -8.8, 1], [6.8, -9.2, 1.2], [-6.9, -9.2, 1.0], [12.6, 8.4, 1.1], [12.6, -8.4, 1.1], [2.8, 8.9, 0.8], [-2.9, 7.4, 0.7]]) {
       box(0.7 * s, 0.6 * s, 0.7 * s, potM, x, 0.3 * s, z);
       for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry((0.7 - i * 0.18) * s, 0.9 * s, 8), treeM, x, (0.95 + i * 0.5) * s, z);
       this.circles.push({ x, z, r: 0.55 * s });
@@ -377,7 +395,7 @@ export class Lodge {
   // ---------------- walking around ----------------
   // where to put you: 'door' (just inside the front doors) or 'counter'
   enter(rider, where = 'door') {
-    this.inside = true; this.rider = rider;
+    this.inside = true; this.rider = rider; this.sitting = null;
     this.g.visible = true; if (this.exterior) this.exterior.visible = false;
     if (where === 'counter') { this.pos.copy(this.counterSpot); this.yaw = 0; }
     else { this.pos.set(0, 0, D2 - 1.6); this.yaw = 0; }
@@ -411,18 +429,31 @@ export class Lodge {
     }
     const c = this.counterSpot, dc = Math.hypot(c.x - this.pos.x, c.z - this.pos.z);
     if (dc < 1.7 && F.z < 0.2) return { counter: true };
+    if (this.sitting) return { seat: this.sitting, sitting: true };
+    // a couch seat right in front of you
+    if (!best) for (const s of this.seats || []) if (Math.hypot(s.front.x - this.pos.x, s.front.z - this.pos.z) < 1.0) return { seat: s };
     return best;
   }
+
+  // sit down on a couch seat (facing the TV), or get up again (you step off in front of it)
+  sit(seat) { this.sitting = seat; this.v = 0; this.pos.copy(seat.pos); this.yaw = seat.yaw; this.snapCam = false; }
+  stand() { const s = this.sitting; if (!s) return; this.sitting = null; this.pos.copy(s.front); this.v = 0; }
 
   // inp: { turn (-1..1, + = right), move (-1..1, + = forward) }. Returns 'exit' when you walk out the door,
   // 'alarm' the moment the door alarm goes off.
   update(dt, inp) {
     const t = performance.now() / 1000;
+    if (this.fire && this.g.visible) this.fire.update(t);
     for (let i = 0; i < this.fires.length; i++) { const f = this.fires[i]; f.scale.y = 0.85 + 0.25 * Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i); }
     if (this.clerk) this._clerk(t);
     if (!this.inside) return null;
     this.alarmT = Math.max(0, this.alarmT - dt);
     const turn = inp.turn || 0, move = inp.move || 0;
+    // on a couch: sit and watch; walking forward or back gets you up
+    if (this.sitting) {
+      if (Math.abs(move) > 0.3) this.stand();
+      else { this._place(dt); return null; }
+    }
     this.yaw += turn * 2.4 * dt * (move < -0.1 ? -1 : 1) * (Math.abs(move) > 0.1 ? 0.85 : 1);
     const want = move > 0 ? move * 3.4 : move * 1.6;
     this.v += (want - this.v) * Math.min(1, dt * 8);
@@ -456,7 +487,7 @@ export class Lodge {
     r.root.position.copy(w);
     r.root.quaternion.setFromAxisAngle(UP, -this.yaw);
     r.pos.copy(w); r.yaw = this.yaw;
-    r.sledPose(standPose(this.phase, Math.min(1, sp / 2.4)));
+    r.sledPose(this.sitting ? sitPose() : standPose(this.phase, Math.min(1, sp / 2.4)));
   }
 
   _clerk(t) {
@@ -483,7 +514,9 @@ export class Lodge {
     for (let k = 0; k < 12 && (Math.abs(want.x) > W2 - 0.4 || Math.abs(want.z) > D2 - 0.4); k++) want.lerp(head, 0.2);
     want.x = THREE.MathUtils.clamp(want.x, -W2 + 0.4, W2 - 0.4); want.z = THREE.MathUtils.clamp(want.z, -D2 + 0.4, D2 - 0.4);
     if (want.x < -9.3 && this.pos.x < -9.3) want.y = Math.min(want.y, MEZZ - 0.4);
-    const at = head.clone().addScaledVector(F, 2.5); at.y = 1.3;
+    let at = head.clone().addScaledVector(F, 2.5); at.y = 1.3;
+    // on a couch: just over your shoulder, looking at the middle of the TV
+    if (this.sitting) { want.copy(head).addScaledVector(F, -1.9); want.y = 2.15; at = this.sitting.tv.clone(); }
     const wW = this.g.localToWorld(want), aW = this.g.localToWorld(at);
     if (this.snapCam) { this.camPos.copy(wW); this.camLook.copy(aW); this.snapCam = false; }
     this.camPos.lerp(wW, 1 - Math.exp(-6 * dt)); this.camLook.lerp(aW, 1 - Math.exp(-8 * dt));
@@ -492,6 +525,11 @@ export class Lodge {
   }
 }
 
+// sitting on a couch: hips on the seat, leaning back a little, feet on the floor, hands in the lap
+function sitPose() {
+  return { hip: V(0, 0.55, -0.06), neck: V(0, 1.1, -0.2), feet: [V(0.15, 0.06, 0.5), V(-0.15, 0.06, 0.5)],
+    hands: [V(0.22, 0.62, 0.24), V(-0.22, 0.62, 0.24)], kneePole: V(0, 0.6, 1) };
+}
 // standing (phase / amount 0) or walking: joints in the body's own frame (+z forward, +x = the body's left)
 function standPose(ph, a) {
   const feet = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.11 : 0.11, 0.06 + 0.11 * a * Math.max(0, Math.cos(s)), 0.24 * a * Math.sin(s)); });

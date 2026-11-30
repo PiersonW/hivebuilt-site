@@ -32,7 +32,8 @@ export class DayNight {
     this.offset = 0;
     if (hq !== null && !isNaN(+hq)) this.offset = ((+hq / 24) - this._raw(0)) * CYCLE;
     this.L = 1; this.dusk = 0; this.applyT = 0;
-    this.wx = { sun: 1, env: 1, grey: 0 };      // the weather (weather.js): sunlight and sky light factors, how grey it is
+    this.wx = { sun: 1, env: 1, grey: 0 };
+    this.sunI = 4.2; this.hemiI = 0.3;      // the light's strength right now (main.js dims it in the mines)      // the weather (weather.js): sunlight and sky light factors, how grey it is
     this.sky = new THREE.Group(); this.sky.renderOrder = -10; scene.add(this.sky);
     this._stars(); this._moon(); this._lamps();
     this._phase();      // (right away: isNight() is asked before the first frame)
@@ -149,9 +150,9 @@ export class DayNight {
     this.applyT -= dt; if (this.applyT > 0) return; this.applyT = 0.2;
     const n = 1 - up, S = this.scene, sc = new THREE.Color();
     const W = this.wx, grey = W.grey;
-    this.sun.intensity = 4.2 * up * W.sun + MOON_I * n * Math.max(0.35, W.sun);
+    this.sunI = this.sun.intensity = 4.2 * up * W.sun + MOON_I * n * Math.max(0.35, W.sun);
     this.sun.color.copy(sc.copy(SUN.day).lerp(SUN.dusk, dusk * 0.8)).lerp(SUN.night, n);
-    this.hemi.intensity = 0.3 * up + 0.22 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
+    this.hemiI = this.hemi.intensity = 0.3 * up + 0.22 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
     const photo = S.userData.skyPhoto;
     const envDay = photo ? 1.5 : 0.65;
     S.environmentIntensity = envDay * (0.06 + 0.94 * up) * W.env;
