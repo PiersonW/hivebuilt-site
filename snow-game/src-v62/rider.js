@@ -1290,7 +1290,8 @@ export class Rider {
     const p = this.pos, v = this.vel, vh = Math.hypot(v.x, v.z);
     if (vh < 2 || v.y > (magnet ? 4 : 2.5)) return;
     // the chairlift cables are way up high: only worth checking when you're flying past
-    const high = (this.state === 'air' || this.state === 'fly') && p.y - this.terrain.heightAt(p.x, p.z) > 4;
+    // (low near the stations, so anything over 1.5 m up counts)
+    const high = (this.state === 'air' || this.state === 'fly') && p.y - this.terrain.heightAt(p.x, p.z) > 1.5;
     for (const r of rails) {
       if (r.kind === 'liftcable' && !high) continue;
       const dx = p.x - r.p0.x, dz = p.z - r.p0.z;

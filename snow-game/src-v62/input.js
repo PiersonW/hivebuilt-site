@@ -44,6 +44,7 @@ export class Input {
     // (one finger / the mouse on the game itself; positions instead of movementX, which phones don't all give)
     this.dragId = null; this.lastX = 0; this.lastY = 0;
     this.touchSteer = 0; this.touchY = 0;       // from the on-screen stick (touch.js)
+    this.touchLookX = 0; this.touchLookY = 0;   // dragging a finger on the right of the screen: look around
     window.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'CANVAS' && this.dragId === null) { this.dragging = true; this.dragId = e.pointerId; this.lastX = e.clientX; this.lastY = e.clientY; } });
     const endDrag = (e) => { if (e.pointerId === this.dragId) { this.dragging = false; this.dragId = null; } };
     window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
@@ -109,6 +110,8 @@ export class Input {
     }
 
     // most recently pressed grab wins; keep it simple: first held in list
+    if (Math.abs(this.touchLookX) > Math.abs(lookX)) lookX = this.touchLookX;
+    if (Math.abs(this.touchLookY) > Math.abs(lookY)) lookY = this.touchLookY;
     const gi = grabsHeld.findIndex(Boolean);
     const raw = { pause, phantom, restart, menu, confirm, help, mLeft, mRight, mUp, mDown };
     const pressed = {};

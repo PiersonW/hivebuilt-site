@@ -308,12 +308,21 @@ export class Mine {
     let pick = null, pk = Infinity, near = null, nk = Infinity;
     for (const q of this._near(x, z)) {
       const hw = q.c.hw(q.s), k = Math.abs(q.lat) - hw;
-      if (k < 0.5) { const fy = q.c.floorAt(q.s), dy = Math.abs(q.c.nominal(q.s) - U.y) + (q.c === U.c ? -0.5 : 0); if (dy < pk) { pk = dy; pick = fy; } }
+      if (k < 0.5) { const fy = this._mouthEase(q, q.c.floorAt(q.s)), dy = Math.abs(q.c.nominal(q.s) - U.y) + (q.c === U.c ? -0.5 : 0); if (dy < pk) { pk = dy; pick = fy; } }
       if (k < nk) { nk = k; near = q; }
     }
     if (pick !== null) return pick;
-    if (near && nk < 8) return near.c.floorAt(near.s);
+    if (near && nk < 8) return this._mouthEase(near, near.c.floorAt(near.s));
     return null;
+  }
+  // the way in: over the first 6 m the ice rises or falls smoothly from the snow you rode in on, so there's no
+  // ledge to trip on (beside the walls the snow ends up to half a metre below the ice)
+  _mouthEase(q, fy) {
+    if (q.c !== this.main || q.s >= 6) return fy;
+    const [ox, oz] = this.main.point(0), [tx, tz] = this.main.dir(0), lat = Math.max(-this.main.hw(0), Math.min(this.main.hw(0), q.lat));
+    const snow = this.T.terrainHeight(ox - tx * 0.6 - tz * lat, oz - tz * 0.6 + tx * lat);
+    if (Math.abs(snow - fy) > 1.5) return fy;
+    return fy + (snow - fy) * (1 - smoothstep(0, 6, Math.max(0, q.s)));
   }
 
   // pillars and old gear you can hit, as obstacles like trees ({ x, z, y, r, h, kind })
@@ -326,7 +335,7 @@ export class Mine {
   nearOpen(x, z, m = 0) {
     for (const q of this._near(x, z)) if (q.c.open(q.s) && Math.abs(q.lat) < q.c.hw(q.s) + 8 + m) return true;
     const e = this.entranceUV(x, z);
-    if (e.u > -75 && e.u < 6 && Math.abs(e.v - this.laneV(e.u)) < 3.5 + m) return true;
+    if (e.u > -75 && e.u < 6 && Math.abs(e.v - this.laneV(e.u)) < (e.u > -16 ? this.main.hw(0) + 2 : 3.5) + m) return true;
     const [px, pz] = this.main.point(this.main.L);
     return Math.hypot(x - px, z - pz) < 14 + m;
   }
@@ -434,6 +443,22 @@ export class Mine {
       const a = add[(j - j0) * (k1 - k0 + 1) + (i - k0)];
       if (a > 0) T.H[j * W + i] += a;
     }
+    // the ride in: smooth the snow in front of the mouth into a ramp that's level across and meets the tunnel
+    // floor exactly (the slope used to tilt across the lane and dip up to a metre below the floor on the left,
+    // so riders tripped on a lip where the ice starts)
+    const f0 = c.floorAt(0), RAMP = 12;
+    const upHill = T.terrainHeight(ox - tx * RAMP, oz - tz * RAMP);
+    for (let j = j0; j <= j1; j++) for (let i = k0; i <= k1; i++) {
+      const x = T.x0 + i * 3, z = T.z0 - j * 3, u = (x - ox) * tx + (z - oz) * tz, av = Math.abs((x - ox) * nx + (z - oz) * nz);
+      if (u < -RAMP - 3 || u > 3.5) continue;
+      const hw = c.hw(0);
+      const across = av < hw + 3 ? 1 : u < -3 ? smoothstep(hw + 6, hw + 3, av) : 0;
+      if (across <= 0) continue;
+      const want = u >= 0 ? c.floorAt(u) : f0 + (upHill - f0) * Math.min(1, -u / RAMP);
+      const w = across * (u >= -RAMP ? 1 : smoothstep(-RAMP - 3, -RAMP, u));
+      const k = j * W + i;
+      T.H[k] += (want - T.H[k]) * w;
+    }
     // the way out: a short cutting down to the bowl floor
     for (const [s0, s1] of [[c.sOut - 4, c.L]]) {
       for (let s = s0; s <= s1; s += 1) {
@@ -468,7 +493,7 @@ export class Mine {
     for (let k = 0; k < 900 && out.length < 150; k++) {
       const u = -70 + rr() * (this.knollLen + 95), v = (rr() * 2 - 1) * 55;
       const lane = this.laneV(u);
-      if (u < 6 && Math.abs(v - lane) < 4.2) continue;                   // the lane
+      if (u < 6 && Math.abs(v - lane) < (u > -16 ? c.hw(0) + 2.5 : 4.2)) continue;   // the lane (as wide as the mouth near it)
       if (u > -6 && u < this.knollLen && Math.abs(v) < c.hw(0) + 6) continue;   // not on the knoll's face or top
       const x = ox + tx * u + nx * v, z = oz + tz * u + nz * v;
       if (out.some(([a, b]) => Math.hypot(a - x, b - z) < 3.2)) continue;

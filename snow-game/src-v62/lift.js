@@ -42,8 +42,10 @@ export class Chairlift {
     this._layoutTowers();
     this._buildPath();
     this._buildMeshes();
-    // both cables, tower to tower, can be ground from the air (hold RB as you fly past one)
-    const dA = this._along(this.towers[1] || this.towers[0]), dB = this._along(this.towers[this.towers.length - 2] || this.towers[0]);
+    // both cables can be ground from the air (hold RB as you fly past one): the whole way between the
+    // stations, including the low bottom and top spans (they used to stop at the first and last towers),
+    // ending a little short of each station so you come off before the loading area and the bull wheel
+    const dA = this._along(this.towers[0]) + 16, dB = this._along(this.towers[this.towers.length - 1]) - 12;
     for (const line of [this.upLine, this.downLine]) {
       const pts = line.filter((q, k) => k % 6 === 0 && this._along(q) >= dA && this._along(q) <= dB);
       if (pts.length > 1) terrain.addRailChain(pts, 'liftcable', 0.05, 0.06, { lift: this });

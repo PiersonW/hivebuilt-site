@@ -97,6 +97,8 @@ const lifts = LIFTS.map(l => new Chairlift(scene, terrain, l.bottom, l.top, { na
 let curLift = lifts[0];
 const trailMap = new TrailMap(terrain, lifts);
 document.getElementById('map-wrap').appendChild(trailMap.canvas);
+// tap the trail map on the lift to see it big (tap again to shrink it): phones' screens are small
+document.getElementById('map-panel').addEventListener('click', () => document.getElementById('lift-ui').classList.toggle('map-big'));
 
 const rider = new Rider(scene, terrain);
 rider.isPlayer = true;      // (the mine takes over the ground for you while you're in it)
@@ -113,6 +115,7 @@ const sbx = new SbxRace(scene, terrain);    // snowboard cross: you and 5 bots o
 const net = new Net();                      // online snowboard cross with friends (room codes)
 const rideNet = new Net();                  // riding the mountain together (its own room)
 const ride = new RideTogether(scene, terrain, rideNet);
+try { if (localStorage.getItem('snowNames') === '0') ride.setShowNames(false); } catch {}
 const longJump = new LongJump(terrain);
 // background music (original pop-punk): starts on the first click / key / controller press (browser rule)
 const music = new Music();
@@ -237,7 +240,7 @@ const sledRun = new SledRun(scene, terrain.sled, rider);
 const sledEl = document.createElement('div'); sledEl.id = 'sled-panel'; sledEl.className = 'hidden'; document.body.appendChild(sledEl);
 const sledClockEl = document.createElement('div'); sledClockEl.id = 'sled-clock'; sledClockEl.className = 'hidden'; document.body.appendChild(sledClockEl);
 const sledHintEl = document.createElement('div'); sledHintEl.id = 'sled-hint'; sledHintEl.className = 'hidden'; document.body.appendChild(sledHintEl);
-let sledBest = {}, sledSel = 0, sledView = 'pick', sledResult = null, sledWallT = 0;
+let sledBest = {}, sledSel = 0, sledView = 'pick', sledResult = null, sledWallT = 0, sledDownWas = false;
 try { sledBest = JSON.parse(localStorage.getItem('snowSledBest') || '{}') || {}; } catch {}
 const sledBestAny = () => { const v = SLED_KINDS.map(k => sledBest[k]).filter(Boolean); return v.length ? Math.min(...v) : 0; };
 function openSledPick() {
@@ -279,7 +282,7 @@ function startSled(kind) {
   sledRun.start(kind);
   hud.show(true); hud.setRun({ id: 'sled', name: 'Sliding Track', diff: 'blue' });
   sledClockEl.classList.remove('hidden');
-  sledHintEl.innerHTML = input.padName || IS_XBOX ? `Tap <b>A</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}` : `Tap <b>Space</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}`;
+  sledHintEl.innerHTML = IS_TOUCH && !input.padName ? `Tap <b>PUSH</b> to ${kind === 'luge' ? 'pull off' : 'push'} · stick <b>down</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'} · stick ← → steers` : input.padName || IS_XBOX ? `Tap <b>A</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}` : `Tap <b>Space</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}`;
   sledHintEl.classList.remove('hidden');
   terrain.sled.showBoard(SLEDS[kind].name.toUpperCase(), 'On the track…');
 }
@@ -318,7 +321,9 @@ function updateSled(dt, inp) {
   }
   if (inp.menuPressed || inp.restartPressed) { openSledPick(); return; }
   const push = inp.taps.has('Space') || inp.padTaps.has(BTN.A);
-  const evs = sledRun.update(game.paused ? 0 : dt, { steer: inp.steer || 0, push, hold: !!inp.up, load: !!inp.downPressed, tuck: !!inp.down });
+  // jump in / lie back: ↓ pressed (keyboard, pad), or the phone stick pushed down
+  const load = !!inp.downPressed || (!!inp.down && !sledDownWas); sledDownWas = !!inp.down;
+  const evs = sledRun.update(game.paused ? 0 : dt, { steer: inp.steer || 0, push, hold: !!inp.up, load, tuck: !!inp.down });
   sledWallT = Math.max(0, sledWallT - dt);
   for (const ev of evs) {
     if (ev.type === 'stride') sfx.click();
@@ -843,11 +848,12 @@ function updateHeliMode(dt, inp) {
 
 // ---------- right stick: swing the camera round you; let go and it eases back behind you ----------
 const stickLook = { yaw: 0, pitch: 0 };
+const airborne = () => rider.state === 'fly' || rider.state === 'air';
 function applyStickLook(dt, inp, skip) {
   const lx = inp.lookX || 0, ly = inp.lookY || 0;
   if (!skip && (Math.abs(lx) > 0.05 || Math.abs(ly) > 0.05)) {
     stickLook.yaw = Math.max(-Math.PI, Math.min(Math.PI, stickLook.yaw - lx * 2.6 * dt));
-    stickLook.pitch = Math.max(-0.25, Math.min(0.95, stickLook.pitch - ly * 1.6 * dt));
+    stickLook.pitch = Math.max(-0.25, Math.min(airborne() ? 1.6 : 0.95, stickLook.pitch - ly * 1.6 * dt));
   } else {
     const k = 1 - Math.exp(-5 * dt);
     stickLook.yaw -= stickLook.yaw * k; stickLook.pitch -= stickLook.pitch * k;
@@ -857,7 +863,7 @@ function applyStickLook(dt, inp, skip) {
   const off = camera.position.clone().sub(t);
   off.applyAxisAngle(new THREE.Vector3(0, 1, 0), stickLook.yaw);
   const hd = Math.hypot(off.x, off.z), d = off.length(), el = Math.atan2(off.y, hd) + stickLook.pitch;
-  const e = Math.max(-0.2, Math.min(1.3, el));
+  const e = Math.max(-0.2, Math.min(airborne() ? 1.52 : 1.3, el));     // (up in the air: right overhead, looking straight down)
   off.set(off.x / (hd || 1) * Math.cos(e) * d, Math.sin(e) * d, off.z / (hd || 1) * Math.cos(e) * d);
   camera.position.copy(t).add(off);
   camera.position.y = Math.max(camera.position.y, terrain.heightAt(camera.position.x, camera.position.z) + 0.8);
@@ -884,7 +890,7 @@ function updateFreeLook(dt, inp, looking) {
   if (!looking) return;
   const lx = (inp.steer || 0) + (inp.lookX || 0), ly = (inp.up ? 1 : 0) - (inp.down ? 1 : 0) - (inp.lookY || 0);
   freeLook.yaw -= lx * 1.7 * dt + (inp.mouseX || 0) * 0.005;
-  freeLook.pitch = Math.max(-0.15, Math.min(1.3, freeLook.pitch + ly * 1.2 * dt + (inp.mouseY || 0) * 0.004));
+  freeLook.pitch = Math.max(-0.15, Math.min(rider.state === 'fly' ? 1.52 : 1.3, freeLook.pitch + ly * 1.2 * dt + (inp.mouseY || 0) * 0.004));
 }
 function applyFreeLook(dt) {
   if (freeLook.blend <= 0) return;
@@ -2214,7 +2220,8 @@ function tick(dt, now) {
     acc += game.paused ? 0 : dt;
     // look around: hold Shift (LT) when you're stopped, or while floating under the parachute,
     // and the arrows (left stick) swing the camera instead of moving you
-    const canLook = (rider.state === 'ride' && rider.speed < (freeLook.on ? 4 : 2)) || (rider.state === 'fly' && rider.chute);
+    // (in the wingsuit too: you glide on hands-off while you look, so you can look straight down at where you're headed)
+    const canLook = (rider.state === 'ride' && rider.speed < (freeLook.on ? 4 : 2)) || rider.state === 'fly';
     const looking = !!inp.brake && canLook;
     // (the A press that signed you up shouldn't also pop a jump at the start line)
     if (game.holdJump && !inp.jump) game.holdJump = false;
@@ -2378,12 +2385,19 @@ function tick(dt, now) {
   for (const f of ride.friends.values()) if (!f.off) tracks.mark(f.id, f.rider);
   for (const n of npcs.riders) if (n.active) npcTracks.mark(n, n.rider);
   tracks.flush(); npcTracks.flush();
+  // friends' names on / off: N, or the Aa button on a phone (saved in this browser)
+  if (inp.taps.has('KeyN') && ride.active) {
+    ride.setShowNames(!ride.showNames);
+    try { localStorage.setItem('snowNames', ride.showNames ? '1' : '0'); } catch {}
+    hud.popup(ride.showNames ? "👀 Friends' names on" : "🙈 Friends' names off", 0);
+  }
   // where your friends are: name + distance over them, or at the screen edge pointing their way
-  friendMarks.update(camera, rider.pos, ride.friends, ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled' || game.mode === 'snowmo'));
+  friendMarks.update(camera, rider.pos, ride.friends, ride.showNames && ride.active && !replayer.active && (game.mode === 'run' || game.mode === 'lift' || game.mode === 'liftwait' || game.mode === 'heli' || game.mode === 'sled' || game.mode === 'snowmo'));
   if (touch) {
     const m = game.mode, open = achOpen || replayer.active;
+    touch.setNames(ride.active && !open && m !== 'menu', ride.showNames);
     touch.setAction?.(open ? null : m === 'snowmo' ? (smRide.air ? null : ['HOP OFF', 'KeyG']) : m === 'run' ? smAct : null);
-    touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : 'off');
+    touch.setMode(open ? 'off' : m === 'snowmo' ? 'snowmo' : m === 'run' || (m === 'shop' && !counterOpen) ? 'run' : m === 'heli' ? 'heli' : m === 'lift' ? 'lift' : m === 'sled' && sledView !== 'result' ? 'sled' : 'off');
     document.body.classList.toggle('ingame', m === 'run' || m === 'snowmo' || m === 'heli' || m === 'lift' || m === 'liftwait');
   }
   rideEvents(dt);

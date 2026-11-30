@@ -17,6 +17,7 @@ export class RideTogether {
   constructor(scene, terrain, net) {
     this.scene = scene; this.T = terrain; this.net = net;
     this.friends = new Map();      // id -> { name, rider, tag, snaps, color }
+    this.showNames = true;         // friends' name tags (phones can turn them off: the screen's small)
     this.sendT = 0;
     this.events = [];              // for the game: { type: 'shoved' | 'tag' | 'tagstart' | 'tagend', ... }
     this.tag = null;               // a game of tag: { g, it, s, left, times: {id: seconds as it}, names, from, noBackT }
@@ -78,7 +79,12 @@ export class RideTogether {
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(1.6, 0.4, 1); sp.position.set(0, 2.35, 0); sp.renderOrder = 10;
+    sp.visible = this.showNames || !!f.isIt;     // (whoever's IT in tag always shows)
     f.tag = sp; f.rider.root.add(sp);
+  }
+  setShowNames(on) {
+    this.showNames = !!on;
+    for (const f of this.friends.values()) if (f.tag) f.tag.visible = this.showNames || !!f.isIt;
   }
   _drop(id) {
     const f = this.friends.get(id);

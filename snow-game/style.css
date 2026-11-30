@@ -96,6 +96,13 @@ button { font-family: inherit; cursor: pointer; border: 2px solid #fff; color: #
 #lift-guide .arrow { color: #ffd23a; font-size: 22px; margin-right: 6px; }
 
 #lift-ui.hide-map #map-panel, #lift-ui.hide-hl #hl-panel { display: none; }
+/* the trail map: tap it to see it big */
+#map-panel { cursor: zoom-in; }
+#lift-ui.map-big:not(.replaying):not(.hide-map) #map-panel { display: flex; top: 8px; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 30; cursor: zoom-out; background: rgba(10, 30, 60, 0.85); }
+#lift-ui.map-big #hl-panel { display: none; }
+body.touch #map-panel { top: 52px; bottom: 8px; left: max(8px, env(safe-area-inset-left)); padding: 6px; }
+body.touch #map-panel .panel-title::after { content: ' · tap to enlarge'; text-transform: none; letter-spacing: 0; }
+body.touch #lift-ui.map-big #map-panel .panel-title::after { content: ' · tap to close'; }
 .toggle { opacity: 0.55; }
 .toggle.on { opacity: 1; background: rgba(255,255,255,0.18); }
 kbd { font-family: inherit; font-size: 10px; border: 1px solid rgba(255,255,255,0.5); border-radius: 3px; padding: 0 3px; margin-left: 3px; opacity: 0.8; }
@@ -220,6 +227,8 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 #touch.hidden, #touch .hidden { display: none !important; }
 #t-stick-zone { position: absolute; left: 0; bottom: 0; width: 45%; height: 62%; pointer-events: auto; touch-action: none; }
+/* drag here to look around (under the buttons, so they still get their taps) */
+#t-look-zone { position: absolute; right: 0; top: 18%; width: 55%; height: 82%; pointer-events: auto; touch-action: none; }
 #t-stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.35); left: 110px; top: calc(100% - 120px); opacity: 0.55; }
 #t-stick.on { opacity: 1; }
 #t-knob { position: absolute; left: 30px; top: 30px; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.75); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
@@ -233,6 +242,9 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #t-act { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 206px); width: auto; height: 52px; padding: 0 20px; border-radius: 26px; font-size: 15px; background: rgba(230, 110, 40, 0.8); border-color: #fff; }
 #t-act.hidden { display: none; }
 #t-menu { left: max(10px, env(safe-area-inset-left)); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }
+#t-names { left: calc(max(10px, env(safe-area-inset-left)) + 52px); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 16px; }
+#t-names.hidden { display: none; }
+#t-names.off { text-decoration: line-through; opacity: 0.6; }
 body.touch #controls-help, body.touch #lift-hint, body.touch .hint, body.touch #menu-controls { display: none !important; }
 body.touch #speedo { right: auto; left: 50%; transform: translateX(-50%) scale(0.6); transform-origin: bottom center; bottom: 0; }
 body.touch #lift-top { padding-top: 6px; }
