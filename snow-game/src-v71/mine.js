@@ -25,7 +25,7 @@ const PIT = 16;             // how deep the open shafts go
 const BED = 0.35;           // rock bed under the ice
 const OPEN_WALL = 3.4;      // timber walls of the open cutting
 const NT = 16;              // torches lit at once
-const NCUT = 10;            // junction cut-outs
+const NCUT = 32;            // junction cut-outs
 const RIDER_TOP = 1.75;
 // The Ice Cave: drop into the first shaft and, instead of a dead end, a natural cave runs out of the bottom of it,
 // winds down under the backside bowl (one big cavern on the way) and comes out on the slope just beside and below
@@ -126,7 +126,7 @@ class Corridor {
   floorAt(s) {
     let h = this.nominal(s);
     for (const g of this.gaps) {
-      if (s > g.s && s < g.s + g.w) return h - PIT;
+      if (s > g.s && s < g.s + g.w) return g.cave ? this.nominal(g.s + g.w / 2) - PIT : h - PIT;     // (the cave's shaft: one flat floor, level with the cave)
       const u = s - (g.s - g.ramp);
       if (u > 0 && s <= g.s) h += g.lip * (u / g.ramp) * (u / g.ramp);
     }
@@ -259,6 +259,8 @@ export class Mine {
       for (let i = 0; i < n; i++) { const s = i * c.ds; c.f[i] = Math.min(c.f[i], S[i] - (c.H(s) + 2) * (1 - smoothstep(L - 26, L - 2, s)), S[i] - 0.4); }
       c.f[0] = f0; c.f[n - 1] = Math.min(fE, S[n - 1] - 0.4);
     }
+    // level with the shaft bottom for the first stretch (you land on it), then easing down into the descent
+    for (let i = 0; i < n; i++) { const s = i * c.ds; if (s < 34) c.f[i] = f0 + (c.f[i] - f0) * smoothstep(12, 34, s); }
     // where it opens out (no rock left over the roof) near the far end
     let i1 = n - 1; while (i1 > n / 2 && S[i1] - c.f[i1] - c.H(i1 * c.ds) - 1.2 < 0) i1--;
     c.sIn = -100; c.sOut = Math.min(L - 6, i1 * c.ds);
@@ -596,21 +598,36 @@ export class Mine {
     const add = (o, oy, dx, dz, len, slope, hw, H, wh, target, ice) => {
       A.push(new THREE.Vector4(o[0], oy, o[1], len)); B.push(new THREE.Vector4(dx, dz, slope, hw)); C.push(new THREE.Vector4(H, wh, target, ice ? 1 : 0));
     };
+    // a cut along corridor `k` from sa to sb, in short straight pieces so it follows the bends
+    // (one long box drifted off a curving tunnel and cut holes through to the outside)
+    // (each piece is sized from the narrowest, lowest part of corridor `sz` along it, minus a margin,
+    //  so it never cuts above the other tunnel's roof)
+    const along = (k, sa, sb, n, sz, mg, target, ice) => {
+      for (let i = 0; i < n; i++) {
+        let a = lerp(sa, sb, i / n), e = lerp(sa, sb, (i + 1) / n);
+        const step = Math.sign(sb - sa) * 0.6;            // overlap the pieces a little at each bend
+        if (i > 0) a -= step; if (i < n - 1) e += step;
+        const [ax, az] = k.point(a), [bx, bz] = k.point(e);
+        let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+        let hw = 1e9, H = 1e9, wh = 1e9;
+        for (let t = 0; t <= 8; t++) {
+          const q = sz === k ? lerp(a, e, t / 8) : this._project(sz, ...k.point(lerp(a, e, t / 8))).s;
+          hw = Math.min(hw, sz.hw(q)); H = Math.min(H, sz.H(q)); wh = Math.min(wh, sz.wallH(q));
+        }
+        add([ax, az], k.nominal(a), dx, dz, l, (k.nominal(a) - k.nominal(e)) / l, hw - mg[0], H - mg[1], wh - mg[2], target, ice);
+      }
+    };
     for (const c of this.corr) {
       if (c === m) continue;
       for (const j of c.joins) {
         const atStart = j.s0 === 0;
         // the main tunnel's walls, cut where the side passage goes through them (not its floor or ice)
         const s0 = atStart ? 0 : c.L, s1 = atStart ? 34 : c.L - 34;
-        const [ax, az] = c.point(s0), [bx, bz] = c.point(s1);
-        let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
-        add([ax, az], c.nominal(s0), dx, dz, l, (c.nominal(s0) - c.nominal(s1)) / l, c.hw(s1) - 0.3, c.H(s1) - 0.3, c.wallH(s1) - 0.15, m.id, false);
+        along(c, s0, s1, 3, c, [0.3, 0.3, 0.15], m.id, false);
         if (c.cave) continue;      // (the cave leaves from the bottom of a shaft: only the shaft wall needs cutting)
         // the side passage's walls, floor and ice inside the main tunnel
-        const ms = this._project(m, ax, az).s, ma = ms - 30, mb = ms + 30;
-        const [mx0, mz0] = m.point(ma), [mx1, mz1] = m.point(mb);
-        let ex = mx1 - mx0, ez = mz1 - mz0; const ml = Math.hypot(ex, ez); ex /= ml; ez /= ml;
-        add([mx0, mz0], m.nominal(ma), ex, ez, ml, (m.nominal(ma) - m.nominal(mb)) / ml, m.hw(ms) - 0.6, m.H(ms) - 0.5, m.wallH(ms) - 0.3, c.id, true);
+        const [ax, az] = c.point(s0), ms = this._project(m, ax, az).s;
+        along(m, ms - 30, ms + 30, 4, m, [0.6, 0.5, 0.3], c.id, true);
       }
     }
     while (A.length < NCUT) { A.push(new THREE.Vector4(0, -1e5, 0, 0)); B.push(new THREE.Vector4(1, 0, 0, 0)); C.push(new THREE.Vector4(0, 0, -1, 0)); }
@@ -644,7 +661,7 @@ export class Mine {
     for (const s of ss) {
       const [px, pz] = c.point(s), [tx, tz] = c.dir(s), nx = -tz, nz = tx;
       const hw = c.hw(s), H = c.H(s), wh = c.wallH(s), f = c.nominal(s), pit = c.pitAt(s);
-      const bed = pit ? -PIT - 0.5 : -BED, sky = c.sky(s), open = c.open(s);
+      const bed = pit ? (pit.cave ? c.nominal(pit.s + pit.w / 2) - PIT - f - 0.03 : -PIT - 0.5) : -BED, sky = c.sky(s), open = c.open(s);
       if (c.cave && open) continue;                        // (the cave just ends at its mouth: no walls out on the slope)
       const ring = [];
       // profile points (v across, w up, kind: 0 floor, 1 wall, 2 roof)
@@ -1160,8 +1177,10 @@ export class Mine {
       const sm = (s0 + s1) / 2, slope = (cv.nominal(base) - cv.nominal(Math.min(cv.L, s1))) / l;
       A.push(new THREE.Vector4(ax, cv.nominal(base), az, l + 3));
       B.push(new THREE.Vector4(dx, dz, slope, cv.hw(sm) + 0.15));
-      C.push(new THREE.Vector4(cv.H(sm) + 0.4, cv.wallH(sm), cv.sOut - base, cv.L + 5 - base));
-      D.push(new THREE.Vector4(0, -2.5, -2.5, 0));
+      // (the snow is the floor out past the mouth: keep everything up to 0.35 m over the floor, and only ever cut
+      // the tunnel's own shape, never the full height, so there's no hole to see under the mountain)
+      C.push(new THREE.Vector4(cv.H(sm) + 0.4, cv.wallH(sm), 1e9, -1e9));
+      D.push(new THREE.Vector4(1e9, 0.35, 0.35, 0));
     }
     return { A, B, C, D };
   }
