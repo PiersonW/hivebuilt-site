@@ -282,7 +282,7 @@ function startSled(kind) {
   sledRun.start(kind);
   hud.show(true); hud.setRun({ id: 'sled', name: 'Sliding Track', diff: 'blue' });
   sledClockEl.classList.remove('hidden');
-  sledHintEl.innerHTML = IS_TOUCH && !input.padName ? `Tap <b>PUSH</b> to ${kind === 'luge' ? 'pull off' : 'push'} · stick <b>down</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'} · stick ← → steers` : input.padName || IS_XBOX ? `Tap <b>A</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}` : `Tap <b>Space</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}`;
+  sledHintEl.innerHTML = IS_TOUCH && !input.padName ? `Tap <b>PUSH</b> to ${kind === 'luge' ? 'pull off' : 'push'} · stick <b>down</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'} · stick ← → steers · <b>BRAKE</b> in fast turns or you'll flip` : input.padName || IS_XBOX ? `Tap <b>A</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}` : `Tap <b>Space</b> to ${kind === 'luge' ? 'pull off' : 'push'} · <b>↓</b> to ${kind === 'bob' ? 'jump in' : kind === 'luge' ? 'lie back' : 'dive on'}`;
   sledHintEl.classList.remove('hidden');
   terrain.sled.showBoard(SLEDS[kind].name.toUpperCase(), 'On the track…');
 }
@@ -323,7 +323,7 @@ function updateSled(dt, inp) {
   const push = inp.taps.has('Space') || inp.padTaps.has(BTN.A);
   // jump in / lie back: ↓ pressed (keyboard, pad), or the phone stick pushed down
   const load = !!inp.downPressed || (!!inp.down && !sledDownWas); sledDownWas = !!inp.down;
-  const evs = sledRun.update(game.paused ? 0 : dt, { steer: inp.steer || 0, push, hold: !!inp.up, load, tuck: !!inp.down });
+  const evs = sledRun.update(game.paused ? 0 : dt, { steer: inp.steer || 0, push, hold: !!inp.up, load, tuck: !!inp.down, brake: !!inp.brake });
   sledWallT = Math.max(0, sledWallT - dt);
   for (const ev of evs) {
     if (ev.type === 'stride') sfx.click();
@@ -386,6 +386,8 @@ const smLook = { yaw: 0, pitch: 0 };
 let smAcc = 0, smWasBC = false;
 const inBackcountry = (p) => p.x > BACKCOUNTRY.crest + 6;
 const padOrKey = (pad, key) => input.padName || IS_XBOX ? pad : key;
+// the jump button, in the player's own controls
+const jumpName = () => IS_TOUCH && !input.padName ? '<b>JUMP</b>' : input.padName || IS_XBOX ? '<b>A</b>' : '<b>Space</b>';
 // act: the phone button that goes with this hint, e.g. ['HOP ON', 'KeyG'] (phones have no G or K key)
 let smAct = null;
 function setSmHint(html, act = null) { smAct = html ? act : null; if (html) { if (smHintEl.innerHTML !== html) smHintEl.innerHTML = html; smHintEl.classList.remove('hidden'); } else smHintEl.classList.add('hidden'); }
@@ -450,6 +452,7 @@ function updateSnowmo(dt, inp) {
     }
     if (crash) break;
   }
+  if (!crash) snowmoHits();
   if (crash) { leaveSnowmo(`💥 ${crash}`); sfx.crash(); chase.shake = 0.8; hud.popup(`${crash}${crashLost ? `<span class="pts">lost: ${crashLost}</span>` : ''}`, 0, true); return; }
   if (game.started || smRide.speed > 0.5) { game.started = true; if (!game.paused) game.time += dt; }
   smRide.updateVisual(dt);
@@ -1663,6 +1666,36 @@ function updateGlide(dt) {
   return;
 }
 
+// ---------- today: every point scored and every foot skied or ridden down, all day (saved in this browser) ----------
+const today = (() => {
+  const key = new Date().toLocaleDateString('en-CA');
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('snowToday') || 'null'); } catch {}
+  if (!d || d.date !== key) d = { date: key, points: 0, vert: 0, runs: 0 };
+  return d;
+})();
+let todayLastScore = 0, todaySaveT = 0, todayY = null;
+const dayEl = document.getElementById('hud-day'), vertEl = document.getElementById('hud-vert');
+function saveToday() { try { localStorage.setItem('snowToday', JSON.stringify(today)); } catch {} }
+function updateToday(dt) {
+  // new day while playing (past midnight): start over
+  const key = new Date().toLocaleDateString('en-CA');
+  if (key !== today.date) { today.date = key; today.points = 0; today.vert = 0; today.runs = 0; }
+  // points: whatever this run's score went up by (it starts over at 0 each run)
+  if (game.score > todayLastScore) today.points += game.score - todayLastScore;
+  todayLastScore = game.score;
+  // vertical: going down the mountain on skis or a board (not snowmobiles, sleds or the wingsuit)
+  const skiing = game.mode === 'run' && (rider.state === 'ride' || rider.state === 'air' || rider.state === 'grind') && !rider.climbing;
+  const y = rider.pos.y;
+  if (skiing && todayY !== null && todayY - y > 0 && todayY - y < 15) today.vert += todayY - y;
+  todayY = skiing ? y : null;
+  const pts = today.points.toLocaleString(), ft = `${Math.round(today.vert * 3.281).toLocaleString()} ft down`;
+  if (dayEl.textContent !== pts) dayEl.textContent = pts;
+  if (vertEl.textContent !== ft) vertEl.textContent = ft;
+  todaySaveT += dt; if (todaySaveT > 5) { todaySaveT = 0; saveToday(); }
+}
+window.addEventListener('pagehide', saveToday);
+
 // Riding into a lift line ends the run.
 function endRun(l) {
   recorder.finishRun();
@@ -1673,7 +1706,9 @@ function endRun(l) {
     ['Best trick', game.bestTrick ? `${game.bestTrick.name} (${game.bestTrick.points.toLocaleString()})` : '—'],
     ['Top speed', `${Math.round(rider.topSpeed * 2.237)} mph`],
     ['Crashes', game.crashes],
+    ['Today', `${today.points.toLocaleString()} pts · ${Math.round(today.vert * 3.281).toLocaleString()} ft down · ${++today.runs} run${today.runs === 1 ? '' : 's'}`],
   ];
+  saveToday();
   document.getElementById('run-summary').innerHTML = '<div class="panel-title">Last run</div><table>' + rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('') + '</table>';
   startLift(l, true);
 }
@@ -1699,8 +1734,8 @@ function updateLiftGuide() {
     const above = Math.max(0, rider.pos.y - terrain.heightAt(rider.pos.x, rider.pos.z));
     const ft = Math.round(above * 3.281);
     liftGuideEl.innerHTML = rider.chute
-      ? `🪂 ${ft} ft` + (flightTips ? `<br><small>← → steer · hold Shift + arrows to look around · you'll touch down and ride away</small>` : '')
-      : `🦅 ${ft} ft` + (flightTips ? `<br><small>↓ dive · ↑ flare · ← → turn · Space / A opens the parachute (it opens by itself at 50 ft)</small>` : '');
+      ? `🪂 ${ft} ft` + (above > 25 ? `<br><small>${jumpName()}: back to the wingsuit</small>` : '') + (flightTips ? `<br><small>← → steer · ${IS_TOUCH && !input.padName ? 'drag on the right' : 'hold Shift + arrows'} to look around · you'll touch down and ride away</small>` : '')
+      : `🦅 ${ft} ft` + `<br><small>${jumpName()}: parachute</small>` + (flightTips ? `<br><small>↓ dive · ↑ flare · ← → turn · (the parachute opens by itself at 50 ft)</small>` : '');
     liftGuideEl.classList.remove('hidden');
     return;
   }
@@ -1757,6 +1792,50 @@ function bailLift() {
   runCamBlend = { t: 0, pos: camPos, quat: camQ };
 }
 
+// ---------- running into people: bots and friends ----------
+// On a snowmobile you knock them down and keep going; on skis or a board you both go down.
+const hitCool = new Map();      // who -> seconds before they can be hit again
+function peopleNear(p, r) {
+  const out = [];
+  for (const n of npcs.riders) {
+    if (!n.active || n.rider.state === 'crash' || n.rider.state === 'lift') continue;
+    const B = n.rider, d = Math.hypot(B.pos.x - p.x, B.pos.z - p.z);
+    if (d < r && Math.abs(B.pos.y - p.y) < 1.8) out.push({ key: n, bot: B, pos: B.pos, d, name: 'a skier' });
+  }
+  for (const f of ride.friends.values()) {
+    if (f.off || !f.snaps.length || !['ride', 'air', 'grind'].includes(f.rider.state)) continue;
+    const q = f.rider.root.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d < r + 0.3 && Math.abs(q.y - p.y) < 2) out.push({ key: f.id, friend: f, pos: q, d, name: f.name });   // (a little extra reach: they're drawn slightly in the past)
+  }
+  return out.filter(h => !(hitCool.get(h.key) > 0));
+}
+function coolHits(dt) { for (const [k, t] of hitCool) { if (t - dt <= 0) hitCool.delete(k); else hitCool.set(k, t - dt); } }
+function knockDown(h, from, vel, kind) {
+  hitCool.set(h.key, 2);
+  const dx = h.pos.x - from.x, dz = h.pos.z - from.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d;
+  if (h.bot) {
+    h.bot.vel.x += vel.x * 0.6 + nx * 4; h.bot.vel.z += vel.z * 0.6 + nz * 4; h.bot.vel.y += 2;
+    h.bot.doCrash(kind === 'sm' ? 'Run over by a snowmobile!' : 'Knocked over!');
+  } else ride.hitFriend(h.friend, nx, nz, racerName(), kind);
+}
+function snowmoHits() {
+  const sp = Math.hypot(smRide.vel.x, smRide.vel.z);
+  if (sp < 3) return;
+  for (const h of peopleNear(smRide.pos, 1.9)) {
+    knockDown(h, smRide.pos, smRide.vel, 'sm');
+    chase.shake = Math.max(chase.shake, 0.35); sfx.hit();
+    hud.popup(h.friend ? `💥 Ran over ${escapeHtml(h.name)}!` : '💥 Ran over a skier!', 0);
+  }
+}
+function riderHits() {
+  if (!['ride', 'air'].includes(rider.state) || rider.speed < 5 || (rider.shoveT || 0) > 0) return;
+  const h = peopleNear(rider.pos, 0.95)[0];
+  if (!h) return;
+  knockDown(h, rider.pos, rider.vel, 'bump');
+  rider.vel.multiplyScalar(0.5);
+  rider.doCrash(`Crashed into ${h.name}!`);
+}
+
 // A shove (grab button on the snow) outside a race: push the nearest friend or skier beside you, maybe knock them over.
 function freeShove() {
   const A = rider;
@@ -1799,8 +1878,10 @@ function rideEvents(dt) {
       if (game.mode !== 'run' || !['ride', 'air', 'grind'].includes(rider.state)) continue;
       rider.vel.x += ev.nx * 5.5; rider.vel.z += ev.nz * 5.5;
       chase.shake = 0.5;
-      const down = Math.random() < 0.3 + (rider.state === 'air' ? 0.35 : 0) + (rider.speed < 6 ? 0.15 : 0);
-      if (down) { if (rider.state === 'grind') rider.rail = null; rider.doCrash(`Shoved over by ${ev.name}!`); }
+      const down = !!ev.k || Math.random() < 0.3 + (rider.state === 'air' ? 0.35 : 0) + (rider.speed < 6 ? 0.15 : 0);
+      if (ev.k) { rider.vel.x += ev.nx * 3; rider.vel.z += ev.nz * 3; }
+      const why = ev.k === 'sm' ? `Run over by ${ev.name}'s snowmobile!` : ev.k === 'bump' ? `Crashed into ${ev.name}!` : `Shoved over by ${ev.name}!`;
+      if (down) { if (rider.state === 'grind') rider.rail = null; rider.doCrash(why); }
       else hud.popup(`${escapeHtml(ev.name)} shoved you!`, 0, true);
     } else if (ev.type === 'tagstart') {
       const msg = ev.me ? "🏷️ Tag! You're IT. Catch someone!" : `🏷️ Tag! ${escapeHtml(ev.itName)} is IT. Stay away!`;
@@ -2071,6 +2152,46 @@ document.getElementById('btn-ach').onclick = () => toggleAch(true);
 document.getElementById('btn-ach-lift').onclick = () => toggleAch(true);
 document.getElementById('ach-close').onclick = () => toggleAch(false);
 
+// ---------- combos: land a trick into a manual and keep it going into the next jump ----------
+// Every trick still scores as it lands. A combo that links tricks with manuals pays a bonus when it ends:
+// the manual's own points, plus everything in the chain again for every extra trick in it. Crash and it's gone.
+const COMBO_GRACE = 0.6;        // s on the snow (not manualing) before a combo ends
+let combo = null;               // { pts, n, names, manualT, manual (ever), grace }
+const fmtS = (t) => `${t.toFixed(1)}s`;
+function comboLive() {
+  if (!combo) return '';
+  const parts = combo.names.slice(-3);
+  return `🔗 ${combo.n > 0 ? `x${combo.n + 1} · ` : ''}${parts.join(' + ')}${parts.length ? ' + ' : ''}Manual ${fmtS(combo.manualT)}`;
+}
+function comboLanded(res) {
+  if (combo && (rider.manual || combo.grace > 0)) { combo.pts += res.points; combo.n++; combo.names.push(res.name); combo.grace = COMBO_GRACE; }
+  else combo = { pts: res.points, n: 1, names: [res.name], manualT: 0, manual: false, grace: COMBO_GRACE };
+}
+function updateCombo(dt) {
+  if (!combo && rider.manual && rider.state === 'ride') combo = { pts: 0, n: 0, names: [], manualT: 0, manual: true, grace: COMBO_GRACE };
+  if (!combo) return;
+  if (rider.state === 'crash' || game.mode !== 'run') {
+    if (rider.state === 'crash' && combo.manual && (combo.n > 1 || combo.manualT > 1)) hud.popup('🔗 Combo lost', 0, true);
+    combo = null; return;
+  }
+  if (rider.manual && rider.state === 'ride') { combo.manualT += dt; combo.manual = true; combo.grace = COMBO_GRACE; return; }
+  if (rider.state !== 'ride') return;      // in the air or on a rail: still going
+  combo.grace -= dt;
+  if (combo.grace > 0) return;
+  const c = combo; combo = null;
+  if (!c.manual) return;                   // no manual, no combo: the tricks already scored on their own
+  const manPts = Math.round(c.manualT * 150 / 10) * 10;
+  if (c.n === 0 && c.manualT < 1.5) return;
+  const bonus = manPts + (c.pts + manPts) * Math.max(0, c.n - 1);
+  if (bonus <= 0) return;
+  game.score += bonus;
+  if (comp && comp.state === 'live' && (comp.id === 'pipe' || comp.id === 'park')) comp.score += bonus;
+  const name = c.n > 0 ? `${c.names.join(' + ')} + Manual ${fmtS(c.manualT)}` : `Manual ${fmtS(c.manualT)}`;
+  hud.popup(c.n > 1 ? `🔗 Combo x${c.n + 1}: ${name}` : `🔗 ${name}`, bonus);
+  recorder.onTrick(`Combo: ${name}`, bonus);
+  sfx.click();
+}
+
 function handleEvents() {
   for (const ev of rider.events) {
     if (ev.type === 'takeoff') {
@@ -2090,6 +2211,7 @@ function handleEvents() {
       try { localStorage.setItem('snowFlights', String(flightCount)); } catch {}
     }
     else if (ev.type === 'chute') { hud.popup('🪂 Parachute!', 0); sfx.chute(); }
+    else if (ev.type === 'wingsuit') { hud.popup('🦅 Wingsuit!', 0); sfx.chute(); }
     else if (ev.type === 'grind-start') { if (!tricks.active) { tricks.begin(); recorder.onTakeoff(); } sfx.click(); }
     else if (ev.type === 'land') {
       sfx.land(ev.impact, terrain.groomAt(rider.pos.x, rider.pos.z) < 0.3);
@@ -2106,6 +2228,7 @@ function handleEvents() {
         if (!game.bestTrick || res.points > game.bestTrick.points) game.bestTrick = res;
         recorder.onTrick(res.mult > 1 ? `${res.name} x${res.mult}` : res.name, res.points);
         hud.popup(res.mult > 1 ? `${res.name} <small>x${res.mult}</small>` : res.name, res.points);
+        comboLanded(res);
       }
       if (ev.impact > 6) { chase.shake = Math.min(1, ev.impact / 14); emit(Math.min(60, Math.round(ev.impact * 4)), rider.pos, rider.vel, 4); }
       if (terrain.groomAt(rider.pos.x, rider.pos.z) < 0.3) emitPowder(Math.min(40, 10 + Math.round(ev.impact * 2)), rider.pos, rider.vel, 2.5);
@@ -2238,7 +2361,9 @@ function tick(dt, now) {
     }
     boundaryRope(ropeX0);
     if (sbxOn) sbx.updateVisuals(dt); else if (rider.wantShove) freeShove();
+    if (!sbxOn && !comp) riderHits();
     handleEvents();
+    updateCombo(dt);
     if (!game.started && rider.speed > 0.5) game.started = true;
     if (game.started && !game.paused) game.time += dt;
     // draw the rider (and aim the camera) between the last two physics steps, so fast motion is smooth
@@ -2272,7 +2397,7 @@ function tick(dt, now) {
       const n = Math.round(rider.spray * 4);
       emit(n, rider.pos, rider.vel, 1.5 + rider.spray * 2);
     }
-    hud.update({ score: game.score, time: game.time, speed: rider.state === 'crash' ? 0 : rider.speed, live: rider.state === 'air' || rider.state === 'grind' ? tricks.liveName() : '' });
+    hud.update({ score: game.score, time: game.time, speed: rider.state === 'crash' ? 0 : rider.speed, live: rider.state === 'air' || rider.state === 'grind' ? tricks.liveName() + (combo && combo.manual ? ' 🔗' : '') : rider.manual ? comboLive() : '' });
 
     // which run are we on? (for the HUD and the run summary)
     const ra = terrain.under ? null : terrain.runAt(rider.pos.x, rider.pos.z);
@@ -2376,6 +2501,8 @@ function tick(dt, now) {
 
   treeLod.update(camera.position);
   // riding together: send yourself, draw your friends
+  updateToday(dt);
+  coolHits(dt);
   ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);

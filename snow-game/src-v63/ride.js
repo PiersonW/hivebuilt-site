@@ -31,7 +31,7 @@ export class RideTogether {
     net.on = (event, m) => {
       if (event === 'rs') this._receive(m);
       else if (event === 'bye') this._drop(m.id);
-      else if (event === 'shove' && m.to === this.net.id) this.events.push({ type: 'shoved', name: m.n, nx: m.nx, nz: m.nz });
+      else if (event === 'shove' && m.to === this.net.id) this.events.push({ type: 'shoved', name: m.n, nx: m.nx, nz: m.nz, k: m.k || null });
       else if (event === 'tag') this._tagMsg(m);
     };
     net.onPlayers = (list) => {
@@ -168,6 +168,8 @@ export class RideTogether {
   }
   // shove a friend: their own game decides whether they go down
   shoveFriend(f, nx, nz, name) { this.net.send('shove', { to: f.id, n: name, nx, nz }); }
+  // ran into them: k = 'sm' (your snowmobile ran them over) or 'bump' (you collided on skis / a board): they go down
+  hitFriend(f, nx, nz, name, k) { this.net.send('shove', { to: f.id, n: name, nx, nz, k }); }
 
   // every frame: send our own rider (when we're out on the mountain)
   send(dt, rider, mode, name, score = 0) {

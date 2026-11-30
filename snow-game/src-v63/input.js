@@ -6,7 +6,7 @@ const KEYMAP = {
   up: ['ArrowUp'], down: ['ArrowDown'],
   jump: ['Space'], brake: ['ShiftLeft', 'ShiftRight'],
   g0: ['KeyA'], g1: ['KeyS'], g2: ['KeyD'], g3: ['KeyF'],
-  phantom: ['KeyW'], grind: ['KeyE'],
+  phantom: ['KeyW'], grind: ['KeyE'], manual: ['KeyQ'],
   restart: ['KeyR'], menu: ['Escape'], confirm: ['Enter', 'NumpadEnter'], help: ['KeyH'], pause: ['KeyP'],
 };
 
@@ -65,7 +65,7 @@ export class Input {
   poll() {
     const k = (n) => this._key(n);
     let steer = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
-    let up = k('up'), down = k('down'), jump = k('jump'), brake = k('brake'), grind = k('grind');
+    let up = k('up'), down = k('down'), jump = k('jump'), brake = k('brake'), grind = k('grind'), manual = k('manual');
     const grabsHeld = [k('g0'), k('g1'), k('g2'), k('g3')];
     let pause = k('pause'), phantom = k('phantom'), restart = k('restart'), menu = k('menu'), confirm = k('confirm'), help = k('help');
     let mLeft = k('left'), mRight = k('right'), mUp = k('up'), mDown = k('down');
@@ -99,6 +99,7 @@ export class Input {
       grabsHeld[3] = grabsHeld[3] || b(BTN.Y);
       phantom = phantom || b(BTN.LS);           // left stick click
       grind = grind || b(BTN.RB);               // hold RB to grind rails, boxes and logs
+      manual = manual || b(BTN.B);              // on the snow, hold B to lean back into a manual (in the air B is a grab)
       restart = restart || b(BTN.MENU);
       menu = menu || b(BTN.VIEW);
       confirm = confirm || b(BTN.A);
@@ -124,7 +125,7 @@ export class Input {
     this.mdx = 0; this.mdy = 0;
 
     this.state = {
-      steer, up, down, jump, brake, grind,
+      steer, up, down, jump, brake, grind, manual,
       grab: gi >= 0 ? GRAB_NAMES[gi] : null,
       phantomPressed: pressed.phantom,
       restartPressed: pressed.restart, menuPressed: pressed.menu, confirmPressed: pressed.confirm,
@@ -149,6 +150,7 @@ export const CONTROLS = [
   ['Grab 3 (Method / Japan)', 'D', 'LB'],
   ['Grab 4 (Nose / Tail)', 'F', 'Y'],
   ['Phantom Flip (gear off feet)', 'W', 'Left stick click'],
+  ['Manual (lean back) · land tricks into it for combos', 'Q', 'B (on the snow)'],
   ['Grind: hold it to get on a rail, box, log or cable (on it, ← → keep your balance)', 'E', 'RB (hold)'],
   ['Snowmobile, in the air: flip (↓ back, ↑ front) · spin · Superman / Nac-Nac / Can-Can / No Hander', '↓ ↑ · ← → · A S D F', 'Left stick · X B LB Y'],
   ['Look around (lets go = back behind you)', 'Shift + arrows when stopped', 'Right stick'],

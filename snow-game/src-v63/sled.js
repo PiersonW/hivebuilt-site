@@ -11,7 +11,7 @@
 //   const track = terrain.sled;                 // built by the terrain
 //   const run = new SledRun(scene, track, rider);
 //   run.start('bob' | 'skeleton' | 'luge');
-//   run.update(dt, { steer, push, hold, load, tuck }) -> events   // every frame
+//   run.update(dt, { steer, push, hold, load, tuck, brake }) -> events   // every frame
 //   run.cameraTo(camera, dt)
 import * as THREE from 'three';
 import { smoothstep } from './noise.js';
@@ -21,6 +21,12 @@ const DS = 0.5;                 // m between centre-line samples
 const R_IN = 0.85;              // radius of the U in the straights (and the inside of turns)
 const PUSH_LEN = 24;            // m of push start before you're on the sled
 const SHELL = 0.28;             // thickness of the track walls
+const WALL_LIP = 0.1;           // how close to the top of a wall counts as riding its lip (rad)
+const FLIP_THV = 1.2;           // climbing the wall faster than this (rad/s) at the lip...
+const FLIP_V = 12;              // ...going faster than this (m/s) flips you out over the top
+const FLIP_FAST = 29;           // at the lip at all going faster than this (65 mph) flips you
+const FLIP_STEER = 22;          // steering up into the lip faster than this (50 mph) flips you
+const BRAKE = 9;                // m/s² of brake
 
 // Centre line (x, z): from the start house on the ridge, snaking down the west side of the mountain
 const PTS = [
@@ -33,11 +39,11 @@ const PTS = [
 
 export const SLEDS = {
   bob: { name: 'Bobsled', icon: '🛷', push: 10.5, drag: 0.00082, tuck: 0.00082, mu: 0.006, steer: 1.6,
-    tip: 'Tap Space (A) to push, then you jump in. Steer ← → to hold your line through the turns.' },
+    tip: 'Tap Space (A) to push, then you jump in. Steer ← → to hold your line, and in fast turns steer down the wall or brake (Shift / LT) or you’ll flip out.' },
   skeleton: { name: 'Skeleton', icon: '🛷', push: 9.4, drag: 0.00115, tuck: 0.00094, mu: 0.007, steer: 2.3,
-    tip: 'Tap Space (A) to sprint, then dive on head first. Hold ↓ to tuck your head down. Steer ← →.' },
+    tip: 'Tap Space (A) to sprint, then dive on head first. Hold ↓ to tuck your head down. Steer ← →; brake (Shift / LT) in fast turns or you’ll flip.' },
   luge: { name: 'Luge', icon: '🛷', push: 6.6, drag: 0.0008, tuck: 0.00068, mu: 0.0055, steer: 1.9,
-    tip: 'Tap Space (A) to pull off the start handles, then lie back feet first. Hold ↓ to flatten out. Steer ← →.' },
+    tip: 'Tap Space (A) to pull off the start handles, then lie back feet first. Hold ↓ to flatten out. Steer ← →; brake (Shift / LT) in fast turns or you’ll flip.' },
 };
 export const SLED_KINDS = ['bob', 'skeleton', 'luge'];
 
@@ -425,6 +431,9 @@ export class SledRun {
     if (this.state === 'push' && !riding) a -= 0.15;      // (running on ice is a bit of work)
     // scraping a wall costs speed
     if (this.wallT > 0) { a -= 6 * this.wallT; this.wallT = Math.max(0, this.wallT - dt * 4); }
+    // the brake (Shift / LT / BRAKE): a claw that digs into the ice
+    this.braking = riding && this.state !== 'finish' && !!inp.brake;
+    if (this.braking) a -= BRAKE;
     this.v = Math.max(0, this.v + a * dt);
     if (Math.abs(inp.steer || 0) > 0.1 && riding) this.v *= 1 - 0.015 * dt;
     this.s += this.v * dt;
@@ -435,10 +444,15 @@ export class SledRun {
     if (riding) thA += (inp.steer || 0) * c.steer;
     this.thV += thA * dt; this.th += this.thV * dt;
     const [, topL] = T.side(fr, -1), [, topR] = T.side(fr, 1);
-    if (this.th > topR || this.th < -topL) {
-      const hard = Math.abs(this.thV) > 3.2 && this.v > 14;
+    // up at the lip of a wall: scrape along it, or (climbing it fast) flip out over the top
+    if (this.th > topR - WALL_LIP || this.th < -topL + WALL_LIP) {
+      // flip out: shooting up the wall, or hitting its lip too fast (take the curves too fast and you go over:
+      // steer down the wall or brake), or steering up into the lip at speed
+      const climbing = Math.sign(this.thV) === Math.sign(this.th);
+      const steerUp = riding && Math.abs(inp.steer || 0) > 0.5 && Math.sign(inp.steer) === Math.sign(this.th);
+      const hard = (climbing && Math.abs(this.thV) > FLIP_THV && this.v > FLIP_V) || this.v > FLIP_FAST || (steerUp && this.v > FLIP_STEER);
       if (hard) { this.state = 'crash'; this.crashT = 0; this.timing = false; this.events.push({ type: 'crash', reason: 'Flipped out over the wall!' }); return; }
-      this.th = Math.max(-topL, Math.min(topR, this.th)); this.thV *= -0.25; this.wallT = Math.min(1, this.wallT + 0.6);
+      this.th = Math.max(-topL + WALL_LIP, Math.min(topR - WALL_LIP, this.th)); if (Math.sign(this.thV) === Math.sign(this.th)) this.thV *= -0.25; this.wallT = Math.min(1, this.wallT + 0.6);
       this.events.push({ type: 'wall' });
     }
     // crossing the finish

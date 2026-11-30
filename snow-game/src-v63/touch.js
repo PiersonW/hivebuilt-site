@@ -17,7 +17,8 @@ const BUTTONS = [
   ['jump', 'JUMP', 'Space', ['run', 'heli', 'lift', 'snowmo', 'sled']],
   ['grab', 'GRAB', 'KeyA', ['run', 'snowmo']],
   ['grind', 'GRIND', 'KeyE', ['run']],
-  ['brake', 'BRAKE', 'ShiftLeft', ['run']],
+  ['brake', 'BRAKE', 'ShiftLeft', ['run', 'sled']],
+  ['manual', 'MANUAL', 'KeyQ', ['run']],
 ];
 
 export class TouchControls {
@@ -117,7 +118,7 @@ export class TouchControls {
     this.btns.jump.el.textContent = mode === 'lift' ? 'JUMP OFF' : mode === 'snowmo' ? 'HOP' : mode === 'sled' ? 'PUSH' : 'JUMP';
     this.btns.grab.el.textContent = mode === 'snowmo' ? 'TRICK' : 'GRAB';
     // leaving a screen: let go of everything
-    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape', 'KeyG', 'KeyK', 'KeyN']) this.input.keys.delete(k);
+    for (const k of ['Space', 'KeyA', 'KeyE', 'ShiftLeft', 'Escape', 'KeyG', 'KeyK', 'KeyN', 'KeyQ']) this.input.keys.delete(k);
     this.input.touchSteer = 0; this.input.touchY = 0; this.input.touchLookX = 0; this.input.touchLookY = 0;
   }
 

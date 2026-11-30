@@ -9,6 +9,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; margin:
 .stat .label { display: block; font-size: 11px; letter-spacing: 2px; opacity: 0.75; }
 .stat span:not(.label) { font-size: 24px; font-weight: bold; font-variant-numeric: tabular-nums; }
 .stat .unit { font-size: 12px !important; margin-left: 4px; opacity: 0.8; }
+.stat-day small { display: block; font-size: 11px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 
 #trick-live { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 26px; font-weight: bold;
   text-shadow: 0 2px 6px rgba(0,0,0,0.6); color: #fff7c2; }
@@ -41,7 +42,7 @@ button { font-family: inherit; cursor: pointer; border: 2px solid #fff; color: #
 #summary td { padding: 6px 18px; }
 #summary td:first-child { text-align: right; opacity: 0.75; }
 #summary td:last-child { text-align: left; font-weight: bold; }
-@media (max-width: 600px) { .screen h1 { font-size: 36px; } #hud-top { gap: 8px; } .stat { min-width: 80px; } }
+@media (max-width: 600px) { .screen h1 { font-size: 36px; } #hud-top { gap: 8px; } .stat { min-width: 80px; padding: 4px 8px; } .stat span:not(.label) { font-size: 18px; } }
 
 .btns { display: flex; gap: 14px; align-items: center; }
 .small { padding: 4px 10px; font-size: 13px; opacity: 0.9; }
@@ -239,6 +240,7 @@ body.touch input { -webkit-user-select: text; user-select: text; }
 #t-grab { right: 108px; bottom: 6px; width: 70px; height: 70px; }
 #t-grind { right: 92px; bottom: 92px; width: 70px; height: 70px; }
 #t-brake { right: 8px; bottom: 112px; width: 70px; height: 70px; }
+#t-manual { right: 190px; bottom: 30px; width: 64px; height: 64px; font-size: 11px; }
 #t-act { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 206px); width: auto; height: 52px; padding: 0 20px; border-radius: 26px; font-size: 15px; background: rgba(230, 110, 40, 0.8); border-color: #fff; }
 #t-act.hidden { display: none; }
 #t-menu { left: max(10px, env(safe-area-inset-left)); top: 52px; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }

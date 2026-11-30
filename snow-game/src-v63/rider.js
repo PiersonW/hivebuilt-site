@@ -5,6 +5,9 @@ import { WORLD } from './terrain.js';
 
 const G = 9.81;
 const UP = new THREE.Vector3(0, 1, 0);
+const MANUAL_TILT = 0.32;     // rad the nose comes up in a manual
+const MANUAL_HALF = 0.75;    // m from the middle of the board / skis to the tail
+const CHUTE_SWAP_ALT = 25;   // m above the snow: below this the parachute stays open (it opens by itself at 15)
 
 // ---- tuning (all the "feel" numbers live here) ----
 export const TUNE = {
@@ -250,6 +253,9 @@ export class Rider {
     const gettingUp = this.state === 'crash' && this.getupT >= 0;
     const gu = gettingUp ? this.getupT : 0;
     if (gettingUp) { hipH = 0.4 + 0.5 * gu; lean = 0.9 * (1 - gu) + 0.15; }
+    // manual: weight back over the tail
+    P.man = damp(P.man || 0, this.manual && this.state === 'ride' ? 1 : 0, 10, dt);
+    if (P.man > 0.01) { lean += (-0.12 - lean) * P.man; hipH -= 0.06 * P.man; }
     const r = 16;
     P.hipH = damp(P.hipH, hipH, r, dt); P.lean = damp(P.lean, lean, r, dt);
     P.boardLift = damp(P.boardLift, boardLift, r, dt); P.boardRX = damp(P.boardRX, rx, r, dt);
@@ -508,7 +514,7 @@ export class Rider {
     this.pos.copy(pos);
     this.yaw = yaw;
     this.vel.set(Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(3);
-    this.state = 'ride'; this.switch = false;
+    this.state = 'ride'; this.switch = false; this.manual = false; this.manualT = 0;
     this.flip = 0; this.flipVel = 0; this.spinVel = 0; this.grab = null; this.phantomT = -1;
     this.crouch = 0; this.charge = 0; this.lean = 0; this.steerS = 0; this.brakeAmt = 0;
     this.getupT = -1; this.rail = null; this.boardslide = 0; this.pipeAir = false; this.standT = 1;
@@ -568,6 +574,7 @@ export class Rider {
       }
       return;
     }
+    if (this.manual && (this.state !== 'ride' || this.climbing)) this._endManual();
     if (this.state === 'ride' && this.climbing) this._climb(dt, input);
     else if (this.state === 'ride') this._ground(dt, input);
     else if (this.state === 'air') this._air(dt, input);
@@ -593,6 +600,12 @@ export class Rider {
     }
   }
 
+  _endManual() {
+    if (!this.manual) return;
+    this.manual = false;
+    this.events.push({ type: 'manual-end', t: this.manualT || 0 });
+  }
+
   _ground(dt, input) {
     const T = TUNE, n = this.normal;
     this.terrain.normalBehind(this.pos.x, this.pos.z, this.vel.x, this.vel.z, n);
@@ -603,10 +616,15 @@ export class Rider {
       if (g > 0.13) { this.climbing = true; this.climbYaw = Math.atan2(-n.x, n.z); this.climbPhase = 0; this.vel.set(0, 0, 0); return; }
     }
     // a grab button while riding = shove whoever's next to you (used in snowboard cross)
-    if (input.grab && !this._shoveHeld) this.wantShove = true;
+    if (input.grab && !input.manual && !this._shoveHeld) this.wantShove = true;
     this._shoveHeld = !!input.grab;
     const tuck = input.down && !input.jump;
     const brake = input.brake;
+    // manual: lean back onto the tail (or the ski tails) and ride the nose up, like a skateboard manual
+    const wantManual = !this.npc && !!input.manual && !tuck && speed > 2.5;
+    if (wantManual && !this.manual) { this.manual = true; this.manualT = 0; this.events.push({ type: 'manual-start' }); }
+    else if (!wantManual && this.manual) this._endManual();
+    if (this.manual) this.manualT += dt;
     // hold up when slow: push yourself along (back foot out on the board, poles for skiers)
     const fwdNow = Math.sin(this.yaw) * this.vel.x - Math.cos(this.yaw) * this.vel.z;
     const pushing = !!input.up && !brake && !tuck && fwdNow < T.pushMaxSpeed + 1.5;
@@ -1079,6 +1097,17 @@ export class Rider {
     this.canopyT = 0;
   }
 
+  // back to the wingsuit from under the parachute (only while there's room to: above CHUTE_SWAP_ALT)
+  _closeChute() {
+    this.chute = false; this._canopy(false);
+    this.gear.visible = false;
+    this._wings(true);
+    // you drop out from under the canopy slowly, nose down, and pick up speed again
+    this.flySpeed = Math.max(12, Math.hypot(this.vel.x, this.vel.z)); this.flyGamma = 0.75; this.flyBank = 0;
+    this._orientBody();
+    this.events.push({ type: 'wingsuit' });
+  }
+
   _openChute() {
     this.chute = true;
     this.gear.visible = true;           // clip back in for the landing
@@ -1092,7 +1121,12 @@ export class Rider {
     const T = TUNE;
     const W0 = this.terrain, alt = this.pos.y - W0.heightAt(this.pos.x, this.pos.z);
     if (!input.jump) this.flyJumpReady = true;
-    if (!this.chute && this.flyJumpReady && input.jump && alt > 1) this._openChute();   // jump button: pull the chute now
+    // jump button: pull the chute now, or (high enough) stow it and fly the wingsuit again
+    if (this.flyJumpReady && input.jump && alt > 1) {
+      this.flyJumpReady = false;
+      if (!this.chute) this._openChute();
+      else if (alt > CHUTE_SWAP_ALT) this._closeChute();
+    }
     if (!this.chute && alt < 15.24 && this.vel.y < 0) this._openChute();       // otherwise it opens by itself at 50 ft
     if (this.chute) {
       // under canopy: slow to a gentle glide and steer with ← →
@@ -1515,6 +1549,13 @@ export class Rider {
         q.copy(this.alignQ)
           .multiply(new THREE.Quaternion().setFromAxisAngle(UP, -vis))
           .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lean));
+        // manual: nose up, pivoting on the tail (lift the middle so the tail stays on the snow)
+        const man = this.pose.man || 0;
+        if (man > 0.01) {
+          const a = MANUAL_TILT * man * (this.switch ? -1 : 1);
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a));
+          root.position.y += MANUAL_HALF * Math.sin(Math.abs(a));
+        }
       } else {
         q.setFromAxisAngle(this.flipAxis, this.flip + 0.3 * (this.pose.vp || 0))      // long jump flight: tipped forward over the skis
           .multiply(this.alignQ)
