@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=60b">
+<link rel="stylesheet" href="style.css?v=61">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -143,6 +143,21 @@
   <div class="muted">Drag or right stick to orbit</div>
 </div>
 
-<script type="module" src="src-v60/main.js"></script>
+<!-- If the game can't start (e.g. on Xbox), say why on screen instead of sitting on an empty menu. -->
+<script>
+(function () {
+  var errs = [];
+  function show(msg) {
+    var b = document.getElementById('boot-error');
+    if (!b) { b = document.createElement('div'); b.id = 'boot-error'; b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#2a0d0d;color:#ffd24a;border:2px solid #ffd24a;border-radius:10px;padding:10px 14px;max-width:92vw;font:14px/1.4 system-ui,sans-serif;white-space:pre-wrap'; document.body.appendChild(b); }
+    b.textContent = msg;
+  }
+  function note(m) { errs.push(String(m).slice(0, 220)); if (!window.__booted) show('The game hit a problem while loading. Take a photo of this message:\n' + errs.slice(-3).join('\n') + '\n' + navigator.userAgent.slice(0, 140)); }
+  window.addEventListener('error', function (e) { var t = e.target; note(t && t !== window && (t.src || t.href) ? 'Could not load ' + (t.src || t.href).split('/').pop() : (e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { note('Promise: ' + (e.reason && (e.reason.message || e.reason))); });
+  setTimeout(function () { if (!window.__booted) note('Still not started after 30 s.'); }, 30000);
+})();
+</script>
+<script type="module" src="src-v61/main.js"></script>
 </body>
 </html>

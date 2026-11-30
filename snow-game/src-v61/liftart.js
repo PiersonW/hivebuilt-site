@@ -2,6 +2,7 @@
 // assets/CREDITS.md). Loaded once, then every Chairlift swaps its simple blocks for these.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lightenModel } from './art.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // chair model: hanger grip at the top (x 1.35, y 129, z 5.75), seat top at y ~8, facing +z, ~122 units grip-to-seat
@@ -14,6 +15,7 @@ export function loadLiftArt() {
   if (loading) return loading;
   const loader = new GLTFLoader();
   loading = Promise.all([loader.loadAsync('assets/lift/quad_chair.glb'), loader.loadAsync('assets/lift/lift_tower.glb')]).then(([chairG, towerG]) => {
+    lightenModel(chairG.scene); lightenModel(towerG.scene);
     // chair: one mesh; move the grip to the origin, scale to metres, turn to face -z (our chairs' forward)
     let chair = null;
     chairG.scene.updateMatrixWorld(true);

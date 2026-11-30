@@ -3,6 +3,7 @@
 // here (by position) into their own pieces that spin.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lightenModel } from './art.js';
 
 // Model units -> metres, turned nose toward -z, skids at the same height as the block helicopter's (-1.81)
 // and the cabin centred on the doorway, so door() and the pickup hover still line up.
@@ -14,6 +15,7 @@ const toGame = new THREE.Matrix4().makeTranslation(0, DY, DZ)
 let loading = null;
 function loadModel() {
   if (!loading) loading = new GLTFLoader().loadAsync('assets/heli/helicopter.glb').then((gltf) => {
+    lightenModel(gltf.scene);
     let mesh = null;
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });

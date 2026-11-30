@@ -392,4 +392,9 @@ body.touch .lb-hints { display: none; }
 .counter-msg { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 8px 10px; }
 @media (max-width: 600px) { #shop-bag { top: auto; bottom: 34%; right: 8px; font-size: 12px; min-width: 0; } #shop-hint { font-size: 14px; bottom: 26%; } }
 
+/* in-game action prompt (snowmobile, rescue helicopter); on phones it's a button that does the action */
+#snowmo-hint { position: fixed; bottom: 24%; left: 50%; transform: translateX(-50%); background: rgba(10, 30, 60, 0.78);
+  border: 2px solid rgba(255, 210, 58, 0.7); padding: 9px 18px; border-radius: 12px; font-size: 17px; text-align: center;
+  max-width: 92vw; z-index: 20; pointer-events: none; }
+#snowmo-hint b { color: #ffd23a; }
 #fs-tip { font-size: 13px; margin-top: 10px; }

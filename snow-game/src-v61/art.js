@@ -21,6 +21,30 @@ export function shrinkImage(img, max = LOW_SIZE) {
   return cv;
 }
 
+// Low graphics: lighten a loaded model (GLTF scene) for the Xbox and phones: drop the detail maps (normal,
+// roughness, metalness, AO) and shrink the colour and glow maps to LOW_SIZE (`max` to go smaller still).
+// The big Meshy models (lodge 2048 px, snowmobiles 1024 px) were most of the graphics memory on the menu.
+export function lightenModel(root, max = LOW_SIZE) {
+  if (!lowTextures || !root) return root;
+  const seen = new Set(), shrunk = new Map();
+  const small = (t) => {
+    if (!t || !t.image) return t;
+    if (!shrunk.has(t.image)) shrunk.set(t.image, shrinkImage(t.image, max));
+    t.image = shrunk.get(t.image); t.needsUpdate = true; return t;
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || seen.has(m)) continue; seen.add(m);
+      for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) { m[k].dispose(); m[k] = null; }
+      small(m.map);
+      if (m.emissiveMap && m.emissiveMap !== m.map) small(m.emissiveMap);
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+
 // A tiling texture from assets/textures. Colour images are sRGB; normal / roughness maps are data.
 // Each call returns its own texture (so repeats can differ) sharing the one downloaded image.
 export function tex(file, { srgb = false, repeat = [1, 1] } = {}) {

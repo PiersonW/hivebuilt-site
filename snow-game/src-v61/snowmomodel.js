@@ -4,6 +4,7 @@
 // If a model can't load, the built-in snowmobile stays.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lightenModel } from './art.js';
 
 const LEN = 3.1;     // nose to tail, metres (the built-in snowmobile's length)
 const BY_COLOR = { 0xd22f27: 'avalanche_red', 0x1f6fd1: 'glacier_blue', 0xf2b705: 'solstice_yellow', 0x2a9d4b: 'timber_green' };
@@ -12,6 +13,7 @@ const NAMES = Object.values(BY_COLOR);
 const cache = {};
 function load(name) {
   if (!cache[name]) cache[name] = new GLTFLoader().loadAsync(`assets/snowmo/${name}.glb`).then((gltf) => {
+    lightenModel(gltf.scene);
     let mesh = null;
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });

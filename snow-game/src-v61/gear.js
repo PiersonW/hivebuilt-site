@@ -5,13 +5,14 @@
 import * as THREE from 'three';
 import { applyLook } from './characters.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { lightenModel } from './art.js';
 
 // Meshy models of a helmet and goggles (white, so each item tints them its own colour). Until they load
 // (or if they can't), the shapes built below stand in.
 export const GEAR_MODELS = {};
 const gearFixes = { helmet: { ry: 0.6, h: 0.4 }, goggles: { ry: 0, w: 0.36, d: 0.36, h: 0.1 } };
 export const gearModelsReady = Promise.all(['helmet', 'goggles'].map((n) => new GLTFLoader().loadAsync(`assets/lodge/${n}.glb`)
-  .then((g) => { GEAR_MODELS[n] = g.scene; }).catch((e) => console.warn('Gear model failed to load', n, e))));
+  .then((g) => { GEAR_MODELS[n] = lightenModel(g.scene, 256); }).catch((e) => console.warn('Gear model failed to load', n, e))));
 // a tinted copy of a gear model, sized in metres around its centre (front = +z); null if not loaded
 export function gearModel(kind, color, size = 1) {
   const src = GEAR_MODELS[kind];

@@ -30,7 +30,8 @@ import { IS_TOUCH, TouchControls } from './touch.js';
 import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
 import { Lodge } from './lodge.js';
 import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
-import { preloadModel, setLowModels } from './skinrig.js';
+import { preloadModel, setLowModels, useModel } from './skinrig.js';
+import { plazaPlayer } from './avatarworld.js';
 import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
@@ -383,9 +384,10 @@ const padOrKey = (pad, key) => input.padName || IS_XBOX ? pad : key;
 // act: the phone button that goes with this hint, e.g. ['HOP ON', 'KeyG'] (phones have no G or K key)
 let smAct = null;
 function setSmHint(html, act = null) { smAct = html ? act : null; if (html) { if (smHintEl.innerHTML !== html) smHintEl.innerHTML = html; smHintEl.classList.remove('hidden'); } else smHintEl.classList.add('hidden'); }
-// what a hint names: the controller button, the key, or (on a phone) the on-screen button
-const btnName = (pad, padTxt, keyTxt, touchTxt) => `<b>${pad ? padTxt : IS_TOUCH ? touchTxt : keyTxt}</b>`;
+// what to press, in the player's own controls: "Press G" / "Press Y" / "Tap HOP ON" (the phone's on-screen button)
+const pressTo = (padBtn, key, touchTxt, hold = false) => IS_TOUCH && !input.padName ? `Tap <b>${touchTxt}</b>` : input.padName || IS_XBOX ? `${hold ? 'Hold' : 'Press'} <b>${padBtn}</b>` : `Press <b>${key}</b>`;
 function startSnowmo(sm) {
+  cancelPickup();     // (riding off on a snowmobile instead of waiting for the helicopter)
   game.mode = 'snowmo';
   smRide.mount(sm);
   rider.state = 'sled'; rider.climbing = false;
@@ -534,9 +536,11 @@ function updatePickup(dt, inp) {
   const doorD = Math.min(...[-1, 1].map(s => { heli.group.updateMatrixWorld(); const q = heli.group.localToWorld(new THREE.Vector3(s * 1.6, -1.6, 0.2)); return Math.hypot(q.x - rider.pos.x, q.z - rider.pos.z); }));
   const near = doorD < 3.2 && rider.state === 'ride' && rider.speed < 6;
   if (near) {
-    setSmHint(IS_TOUCH && !pad ? '🚁 Tap <b>CLIMB IN</b>' : `🚁 ${btnName(pad, 'Y', 'G', 'CLIMB IN')}: climb in`, ['CLIMB IN', 'KeyG']);
+    setSmHint(`🚁 ${pressTo('Y', 'G', 'CLIMB IN')} to climb in`, ['CLIMB IN', 'KeyG']);
     if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) boardPickup();
-  } else setSmHint(`🚁 The helicopter is down: walk over to the door · ${Math.round(doorD)} m`);
+  } else {
+    setSmHint(`🚁 The helicopter has landed! Ride over to its door to climb in · ${Math.round(doorD)} m`);
+  }
 }
 function boardPickup() {
   pickup.on = false; pickup.t = 0;
@@ -558,22 +562,24 @@ function boardPickup() {
 function updateSnowmoDoor(inp, dt) {
   if (game.mode !== 'run' || comp || terrain.under) { if (!pickup.on) setSmHint(null); return; }
   const onSnow = rider.state === 'ride' && !rider.climbing;
-  const sm = onSnow && rider.speed < 7 ? fleet.nearest(rider.pos, 3.6) : null;
+  // hop on: any time you're on your feet near a free one, even climbing up to it or still sliding a little
+  // (it used to refuse while you were climbing, over ~15 mph, or more than 3.6 m from its middle)
+  const sm = rider.state === 'ride' && rider.speed < 10 ? fleet.nearest(rider.pos, 4.6) : null;
   const pad = input.padName || IS_XBOX;
-  if (pickup.on) return;
   if (sm) {
-    setSmHint(IS_TOUCH && !pad ? '🏍️ Tap <b>HOP ON</b> to ride the snowmobile' : `🏍️ ${btnName(pad, 'Y', 'G', 'HOP ON')}: hop on the snowmobile`, ['HOP ON', 'KeyG']);
+    setSmHint(`🏍️ ${pressTo('Y', 'G', 'HOP ON')} to hop on the snowmobile`, ['HOP ON', 'KeyG']);
     if (inp.taps.has('KeyG') || inp.padTaps.has(BTN.Y)) startSnowmo(sm);
     pickup.holdY = 0;
     return;
   }
+  if (pickup.on) return;
   // call the helicopter: K, or hold Y for a second (while stopped)
   const slow = onSnow && rider.speed < 3;
   pickup.holdY = slow && pad && inp.grab === 'Nose Grab' ? pickup.holdY + dt : 0;
   if (slow && (inp.taps.has('KeyK') || pickup.holdY > 1)) { pickup.holdY = 0; callHeli(); return; }
-  const bc = inBackcountry(rider.pos);
-  if (bc && slow) setSmHint(`🚁 Stuck? ${pad ? 'Hold <b>Y</b>' : IS_TOUCH ? 'Tap <b>CALL HELI</b>' : 'Press <b>K</b>'} to call the helicopter`, ['CALL HELI', 'KeyK']);
-  else if (bc && rider.state === 'ride') setSmHint(null);
+  // the offer shows straight away in the backcountry (no lifts out), anywhere else once you've been stopped for 4 s
+  pickup.stillT = slow ? (pickup.stillT || 0) + dt : 0;
+  if (slow && !ride.tagOn && (inBackcountry(rider.pos) || pickup.stillT > 4)) setSmHint(`🚁 Stuck? ${pressTo('Y', 'K', 'CALL HELI', true)} to call the helicopter`, ['CALL HELI', 'KeyK']);
   else setSmHint(null);
 }
 // the boundary rope: on skis or a board you can't get over the ridge into the backcountry
@@ -899,6 +905,13 @@ const nameEl = document.getElementById('racer-name');
 try { nameEl.value = localStorage.getItem('snowRacerName') || ''; } catch {}
 nameEl.addEventListener('change', () => { try { localStorage.setItem('snowRacerName', nameEl.value.trim()); } catch {} });
 const racerName = () => nameEl.value.trim() || 'Player';
+// came in from the plaza: ride as your plaza character, and use your plaza name if you haven't typed one
+plazaPlayer().then((p) => {
+  if (!p) return;
+  rider.ownModel = p.model;   // applyLook keeps it from now on (characters.js)
+  useModel(rider, p.model);
+  if (!nameEl.value.trim()) nameEl.value = p.name;
+});
 let raceResultT = 0, raceDelta = null;
 function updateRace(dt) {
   for (const ev of race.update(dt, rider, racerName(), game.sport)) {
@@ -2409,3 +2422,6 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// everything above ran: the menu is ready (index.html stops showing load errors)
+window.__booted = true;

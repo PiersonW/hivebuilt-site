@@ -5,7 +5,7 @@
 // fireplace are on the right; the big glass gable at the back looks up the mountain.
 // Built in code from Pierson's concept art until the Meshy models of the props arrive.
 import * as THREE from 'three';
-import { tex } from './art.js';
+import { tex, lightenModel } from './art.js';
 import { Rider } from './rider.js';
 import { applyLook } from './characters.js';
 import { buildBoard } from './ridermodel.js';
@@ -17,6 +17,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const gltf = new GLTFLoader(), modelCache = new Map();
 export function lodgeModel(name) {
   if (!modelCache.has(name)) modelCache.set(name, gltf.loadAsync(`assets/lodge/${name}.glb`).then((g) => {
+    lightenModel(g.scene);
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true;

@@ -12,7 +12,7 @@
 // either with exactly those names, or Mixamo's (mixamorig:Hips ..., Spine > Spine1 > Spine2 as the chest,
 // plus fingers and end bones, which just follow along). Each model is scaled to the same height.
 import * as THREE from 'three';
-import { shrinkImage } from './art.js';
+import { lightenModel } from './art.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -27,20 +27,7 @@ const cache = new Map();
 // low graphics: smaller textures and no detail maps on the models (see art.js)
 let lowModels = false;
 export function setLowModels(on) { lowModels = !!on; }
-function lighten(scene) {
-  if (!lowModels) return scene;
-  const seen = new Set();
-  scene.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (seen.has(m)) continue; seen.add(m);
-      for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) { m[k].dispose(); m[k] = null; }
-      if (m.map && m.map.image) { m.map.image = shrinkImage(m.map.image); m.map.needsUpdate = true; }
-      m.needsUpdate = true;
-    }
-  });
-  return scene;
-}
+function lighten(scene) { return lowModels ? lightenModel(scene) : scene; }
 function load(url) {
   if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, (g) => res(lighten(g.scene)), undefined, rej)));
   return cache.get(url);

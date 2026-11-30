@@ -51,7 +51,8 @@ export function applyLook(r, id) {
   if (r.helmetStrap) r.helmetStrap.visible = !beanie;
   // a model character: shown once its file has loaded (the built-in rider above stands in until then,
   // and for good if it can't load)
-  useModel(r, c.model || null);
+  // (a rider with its own model, e.g. your Avatar World character from avatarworld.js, keeps it)
+  useModel(r, r.ownModel || c.model || null);
 }
 
 // The first character nobody else is using (`taken` = ids), starting from the one you want.
