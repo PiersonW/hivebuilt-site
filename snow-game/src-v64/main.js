@@ -37,6 +37,7 @@ import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
 import { RELIC_COUNT } from './mine.js';
 import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
+import { Creatures } from './creatures.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -115,6 +116,8 @@ const sbx = new SbxRace(scene, terrain);    // snowboard cross: you and 5 bots o
 const net = new Net();                      // online snowboard cross with friends (room codes)
 const rideNet = new Net();                  // riding the mountain together (its own room)
 const ride = new RideTogether(scene, terrain, rideNet);
+// deer, elk, bears and (at night) the yeti in the backcountry; bats in the mines
+const creatures = new Creatures(scene, terrain, { low: LOW_GFX });
 try { if (localStorage.getItem('snowNames') === '0') ride.setShowNames(false); } catch {}
 const longJump = new LongJump(terrain);
 // background music (original pop-punk): starts on the first click / key / controller press (browser rule)
@@ -680,7 +683,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -1696,6 +1699,31 @@ function updateToday(dt) {
 }
 window.addEventListener('pagehide', saveToday);
 
+// ---------- wildlife ----------
+const isNight = () => false;       // (day and night come later: the yeti only comes out at night)
+let bearT = 0;                      // after a bear gets you: seconds until you're back at the lodge
+function updateCreatures(dt) {
+  const sm = game.mode === 'snowmo', P = sm ? smRide.pos : rider.pos, V = sm ? smRide.vel : rider.vel;
+  const active = (game.mode === 'run' || sm) && !game.paused;
+  const evs = creatures.update(dt, { pos: P, vel: V, speed: Math.hypot(V.x, V.z), onSnowmo: sm, inMine: !sm && !!rider.onIce, camera, active, isNight });
+  for (const ev of evs) {
+    if (ev.type === 'bear-hit' && bearT <= 0) {
+      if (sm) leaveSnowmo('🐻 A bear knocked you off your snowmobile!'); else if (rider.state !== 'crash') rider.doCrash('🐻 A bear knocked you down!');
+      chase.shake = 0.9; bearT = 2.4;
+    } else if (ev.type === 'bump') {
+      if (sm) leaveSnowmo(`💥 Hit ${ev.name}!`); else if (rider.state === 'ride' || rider.state === 'air') rider.doCrash(`Ran into ${ev.name}!`);
+    } else if (ev.type === 'yeti-seen') { hud.popup('👣 You spotted the Yeti!', 0); chase.shake = 0.3; }
+    else if (ev.type === 'yeti-hid') hud.popup('The Yeti ran off into the trees and hid…', 0);
+    else if (ev.type === 'bats') hud.popup('🦇 Bats!', 0);
+  }
+  // the bear got you: back to the lodge to warm up
+  if (bearT > 0 && (bearT -= dt) <= 0 && game.mode === 'run') {
+    const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, Math.PI);
+    enterShop('door');
+    shopMsg = '🐻 That bear got you! Warm up by the fire, then head back out the front doors.'; shopMsgT = 6;
+  }
+}
+
 // Riding into a lift line ends the run.
 function endRun(l) {
   recorder.finishRun();
@@ -2503,6 +2531,7 @@ function tick(dt, now) {
   // riding together: send yourself, draw your friends
   updateToday(dt);
   coolHits(dt);
+  updateCreatures(dt);
   ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
   ride.updateTag(dt, rider, game.mode);
