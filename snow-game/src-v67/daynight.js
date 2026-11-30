@@ -21,6 +21,7 @@ const FOG = { day: C(0xa9c3e0), dusk: C(0xd8a083), night: C(0x101c38) };
 const SUN = { day: C(0xfff0dc), dusk: C(0xff9a5c), night: C(0xa9c2ff) };
 const HEMI = { day: C(0xdfeaff), night: C(0x6a80b8) };
 const NIGHT_SKY = C(0x0a1328);
+const GREY = { day: C(0xb7bfca), night: C(0x1a212e) };     // overcast sky and fog
 
 export class DayNight {
   constructor(scene, renderer, terrain, { sun, hemi, sunDir, low = false }) {
@@ -31,6 +32,7 @@ export class DayNight {
     this.offset = 0;
     if (hq !== null && !isNaN(+hq)) this.offset = ((+hq / 24) - this._raw(0)) * CYCLE;
     this.L = 1; this.dusk = 0; this.applyT = 0;
+    this.wx = { sun: 1, env: 1, grey: 0 };      // the weather (weather.js): sunlight and sky light factors, how grey it is
     this.sky = new THREE.Group(); this.sky.renderOrder = -10; scene.add(this.sky);
     this._stars(); this._moon(); this._lamps();
     this._phase();      // (right away: isNight() is asked before the first frame)
@@ -146,20 +148,23 @@ export class DayNight {
     // (the light only needs setting a few times a second)
     this.applyT -= dt; if (this.applyT > 0) return; this.applyT = 0.2;
     const n = 1 - up, S = this.scene, sc = new THREE.Color();
-    this.sun.intensity = 4.2 * up + MOON_I * n;
+    const W = this.wx, grey = W.grey;
+    this.sun.intensity = 4.2 * up * W.sun + MOON_I * n * Math.max(0.35, W.sun);
     this.sun.color.copy(sc.copy(SUN.day).lerp(SUN.dusk, dusk * 0.8)).lerp(SUN.night, n);
     this.hemi.intensity = 0.3 * up + 0.22 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
     const photo = S.userData.skyPhoto;
     const envDay = photo ? 1.5 : 0.65;
-    S.environmentIntensity = envDay * (0.06 + 0.94 * up);
+    S.environmentIntensity = envDay * (0.06 + 0.94 * up) * W.env;
     if (photo) {
       // the sky photo darkens toward dusk; at night it gives way to a dark sky with the stars and moon
-      if (up < 0.04) { if (S.background !== NIGHT_SKY) S.background = NIGHT_SKY; }
-      else { if (S.background !== photo) S.background = photo; S.backgroundIntensity = 0.9 * Math.max(0.05, up) * (1 - 0.25 * dusk); }
+      // under heavy cloud (and in snow) the sky is the same grey as the fog
+      if (grey > 0.7) { this.greySky = this.greySky || new THREE.Color(); this.greySky.copy(GREY.day).lerp(GREY.night, n); S.background = this.greySky; }
+      else if (up < 0.04) { if (S.background !== NIGHT_SKY) S.background = NIGHT_SKY; }
+      else { if (S.background !== photo) S.background = photo; S.backgroundIntensity = 0.9 * Math.max(0.05, up) * (1 - 0.25 * dusk) * (1 - 0.6 * grey); }
     }
-    if (S.fog) S.fog.color.copy(sc.copy(FOG.day).lerp(FOG.dusk, dusk * 0.7)).lerp(FOG.night, n);
+    if (S.fog) { S.fog.color.copy(sc.copy(FOG.day).lerp(FOG.dusk, dusk * 0.7 * (1 - grey))).lerp(FOG.night, n); S.fog.color.lerp(new THREE.Color().copy(GREY.day).lerp(GREY.night, n), grey); }
     this.renderer.toneMappingExposure = 0.5 + (NIGHT_EXPOSURE - 0.5) * n;
-    const so = Math.max(0, (n - 0.3) / 0.7);
+    const so = Math.max(0, (n - 0.3) / 0.7) * (1 - Math.min(1, grey * 1.6));      // (clouds hide the stars and moon)
     this.starMat.opacity = so; this.stars.visible = so > 0.01;
     this.moonMat.opacity = so; this.moon.visible = so > 0.01;
     this.headMat.opacity = Math.min(1, n * 1.4); this.heads.visible = n > 0.05;

@@ -119,6 +119,13 @@ export class Sfx {
     this._burst(t + 0.12, { type: 'bandpass', f: 2000, f2: 600, gain: 0.35, len: 0.5 });
     this._thump(t + 0.25, 70, 40, 0.5, 0.25);
   }
+  rumble(k = 1) {   // an avalanche: a long low roar (k: 1 close, less far away)
+    if (!this.live) return;
+    const t = this.ctx.currentTime;
+    this._burst(t, { buf: this.brown, type: 'lowpass', f: 260, f2: 120, gain: 0.9 * k, len: 4.5, attack: 0.8 });
+    this._thump(t + 0.1, 55, 30, 0.6 * k, 0.8);
+    this._thump(t + 1.2, 50, 28, 0.5 * k, 0.9);
+  }
   hit() {   // hitting a tree or tower
     if (!this.live) return;
     const t = this.ctx.currentTime;

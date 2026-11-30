@@ -39,6 +39,7 @@ import { RELIC_COUNT } from './mine.js';
 import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
 import { Creatures } from './creatures.js';
 import { DayNight } from './daynight.js';
+import { Weather } from './weather.js';
 const friendMarks = new FriendMarkers(document.body);
 import { Lobby } from './lobby.js';
 import { MenuNav } from './menunav.js';
@@ -95,6 +96,8 @@ buildRange(scene, terrain);
 const treeLod = new TreeLOD(scene, terrain, { radius: LOW_GFX ? 60 : 115, max: LOW_GFX ? 300 : 900 });
 // day and night: a 24-minute day off the real clock (everyone in a party sees the same time), moon, stars, run lamps
 const dayNight = new DayNight(scene, renderer, terrain, { sun, hemi, sunDir: SUN_DIR, low: LOW_GFX });
+// weather: sunny, cloudy, snow, blizzards (off the real clock too), falling snow, avalanches after storms
+const weather = new Weather(scene, terrain, dayNight, { low: LOW_GFX });
 const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z);
 for (const dx of [-12, -4, 4, 12]) for (const dz of [-5.5, 5]) terrain.addObstacle(LODGE.x + dx, LODGE.z + dz, 6.2, 13, 'lodge');   // (32 x 24 m)
 const lifts = LIFTS.map(l => new Chairlift(scene, terrain, l.bottom, l.top, { name: l.name, speed: l.speed }));
@@ -710,7 +713,7 @@ const game = {
   regular: true,
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
-window.__game = { dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game = { weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -1726,6 +1729,23 @@ function updateToday(dt) {
 }
 window.addEventListener('pagehide', saveToday);
 
+// ---------- weather ----------
+function updateWeather(dt) {
+  const sm = game.mode === 'snowmo', P = sm ? smRide.pos : rider.pos;
+  const out = game.mode === 'run' || sm;
+  const evs = weather.update(dt, { camera, playerPos: out ? P : null, inBC: out && inBackcountry(P), under: game.mode === 'run' && !!rider.onIce, indoors: game.mode === 'shop' || game.mode === 'lodge' });
+  for (const ev of evs) {
+    if (ev.type === 'storm-start') { if (out) hud.popup(ev.kind === 'blizzard' ? '🌬️ Blizzard! Hard to see out there' : '🌨️ It\'s starting to snow', 0); }
+    else if (ev.type === 'fresh-snow') { tracks.clear(); npcTracks.clear(); }      // (the storm fills in everyone's tracks)
+    else if (ev.type === 'avalanche-far') { if (out) hud.popup('🏔️ Avalanche in the backcountry!', 0); sfx.rumble(0.35); }
+    else if (ev.type === 'avalanche-warning') { if (out) { hud.popup('⚠️ AVALANCHE! Get out of its way!', 0, true); chase.shake = 0.6; } sfx.rumble(1); }
+    else if (ev.type === 'avalanche-hit') {
+      if (sm) leaveSnowmo('🏔️ Caught in an avalanche!'); else if (game.mode === 'run' && rider.state !== 'crash') rider.doCrash('🏔️ Caught in an avalanche!');
+      chase.shake = 1;
+    }
+  }
+}
+
 // ---------- wildlife ----------
 const isNight = () => dayNight.isNight();       // the yeti and the UFO only come out at night
 let bearT = 0;
@@ -2538,7 +2558,8 @@ function tick(dt, now) {
   if (!(game.mode === 'run' && game.paused)) npcs.update(dt, camera.position, rider.pos);
 
   // wide view of the resort from the lift, normal fog while riding
-  const fogWant = game.mode === 'lift' && !replayer.active ? 0.00022 : 0.00042;
+  // (and the weather thickens it: a blizzard closes the view right in; not in the mines)
+  const fogWant = (game.mode === 'lift' && !replayer.active ? 0.00022 : 0.00042) * (rider.onIce && game.mode === 'run' ? 1 : weather.fogK);
   scene.fog.density += (fogWant - scene.fog.density) * Math.min(1, dt * 2);
 
   if (LOW_GFX) {
@@ -2560,7 +2581,8 @@ function tick(dt, now) {
   updateToday(dt);
   coolHits(dt);
   dayNight.update(dt, camera);
-  clockT -= dt; if (clockT <= 0) { clockT = 0.5; const t = dayNight.label(); if (clockEl.textContent !== t) clockEl.textContent = t; }
+  updateWeather(dt);
+  clockT -= dt; if (clockT <= 0) { clockT = 0.5; const wi = weather.label().split(' ')[0], dl = dayNight.label(); const t = weather.kind === 'sunny' ? dl : dayNight.L > 0.8 ? dl.replace(/^\S+/, wi) : `${dl} · ${wi}`; if (clockEl.textContent !== t) { clockEl.textContent = t; clockEl.title = weather.label(); } }
   updateCreatures(dt);
   ride.send(dt, rider, game.mode, racerName(), game.score);
   ride.update(dt);
