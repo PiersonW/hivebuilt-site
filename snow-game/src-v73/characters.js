@@ -21,6 +21,19 @@ export const CHARACTERS = [
 const OLD = { alpine: 'avalanche', berry: 'ember', lavender: 'aurora', teal: 'summit', sunset: 'solstice', forest: 'timber', mint: 'frost',
   blaze: 'solstice', pine: 'timber', ruby: 'avalanche', violet: 'aurora', sunny: 'solstice', midnight: 'summit', coral: 'ember' };
 export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
+
+// Your Avatar World character (avatarworld.js), added as one more rider in the picker so you can still
+// switch to the others. Its id includes your name, so a friend's plaza character (which we can't load)
+// never shows up as yours: it falls back to the first rider like any unknown id.
+export const isPlazaChar = (id) => typeof id === 'string' && id.startsWith('plaza-');
+export function addPlazaCharacter(p) {
+  const id = 'plaza-' + (p.name || 'you').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16);
+  if (CHAR_BY_ID[id]) return id;
+  const c = { ...CHARACTERS[0], id, name: p.name || 'You', model: p.model, plaza: true };
+  CHARACTERS.push(c);
+  CHAR_BY_ID[id] = c;
+  return id;
+}
 export const charOf = (id) => CHAR_BY_ID[OLD[id] || id] || CHARACTERS[0];
 export const cssColor = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
@@ -51,8 +64,7 @@ export function applyLook(r, id) {
   if (r.helmetStrap) r.helmetStrap.visible = !beanie;
   // a model character: shown once its file has loaded (the built-in rider above stands in until then,
   // and for good if it can't load)
-  // (a rider with its own model, e.g. your Avatar World character from avatarworld.js, keeps it)
-  useModel(r, r.ownModel || c.model || null);
+  useModel(r, c.model || null);
 }
 
 // The first character nobody else is using (`taken` = ids), starting from the one you want.

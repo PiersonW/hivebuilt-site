@@ -27,7 +27,7 @@ import { Net, newCode, LETTERS, MAX_PLAYERS } from './net.js';
 import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
-import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor } from './characters.js';
+import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor, addPlazaCharacter, isPlazaChar } from './characters.js';
 import { Lodge } from './lodge.js';
 import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
 import { preloadModel, setLowModels, useModel } from './skinrig.js';
@@ -855,7 +855,8 @@ let charNote = '';
 const othersIn = (N) => N.code ? N.players.filter(p => p.id !== N.id) : [];
 function takenChars() {
   const m = new Map();
-  for (const N of [rideNet, net]) for (const p of othersIn(N)) if (p.char) m.set(p.char, p.name);
+  // (plaza characters are each person's own, so they never clash)
+  for (const N of [rideNet, net]) for (const p of othersIn(N)) if (p.char && !isPlazaChar(p.char)) m.set(p.char, p.name);
   return m;
 }
 function setChar(id, save = true) {
@@ -882,7 +883,7 @@ function resolveChar(N) {
   if (!N.code) return;
   const list = N.players, me = list.findIndex(p => p.id === N.id);
   if (me < 0) return;
-  const clash = list.slice(0, me).find(p => p.char === game.char);
+  const clash = isPlazaChar(game.char) ? null : list.slice(0, me).find(p => p.char === game.char);
   if (clash) {
     const nc = freeCharacter(game.char, new Set(list.filter(p => p.id !== N.id).map(p => p.char)));
     if (nc !== game.char) {
@@ -1134,8 +1135,8 @@ const racerName = () => nameEl.value.trim() || 'Player';
 // came in from the plaza: ride as your plaza character, and use your plaza name if you haven't typed one
 plazaPlayer().then((p) => {
   if (!p) return;
-  rider.ownModel = p.model;   // applyLook keeps it from now on (characters.js)
-  useModel(rider, p.model);
+  // your plaza character joins the Character picker (the other riders are still there) and is picked now
+  setChar(addPlazaCharacter(p), false);
   if (!nameEl.value.trim()) nameEl.value = p.name;
 });
 let raceResultT = 0, raceDelta = null;

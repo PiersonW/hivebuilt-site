@@ -15878,12 +15878,26 @@ async function rf(e) {
 		name: "Avatar"
 	}));
 	k.name = "Avatar", n.add(k), n.updateMatrixWorld(!0), k.bind(new Hr(w));
-	let A = /* @__PURE__ */ new Map();
+	let A = new U(0, 0, 1);
+	for (let [e, t] of [["UpperArmL", -1.05], ["UpperArmR", 1.05]]) {
+		let r = n.getObjectByName(e);
+		if (!r?.parent) continue;
+		let i = r.getWorldQuaternion(new ze()), a = r.parent.getWorldQuaternion(new ze()), o = new ze().setFromAxisAngle(A, t).multiply(i);
+		r.quaternion.copy(a.invert().multiply(o));
+	}
+	n.updateMatrixWorld(!0), k.skeleton.update();
+	{
+		let e = g.attributes.position, t = g.attributes.normal, n = new U(), r = new U(), i = new U(), a = new Float32Array(e.count * 3), o = new Float32Array(e.count * 3);
+		for (let s = 0; s < e.count; s++) n.fromBufferAttribute(e, s), i.fromBufferAttribute(t, s), r.copy(n).addScaledVector(i, .01), k.applyBoneTransform(s, n), k.applyBoneTransform(s, r), n.toArray(a, s * 3), r.sub(n).normalize().toArray(o, s * 3);
+		g.setAttribute("position", new bn(a, 3)), g.setAttribute("normal", new bn(o, 3)), g.computeBoundingBox(), g.computeBoundingSphere();
+	}
+	k.bind(new Hr(w));
+	let j = /* @__PURE__ */ new Map();
 	for (let e of w) {
 		let t = nf[e.name];
-		t && (A.set(e.name, t), e.name = t);
+		t && (j.set(e.name, t), e.name = t);
 	}
-	let j = new Set(w.map((e) => e.name)), M = new ze(), P = [
+	let M = new Set(w.map((e) => e.name)), P = new ze(), ee = [
 		"Idle",
 		"Walk",
 		"Run"
@@ -15894,15 +15908,15 @@ async function rf(e) {
 		return i.tracks = i.tracks.filter((e) => {
 			let t = e.name.indexOf("."), n = e.name.slice(0, t);
 			if (!e.name.endsWith(".quaternion") || /^Foot[LR]$/.test(n)) return !1;
-			let r = A.get(n) ?? n;
-			if (!j.has(r)) return !1;
-			if (n === "Hips") for (let t = 0; t < e.values.length; t += 4) M.fromArray(e.values, t).premultiply(C).toArray(e.values, t);
+			let r = j.get(n) ?? n;
+			if (!M.has(r)) return !1;
+			if (n === "Hips") for (let t = 0; t < e.values.length; t += 4) P.fromArray(e.values, t).premultiply(C).toArray(e.values, t);
 			return e.name = r + e.name.slice(t), !0;
 		}), [i];
-	}), ee = new Bt();
-	return ee.name = "AvatarWorldCharacter", ee.add(n), await new Nl().parseAsync(ee, {
+	}), F = new Bt();
+	return F.name = "AvatarWorldCharacter", F.add(n), await new Nl().parseAsync(F, {
 		binary: !0,
-		animations: P
+		animations: ee
 	});
 }
 export { Jd as STYLES, qd as VERSION, ef as getPlayer, Xd as hubUrl };
