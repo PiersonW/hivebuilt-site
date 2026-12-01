@@ -15660,7 +15660,7 @@ function Hd(e, t) {
 		let a = i.get("Body"), o = i.get("Hips");
 		if (!a || !o) return;
 		r.updateMatrixWorld(!0);
-		let s = n.getWorldPosition(new U()).y, c = new U(0, 0, 1).applyQuaternion(n.getWorldQuaternion(new ze())), l = o.getWorldPosition(b).y - s - (t + .1), u = a.getWorldPosition(new U());
+		let s = n.getWorldPosition(new U()).y, c = new U(0, 0, 1).applyQuaternion(n.getWorldQuaternion(new ze())), l = o.getWorldPosition(b).y - s - (t + .15), u = a.getWorldPosition(new U());
 		u.y -= l * e, a.parent.worldToLocal(u), a.position.copy(u);
 		for (let t of ["L", "R"]) {
 			let n = i.get(`UpperLeg${t}`), a = i.get(`LowerLeg${t}`), o = i.get(`LowerLeg${t}_end`), s = i.get(`Foot${t}`);
