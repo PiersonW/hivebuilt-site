@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <title>Snow Game – Prototype</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="style.css?v=77">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -21,6 +21,20 @@
 </script>
 </head>
 <body>
+<script>
+  // Walking in through the family plaza's Snow Game door: stay black (the door's fade) from the first
+  // moment, so the menu never shows; main.js fades in once you're standing in the lodge as yourself.
+  (function () {
+    var t = false;
+    try { t = location.hash.indexOf('aw=') >= 0 || !!sessionStorage.getItem('avatar-world-ticket:snow-game'); } catch (e) { t = location.hash.indexOf('aw=') >= 0; }
+    if (!t) return;
+    document.documentElement.classList.add('aw-arrive');
+    var f = document.createElement('div');
+    f.id = 'door-fade';
+    f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity .45s;z-index:9999';
+    document.body.appendChild(f);
+  })();
+</script>
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
@@ -189,6 +203,6 @@ window.addEventListener('DOMContentLoaded', function () {
   }, 10 * 60 * 1000);
 });
 </script>
-<script type="module" src="src-v76/main.js"></script>
+<script type="module" src="src-v77/main.js"></script>
 </body>
 </html>

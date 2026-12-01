@@ -1361,7 +1361,7 @@ function closeLodge() {
 const shopHintEl = document.getElementById('shop-hint'), shopBagEl = document.getElementById('shop-bag'), counterEl = document.getElementById('counter-panel');
 let shopAct = null;          // the phone button in the lodge (sit down / stand up)
 let counterOpen = false, counterSel = 0, counterMsg = '', shopNear = null, shopAlarmT = 0, shopMsg = '', shopMsgT = 0;
-function shopUi(on) { shopBagEl.classList.toggle('hidden', !on); if (!on) { shopHintEl.classList.add('hidden'); counterEl.classList.add('hidden'); counterOpen = false; } renderBag(); }
+function shopUi(on) { shopBagEl.classList.toggle('hidden', !on); if (!on) { const sp = document.getElementById('seat-prompt'); if (sp) { sp.classList.add('hidden'); sp.dataset.key = ''; } shopHintEl.classList.add('hidden'); counterEl.classList.add('hidden'); counterOpen = false; } renderBag(); }
 function enterShop(where = 'door') {
   if (smRide.active) { smRide.dismount(); setSmHint(null); }
   comp = null; compHudEl.classList.add('hidden'); lodgeHintEl.classList.add('hidden'); sledHintEl.classList.add('hidden');
@@ -1462,8 +1462,7 @@ function updateShop(dt, inp) {
   let hint = '';
   if (lodge.atPlazaDoor()) hint = `🏙️ Door to the plaza · walk through it to go back`;
   else if (near && near.counter) hint = `🛎️ Counter · <b>${key}</b> pay for gear / sign up for competitions`;
-  else if (near && near.sitting) hint = `📺 Watching the highlights · <b>${IS_TOUCH && !input.padName ? 'STAND UP' : key}</b> or walk to get up`;
-  else if (near && near.seat) hint = `🛋️ Couch · <b>${IS_TOUCH && !input.padName ? 'SIT' : key}</b> sit down and watch the highlights`;
+  else if (near && (near.sitting || near.seat)) hint = '';      // the couch: just the small key prompt (like the plaza)
   else if (near) {
     const its = near.items.map(id => ITEM_BY_ID[id]), wearing = near.items.every(id => wardrobe.wear[ITEM_BY_ID[id].slot] === id);
     const owned = its.every(i => wardrobe.owned.has(i.id));
@@ -1471,15 +1470,29 @@ function updateShop(dt, inp) {
       ` · <b>${key}</b> ${wearing ? 'take ' + (its.length > 1 ? 'them' : 'it') + ' off' : owned ? 'wear ' + (its.length > 1 ? 'them' : 'it') : 'try ' + (its.length > 1 ? 'them' : 'it') + ' on'}`;
   }
   if (shopMsgT > 0) hint = shopMsg + (hint ? '<br>' + hint : '');
-  else if (!hint) hint = `↑ ↓ walk · ← → turn · walk up to gear to try it on · out the front doors to ride · <b>${input.padName || IS_XBOX ? 'View' : 'Esc'}</b> menu`;
+  else if (!hint && !(near && (near.sitting || near.seat))) hint = `↑ ↓ walk · ← → turn · walk up to gear to try it on · out the front doors to ride · <b>${input.padName || IS_XBOX ? 'View' : 'Esc'}</b> menu`;
   if (shopHintEl.innerHTML !== hint) shopHintEl.innerHTML = hint;
-  shopHintEl.classList.remove('hidden');
+  shopHintEl.classList.toggle('hidden', !hint);
+  seatPrompt(near && (near.sitting || near.seat) ? (near.sitting ? 'Stand up' : 'Sit') : null, input.padName || IS_XBOX ? 'A' : 'E');
   shopHintEl.classList.toggle('alarm', shopAlarmT > 0);
   shopNear = near;
-  if (inp.confirmPressed && near) { if (near.counter) openCounter(); else if (near.sitting) lodge.stand(); else if (near.seat) lodge.sit(near.seat); else tryDisplay(near); }
-  // phones: a button for the couch
-  shopAct = near && near.seat ? [near.sitting ? 'STAND UP' : 'SIT', 'Enter'] : null;
+  if (inp.taps.has('KeyE') && near && (near.sitting || near.seat)) { if (near.sitting) lodge.stand(); else lodge.sit(near.seat); }
+  else if (inp.confirmPressed && near) { if (near.counter) openCounter(); else if (near.sitting) lodge.stand(); else if (near.seat) lodge.sit(near.seat); else tryDisplay(near); }
+  // (phones tap the small prompt itself)
+  shopAct = null;
   lodge.cameraTo(camera, dt, (inp.lookX || 0) * 1.3);
+}
+// The couch prompt: a key and a word that pops up, the same as sitting on a bench in the plaza.
+const seatPromptEl = document.createElement('button');
+seatPromptEl.id = 'seat-prompt'; seatPromptEl.type = 'button'; seatPromptEl.className = 'hidden';
+document.body.appendChild(seatPromptEl);
+seatPromptEl.onclick = () => { if (game.mode !== 'shop' || !shopNear) return; if (shopNear.sitting) lodge.stand(); else if (shopNear.seat) lodge.sit(shopNear.seat); };
+function seatPrompt(verb, key) {
+  const k = verb ? verb + key : '';
+  if (k === (seatPromptEl.dataset.key || '')) return;
+  seatPromptEl.dataset.key = k;
+  seatPromptEl.classList.toggle('hidden', !verb);
+  if (verb) seatPromptEl.innerHTML = `<kbd>${key}</kbd>${verb}`;
 }
 shopHintEl.onclick = () => { if (game.mode !== 'shop' || counterOpen || !shopNear) return; if (shopNear.counter) openCounter(); else tryDisplay(shopNear); };
 
@@ -2857,9 +2870,8 @@ if (choices) {
 if (cameFromPlaza) {
   lodge.setPlazaDoor(true);
   enterShop('plaza');
-  arriveFade();
 }
-plazaPlayer().then((p) => {
+const plazaReady = plazaPlayer().then((p) => {
   if (!p) return;
   // your plaza character joins the Character picker (the other riders are still there); it's who you
   // ride as unless you picked another rider at the plaza's desk
@@ -2868,6 +2880,23 @@ plazaPlayer().then((p) => {
   else renderCharPicks();
   if (!nameEl.value.trim()) nameEl.value = p.name;
 });
+// From the plaza: the screen stays black (index.html) until you're in the lodge as the right rider —
+// your plaza character loaded and on, not a built-in rider first — then it fades in. (Gives up after
+// 12 seconds and fades in anyway.)
+if (cameFromPlaza) {
+  const t0 = performance.now();
+  const modelOn = () => !rider._modelWant || (rider.rig && rider.rig.url === rider._modelWant);
+  plazaReady.catch(() => {}).then(() => {
+    const check = () => {
+      if (modelOn() || performance.now() - t0 > 12000) {
+        document.documentElement.classList.remove('aw-arrive');
+        // a moment so the new rider is drawn before the fade lifts
+        setTimeout(() => { const f = fadeEl(); f.style.transition = 'opacity .6s'; f.style.opacity = '0'; }, 120);
+      } else setTimeout(check, 80);
+    };
+    check();
+  });
+}
 function fadeEl() {
   let f = document.getElementById('door-fade');
   if (!f) {
@@ -2877,7 +2906,6 @@ function fadeEl() {
   }
   return f;
 }
-function arriveFade() { const f = fadeEl(); f.style.transition = 'none'; f.style.opacity = '1'; setTimeout(() => { f.style.transition = 'opacity .6s'; f.style.opacity = '0'; }, 120); }
 let leaving = false;
 function goToPlaza() {
   if (leaving) return;

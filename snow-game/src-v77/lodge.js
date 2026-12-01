@@ -142,11 +142,33 @@ export class Lodge {
     {
       const pd = new THREE.Group(); pd.visible = false; this.plazaDoor = pd; g.add(pd);
       box(2.4, 3.6, 0.3, beamM, PLAZA_DOOR_X, 1.8, D2 - 0.05, { to: pd });
-      box(1.9, 3.2, 0.32, new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x9fd3ff, emissiveIntensity: 1.3 }), PLAZA_DOOR_X, 1.6, D2 - 0.08, { to: pd });
+      // a pair of wooden doors, the plaza's sunshine through their little windows
+      const doorTex = canvasTex(256, 432, (c, w, h) => {
+        c.fillStyle = '#4a2c16'; c.fillRect(0, 0, w, h);
+        for (const dx of [0, w / 2]) {
+          const x = dx + 6, lw = w / 2 - 12;
+          // planks
+          for (let i = 0; i < 4; i++) { c.fillStyle = ['#8a5a32', '#7e5029', '#92603a', '#86552d'][i]; c.fillRect(x + i * lw / 4, 6, lw / 4, h - 12); }
+          c.fillStyle = 'rgba(0,0,0,0.25)'; for (let i = 1; i < 4; i++) c.fillRect(x + i * lw / 4 - 1, 6, 2, h - 12);
+          // window
+          const sky = c.createLinearGradient(0, 40, 0, 150); sky.addColorStop(0, '#9fd0ff'); sky.addColorStop(1, '#e8f4ff');
+          c.fillStyle = sky; c.fillRect(x + 18, 36, lw - 36, 110);
+          c.fillStyle = '#6fb35a'; c.fillRect(x + 18, 124, lw - 36, 22);
+          c.strokeStyle = '#3c2412'; c.lineWidth = 7; c.strokeRect(x + 18, 36, lw - 36, 110);
+          c.beginPath(); c.moveTo(x + lw / 2, 36); c.lineTo(x + lw / 2, 146); c.stroke();
+          // cross braces and iron straps
+          c.fillStyle = '#5c3a1e'; c.fillRect(x, 190, lw, 16); c.fillRect(x, h - 60, lw, 16);
+          c.strokeStyle = '#5c3a1e'; c.lineWidth = 14; c.beginPath(); c.moveTo(x + 6, h - 60); c.lineTo(x + lw - 6, 206); c.stroke();
+          c.fillStyle = '#2b2b2b'; for (const y of [60, 200, h - 52]) c.fillRect(dx === 0 ? x : x + lw - 34, y, 34, 10);
+        }
+        // handles
+        c.fillStyle = '#d7a640'; c.fillRect(w / 2 - 18, 230, 8, 46); c.fillRect(w / 2 + 10, 230, 8, 46);
+      });
+      box(1.9, 3.2, 0.32, new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.8 }), PLAZA_DOOR_X, 1.6, D2 - 0.08, { to: pd });
       box(2.0, 0.04, 1.4, glowMat({ color: 0x5a3a28, roughness: 1, glow: 0.2 }), PLAZA_DOOR_X, 0.02, D2 - 0.9, { to: pd });
       const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-      const cg = c.getContext('2d'); cg.fillStyle = '#2a1b5c'; cg.fillRect(0, 0, 512, 128);
-      cg.fillStyle = '#ffd3ec'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.font = 'bold 56px system-ui, sans-serif'; cg.fillText('TO THE PLAZA', 256, 66);
+      const cg = c.getContext('2d'); cg.fillStyle = '#3d2414'; cg.fillRect(0, 0, 512, 128); cg.fillStyle = '#6b3f20'; cg.fillRect(8, 8, 496, 112);
+      cg.fillStyle = '#fff1d6'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.font = 'bold 56px system-ui, sans-serif'; cg.fillText('TO THE PLAZA', 256, 66);
       const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: st }));
       sign.position.set(PLAZA_DOOR_X, 3.95, D2 - 0.22); sign.rotation.y = Math.PI; pd.add(sign);
@@ -475,7 +497,7 @@ export class Lodge {
       else { this._place(dt); return null; }
     }
     this.yaw += turn * 2.4 * dt * (move < -0.1 ? -1 : 1) * (Math.abs(move) > 0.1 ? 0.85 : 1);
-    const want = move > 0 ? move * 3.4 : move * 1.6;
+    const want = move > 0 ? move * WALK_SPEED : move * 1.4;
     this.v += (want - this.v) * Math.min(1, dt * 8);
     let out = null;
     if (Math.abs(this.v) > 0.01) {
@@ -510,13 +532,14 @@ export class Lodge {
   _place(dt) {
     const r = this.rider;
     const sp = Math.abs(this.v);
-    this.phase += (this.v >= 0 ? 1 : -1) * sp * dt * Math.PI * 2 / 1.35;
+    // one full stride (left + right step) every STRIDE metres: about three steps a second at walking pace
+    this.phase += (this.v >= 0 ? 1 : -1) * sp * dt * Math.PI * 2 / STRIDE;
     const w = this.g.localToWorld(this.pos.clone());
     r.root.position.copy(w);
     const wy = this.yaw - this.g.rotation.y;   // your heading in the world (the lodge may be turned)
     r.root.quaternion.setFromAxisAngle(UP, -wy);
     r.pos.copy(w); r.yaw = wy;
-    r.sledPose(this.sitting ? sitPose() : standPose(this.phase, Math.min(1, sp / 2.4)));
+    r.sledPose(this.sitting ? sitPose() : standPose(this.phase, Math.min(1, sp / WALK_SPEED)));
   }
 
   _clerk(t) {
@@ -560,9 +583,12 @@ function sitPose() {
     hands: [V(0.22, 0.62, 0.24), V(-0.22, 0.62, 0.24)], kneePole: V(0, 0.6, 1) };
 }
 // standing (phase / amount 0) or walking: joints in the body's own frame (+z forward, +x = the body's left)
+// Walking pace in the lodge (m/s) and the length of one full stride (two steps): long, easy steps.
+const WALK_SPEED = 2.5, STRIDE = 1.7;
 function standPose(ph, a) {
-  const feet = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.11 : 0.11, 0.06 + 0.11 * a * Math.max(0, Math.cos(s)), 0.24 * a * Math.sin(s)); });
-  const hands = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.25 : 0.25, 0.86 + 0.03 * a * Math.cos(s), 0.04 - 0.2 * a * Math.sin(s)); });
+  // each foot swings forward lifted, then plants and slides back under you (about the step length)
+  const feet = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.11 : 0.11, 0.06 + 0.13 * a * Math.max(0, Math.cos(s)), 0.38 * a * Math.sin(s)); });
+  const hands = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.25 : 0.25, 0.86 + 0.04 * a * Math.cos(s), 0.04 - 0.26 * a * Math.sin(s)); });
   return { hip: V(0, 0.95 - 0.04 * a + 0.012 * a * Math.cos(2 * ph), 0.02 * a), neck: V(0, 1.52 - 0.04 * a, 0.05 * a), feet, hands, kneePole: V(0, 0, 1) };
 }
 

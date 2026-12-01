@@ -417,3 +417,17 @@ body.touch .lb-hints { display: none; }
   max-width: 92vw; z-index: 20; pointer-events: none; }
 #snowmo-hint b { color: #ffd23a; }
 #fs-tip { font-size: 13px; margin-top: 10px; }
+
+/* arriving from the family plaza: the menu stays hidden behind the door fade */
+html.aw-arrive #menu { visibility: hidden; }
+
+/* the couch prompt in the lodge: a key and a word, the same as the family plaza's */
+#seat-prompt { position: fixed; left: 50%; bottom: max(36px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 7px; border: 0; border-radius: 999px;
+  background: rgba(20, 24, 36, 0.72); color: #fff; font: 700 15px system-ui, -apple-system, sans-serif; cursor: pointer;
+  animation: seat-pop 0.18s ease-out; }
+#seat-prompt.hidden { display: none; }
+#seat-prompt kbd { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: #fff; color: #1b2230;
+  font: 800 14px system-ui, sans-serif; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+@media (pointer: coarse) { #seat-prompt { padding: 10px 18px; font-size: 16px; } }
+@keyframes seat-pop { from { transform: translateX(-50%) scale(0.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
