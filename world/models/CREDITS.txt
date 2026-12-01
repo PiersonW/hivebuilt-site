@@ -14,3 +14,7 @@ snow-cabin.glb — made with Meshy (image to 3D) from Pierson's exterior render 
 shrunk with tools/shrink.mjs.
 snow-lodge/lodge-*.glb — made with Meshy (text to 3D) to match Pierson's interior render
 (art/snow-building/interior.png): fireplace, sofa, lantern, coffee table, cubbies, skis.
+vault-building.glb — made with Meshy (image to 3D) from Pierson's exterior render (art/vault-building/exterior.png);
+shrunk with tools/shrink.mjs.
+vault-lodge/vault-portal.glb, vault-counter.glb — made with Meshy (text to 3D) to match Pierson's interior render
+(art/vault-building/interior.png).
