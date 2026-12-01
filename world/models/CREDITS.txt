@@ -1,0 +1,3 @@
+avatar-anims.glb — skeleton and animations from "Universal Animation Library" by Quaternius
+(https://quaternius.itch.io/universal-animation-library), CC0 1.0 (public domain).
+Trimmed by tools/make-anims.mjs. Character parts are built in code (src/avatar/character.ts).
