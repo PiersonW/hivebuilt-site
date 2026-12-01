@@ -144,6 +144,7 @@ class SkinRig {
     this.rootParentInv = this.b.Hips.parent.matrixWorld.clone().invert();    // model space -> the hips' parent
     this.rootParentQ = new THREE.Quaternion(); this.rootParentInv.clone().invert().decompose(_p, this.rootParentQ, _s);
     this._fixArmWeights();
+    this._curlFingers();
     // size: scale to HEIGHT; ankles above the soles; how far the helmet top is above the head joint
     const box = new THREE.Box3();                  // (a model can arrive as several meshes, one per material)
     this.obj.traverse((o) => { if (o.isSkinnedMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
@@ -409,6 +410,54 @@ class SkinRig {
       if (moved) { I.needsUpdate = true; W.needsUpdate = true; }
       m.userData.armWeightsMoved = moved;
     });
+  }
+
+  // Models come with their fingers out straight (the pose they were modelled in), which looks stiff on a
+  // rider. Bend every finger joint toward the palm into a loose grip (it holds a pole), the thumb a little.
+  // Fingers just follow the hand after that, so this is once per model: it changes their rest turn (lq).
+  _curlFingers() {
+    const CURL = [0.95, 1.05, 0.75, 0.3];     // radians at the 1st, 2nd, 3rd joint (and any after)
+    const THUMB = [0.2, 0.45, 0.35];
+    for (const S of SIDES) {
+      const hand = this.b[S + 'Hand'];
+      const H = this.bind.get(hand).pos;
+      // the finger chains: bones under the hand that aren't a body role, first joint first
+      const chains = hand.children.filter(c => c.isBone && !this.bind.get(c).role).map((first) => {
+        const chain = [];
+        for (let b = first; b; b = b.children.find(c => c.isBone)) chain.push(b);
+        return chain;
+      });
+      if (!chains.length) continue;
+      const isThumb = (ch) => /thumb/i.test(ch[0].name);
+      const fingers = chains.filter(ch => !isThumb(ch) && ch.length > 1);
+      const thumb = chains.find(isThumb);
+      if (fingers.length < 2) continue;
+      // the palm's facing: across the knuckles × along the hand, turned toward the thumb's side
+      const pos = (b) => this.bind.get(b).pos;
+      const knuckles = fingers.map(ch => pos(ch[0]));
+      let a = knuckles[0], b = knuckles[0];
+      for (const k of knuckles) for (const m of knuckles) if (k.distanceTo(m) > a.distanceTo(b)) { a = k; b = m; }
+      const across = V().subVectors(b, a).normalize();
+      const along = knuckles.reduce((acc, k) => acc.add(k), V()).multiplyScalar(1 / knuckles.length).sub(H).normalize();
+      const palm = V().crossVectors(across, along).normalize();
+      if (thumb) {
+        const tip = pos(thumb[thumb.length - 1]).clone().sub(H);
+        if (palm.dot(tip) < 0) palm.negate();
+      }
+      const bend = (chain, angles) => chain.forEach((bone, i) => {
+        const next = chain[i + 1];
+        if (!next) return;                                   // the end bone: nothing to bend
+        const bd = this.bind.get(bone);
+        const dir = V().subVectors(pos(next), pos(bone)).normalize();
+        // turning about dir × palm swings the finger toward the palm
+        const axis = V().crossVectors(dir, palm);
+        if (axis.lengthSq() < 1e-6) return;
+        axis.normalize().applyQuaternion(bd.q.clone().invert());   // into the bone's own frame
+        bd.lq = bd.lq.clone().multiply(Q().setFromAxisAngle(axis, angles[Math.min(i, angles.length - 1)]));
+      });
+      for (const ch of fingers) bend(ch, CURL);
+      if (thumb) bend(thumb, THUMB);
+    }
   }
 
   _hips(H) { this.b.Hips.position.copy(this.hipsOff).applyQuaternion(this.t.qH).add(H).applyMatrix4(this.rootParentInv); }
