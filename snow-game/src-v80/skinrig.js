@@ -435,11 +435,17 @@ class SkinRig {
         return chain;
       });
       const isThumb = (ch) => /thumb/i.test(ch[0].name);
-      const fingers = chains.filter(ch => !isThumb(ch) && ch.length > 1);
+      let fingers = chains.filter(ch => !isThumb(ch) && ch.length > 1);
       const thumb = chains.find(isThumb);
       if (fingers.length < 2) return;
-      // the palm's facing: across the knuckles × along the hand, turned toward the thumb's side
       const pos = (b) => this.bind.get(b).pos;
+      // Some rigs (your plaza character) start every finger at the same spot on the wrist, the first
+      // bone running through the palm to the knuckle. That bone doesn't bend: the knuckles are where
+      // the second bones start (bending the palm bone folds the whole finger at the wrist).
+      const f0 = pos(fingers[0][0]);
+      if (fingers.every(ch => pos(ch[0]).distanceTo(f0) < 0.004)) fingers = fingers.map(ch => ch.slice(1)).filter(ch => ch.length > 1);
+      if (fingers.length < 2) return;
+      // the palm's facing: across the knuckles × along the hand, turned toward the thumb's side
       const knuckles = fingers.map(ch => pos(ch[0]));
       let a = knuckles[0], b = knuckles[0];
       for (const k of knuckles) for (const m of knuckles) if (k.distanceTo(m) > a.distanceTo(b)) { a = k; b = m; }
