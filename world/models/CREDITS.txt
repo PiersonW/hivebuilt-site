@@ -6,3 +6,11 @@ pack, one small file per clothing part; weapons and fighting moves left out).
 nature.glb — "Stylized Nature MegaKit" (free version) by Quaternius, CC0 1.0.
 https://quaternius.com / https://opengameart.org/content/stylized-nature-megakit
 Built with tools/make-nature.mjs (16 models, textures shrunk to 512 px).
+
+snow-lodge/counter.glb — Pierson's own Meshy model made for the Snow Game's Grand Lodge (the desk),
+reused in the plaza's Snow Game building.
+
+snow-cabin.glb — made with Meshy (image to 3D) from Pierson's exterior render (art/snow-building/exterior.png);
+shrunk with tools/shrink.mjs.
+snow-lodge/lodge-*.glb — made with Meshy (text to 3D) to match Pierson's interior render
+(art/snow-building/interior.png): fireplace, sofa, lantern, coffee table, cubbies, skis.
