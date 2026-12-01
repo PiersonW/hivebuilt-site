@@ -24,6 +24,7 @@ const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new T
 
 const loader = new GLTFLoader();
 const cache = new Map();
+const _fq = new THREE.Quaternion();
 const clipsOf = new WeakMap();   // a model's own animation clips (plaza characters bring Idle, Walk, Run)
 // low graphics: smaller textures and no detail maps on the models (see art.js)
 let lowModels = false;
@@ -330,6 +331,8 @@ class SkinRig {
       this._set(S + 'Foot', t.q3, t.q2);
       this._set(S + 'ToeBase', t.q3, t.q3);
     }
+    this._hands(Math.min(0.1, Math.max(0, (performance.now() - (this._lastT || 0)) / 1000)));
+    this._lastT = performance.now();
     this._apply();
   }
 
@@ -415,12 +418,14 @@ class SkinRig {
   }
 
   // Models come with their fingers out straight (the pose they were modelled in), which looks stiff on a
-  // rider. Bend every finger joint toward the palm into a loose grip (it holds a pole), the thumb a little.
-  // Fingers just follow the hand after that, so this is once per model: it changes their rest turn (lq).
+  // rider. Find each finger joint's bend (toward the palm) once; every frame _hands() bends them by how
+  // closed the hand should be: loose and relaxed most of the time, a fist on the poles, grabbing the
+  // board, charging a jump or going fast.
   _curlFingers() {
-    const CURL = [0.95, 1.05, 0.75, 0.3];     // radians at the 1st, 2nd, 3rd joint (and any after)
-    const THUMB = [0.2, 0.45, 0.35];
-    for (const S of SIDES) {
+    const FIST = [1.45, 1.6, 1.15, 0.4];      // radians at the 1st, 2nd, 3rd joint (and any after)
+    const THUMB = [0.35, 0.75, 0.6];
+    this.fingers = [[], []];                  // per hand: { bd, axis, angle }
+    SIDES.forEach((S, h) => {
       const hand = this.b[S + 'Hand'];
       const H = this.bind.get(hand).pos;
       // the finger chains: bones under the hand that aren't a body role, first joint first
@@ -429,11 +434,10 @@ class SkinRig {
         for (let b = first; b; b = b.children.find(c => c.isBone)) chain.push(b);
         return chain;
       });
-      if (!chains.length) continue;
       const isThumb = (ch) => /thumb/i.test(ch[0].name);
       const fingers = chains.filter(ch => !isThumb(ch) && ch.length > 1);
       const thumb = chains.find(isThumb);
-      if (fingers.length < 2) continue;
+      if (fingers.length < 2) return;
       // the palm's facing: across the knuckles × along the hand, turned toward the thumb's side
       const pos = (b) => this.bind.get(b).pos;
       const knuckles = fingers.map(ch => pos(ch[0]));
@@ -455,10 +459,25 @@ class SkinRig {
         const axis = V().crossVectors(dir, palm);
         if (axis.lengthSq() < 1e-6) return;
         axis.normalize().applyQuaternion(bd.q.clone().invert());   // into the bone's own frame
-        bd.lq = bd.lq.clone().multiply(Q().setFromAxisAngle(axis, angles[Math.min(i, angles.length - 1)]));
+        bd.lq0 = bd.lq.clone();
+        this.fingers[h].push({ bd, axis, angle: angles[Math.min(i, angles.length - 1)] });
       });
-      for (const ch of fingers) bend(ch, CURL);
+      for (const ch of fingers) bend(ch, FIST);
       if (thumb) bend(thumb, THUMB);
+    });
+    this.grip = [0.3, 0.3];
+    this._hands(0);
+  }
+  // How closed each hand is (0 open, 1 a fist), eased toward what the rider is doing.
+  _hands(dt) {
+    if (!this.fingers) return;
+    const r = this.r;
+    const onFoot = r.state === 'walk' || r.state === 'sled';
+    const fist = !onFoot && (r.poles.some(p => p.visible) || !!r.grab || r.charge > 0.05 || r.speed > 13);
+    const want = fist ? 1 : 0.3;                       // relaxed: a loose, natural curl
+    for (let h = 0; h < 2; h++) {
+      const g = this.grip[h] += (want - this.grip[h]) * Math.min(1, dt * 10);
+      for (const f of this.fingers[h]) f.bd.lq.copy(f.bd.lq0).multiply(_fq.setFromAxisAngle(f.axis, f.angle * g));
     }
   }
 
