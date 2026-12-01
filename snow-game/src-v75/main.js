@@ -1,6 +1,6 @@
 // Game setup and main loop.
 import * as THREE from 'three';
-import { Terrain, BASE_Z, LODGE, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY, SUMMIT } from './terrain.js';
+import { Terrain, BASE_Z, LODGE, lodgeToWorld, worldToLodge, RIDGE_TOP, EXPRESS_TOP, LIFT_BOTTOMS, BACKSIDE_TOP, WORLD, BACKCOUNTRY, SUMMIT } from './terrain.js';
 import { SnowmoFleet, SnowmoRide, SLED_TRICKS, passengerPose } from './snowmo.js';
 import { setupSky, buildRange, buildLodge } from './scenery.js';
 import { Rider } from './rider.js';
@@ -99,8 +99,8 @@ const treeLod = new TreeLOD(scene, terrain, { radius: LOW_GFX ? 60 : 115, max: L
 const dayNight = new DayNight(scene, renderer, terrain, { sun, hemi, sunDir: SUN_DIR, low: LOW_GFX });
 // weather: sunny, cloudy, snow, blizzards (off the real clock too), falling snow, avalanches after storms
 const weather = new Weather(scene, terrain, dayNight, { low: LOW_GFX });
-const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z);
-for (const dx of [-12, -4, 4, 12]) for (const dz of [-5.5, 5]) terrain.addObstacle(LODGE.x + dx, LODGE.z + dz, 6.2, 13, 'lodge');   // (32 x 24 m)
+const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z, LODGE.yaw);
+for (const dx of [-12, -4, 4, 12]) for (const dz of [-5.5, 5]) { const o = lodgeToWorld(dx, dz); terrain.addObstacle(o.x, o.z, 6.2, 13, 'lodge'); }   // (32 x 24 m)
 const lifts = LIFTS.map(l => new Chairlift(scene, terrain, l.bottom, l.top, { name: l.name, speed: l.speed }));
 let curLift = lifts[0];
 const trailMap = new TrailMap(terrain, lifts);
@@ -1189,7 +1189,7 @@ function updateJumpHud() {
 }
 
 function escapeHtml(t) { return String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
-// ---------- competitions (sign up at the Base Lodge) ----------
+// ---------- competitions (sign up at the Grand Lodge) ----------
 const compHudEl = document.getElementById('comp-hud');
 const balanceEl = document.getElementById('balance'), balDot = document.getElementById('bal-dot');
 const balLabel = balanceEl.querySelector('.bal-label');
@@ -1198,7 +1198,8 @@ let comp = null;          // { id, state: 'ready' | 'live' | 'done', score, stil
 let lodgeSel = 0;
 const parkRun = terrain.runById.park, parkIdx = terrain.runs.indexOf(parkRun);
 const PARK_START_S = 28, PARK_FINISH_S = parkRun.sAtZ(-975);      // the entrance banner .. just above the halfpipe
-const LODGE_FRONT = new THREE.Vector3(LODGE.x, 0, LODGE.z + 19);
+const LODGE_FRONT = (() => { const f = lodgeToWorld(0, 19); return new THREE.Vector3(f.x, 0, f.z); })();
+const LODGE_OUT_YAW = Math.PI - LODGE.yaw;   // facing out of the front doors
 const yawAlong = (x, z) => Math.atan2(x, -z);
 
 // where each competition starts
@@ -1324,10 +1325,10 @@ function updateComp(dt) {
 // the lodge: ride up to the front door, stop, and press Enter / A
 function updateLodgeDoor(inp) {
   const d = Math.hypot(rider.pos.x - LODGE_FRONT.x, rider.pos.z - LODGE_FRONT.z);
-  const near = d < 45 && !comp;
+  const near = d < 22 && !comp;   // (close, so the hint stays off while you set off down the runs)
   const atDoor = d < 11 && rider.state === 'ride' && rider.speed < 2.5 && !comp;
   // ride right up to the front door (any speed) and you go straight in
-  const dx = rider.pos.x - LODGE.x, dz = rider.pos.z - LODGE.z;
+  const { x: dx, z: dz } = worldToLodge(rider.pos.x, rider.pos.z);
   if (!comp && rider.state === 'ride' && Math.abs(dx) < 6 && dz > 11 && dz < 15.5) { enterShop('door'); return; }
   if (near) {
     lodgeHintEl.innerHTML = atDoor ? `🏠 Grand Lodge · <b>${input.padName ? 'A' : 'Enter'}</b> to go inside: gear shop and competitions`
@@ -1344,7 +1345,7 @@ function openLodge() {
   heli.hide(); heliUi.classList.add('hidden'); replayer.stop(); liftEl.classList.add('hidden'); menuEl.classList.add('hidden');
   hud.show(false);
   // you're at the counter inside the lodge, signing up
-  if (!lodge.inside) { const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, Math.PI); lodge.enter(rider, 'counter'); }
+  if (!lodge.inside) { const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, LODGE_OUT_YAW); lodge.enter(rider, 'counter'); }
   shopUi(true); counterOpen = false; counterEl.classList.add('hidden');
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   renderLodge();
@@ -1382,7 +1383,7 @@ function leaveShop() {
 function walkOut() {
   leaveShop();
   const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z);
-  startRun(p, Math.PI);
+  startRun(p, LODGE_OUT_YAW);
   game.holdJump = true;
 }
 const itemLine = (it) => `${it.name} <b>${money(it.price)}</b>`;
@@ -1604,7 +1605,7 @@ function startTagRound() {
 function backToRoom() {
   if (!net.code) { openLodge(); return; }
   sbx.stop(); comp = null; raceResultEl.classList.add('hidden');
-  const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, Math.PI);
+  const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, LODGE_OUT_YAW);
   openOnline('lobby');
 }
 
@@ -1629,7 +1630,7 @@ function renderOnline() {
       list.map(p => `<div class="${p.id === N.id ? 'me' : ''}">${charTag(p.id === N.id ? game.char : p.char)}${escapeHtml(p.name)}${p.id === N.id ? ' (you)' : ''}</div>`).join('') + '</div>' +
       `<div class="muted">Go ride: helicopter, summit, lifts or competitions. You'll see each other with name tags (and on the lift's trail map). You stay in the room until you leave it. ${usePad ? 'X' : 'A / S / D / F'} (a grab button) on the snow shoves whoever's beside you.</div>` +
       `<div class="tag-box"><b>👑 The crown</b> goes to whoever has the highest score right now, and moves to anyone who beats it.<br>` +
-      `<b>🏷️ Tag</b> is a game you can start for the whole party from the Base Lodge's competitions.` +
+      `<b>🏷️ Tag</b> is a game you can start for the whole party from the Grand Lodge's competitions.` +
       (ride.tagOn ? `<br><span class="pr">A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left</span>` : '') + '</div>';
     go.textContent = 'Go ride!'; go.classList.remove('hidden');
     help.innerHTML = usePad ? '🎮 <b>A</b> go ride · <b>B</b> back to the menu · <b>X</b> leave the room' : '<b>Enter</b> go ride · <b>Esc</b> back to the menu · <b>X</b> leave the room';
@@ -1702,8 +1703,9 @@ function updateOnline(dt, inp) {
   } else if (!rideKind && online.view === 'lobby' && inp.confirmPressed && net.isHost) hostStart();
   // camera: same lodge view behind the panel
   const t = performance.now() / 9000;
-  camera.position.set(LODGE.x + 14 + Math.sin(t) * 3, terrain.heightAt(LODGE.x, LODGE.z + 30) + 6, LODGE.z + 32);
-  camera.lookAt(LODGE.x, terrain.heightAt(LODGE.x, LODGE.z) + 3.5, LODGE.z + 4);
+  const cp = lodgeToWorld(14 + Math.sin(t) * 3, 32), cl = lodgeToWorld(0, 4);
+  camera.position.set(cp.x, terrain.heightAt(cp.x, cp.z) + 6, cp.z);
+  camera.lookAt(cl.x, terrain.heightAt(LODGE.x, LODGE.z) + 3.5, cl.z);
   rider.updateVisual(dt, {});
 }
 
@@ -1952,7 +1954,7 @@ function updateCreatures(dt) {
   }
   // the bear got you: back to the lodge to warm up
   if (bearT > 0 && (bearT -= dt) <= 0 && game.mode === 'run') {
-    const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, Math.PI);
+    const p = LODGE_FRONT.clone(); p.y = terrain.heightAt(p.x, p.z); rider.reset(p, LODGE_OUT_YAW);
     enterShop('door');
     shopMsg = '🐻 That bear got you! Warm up by the fire, then head back out the front doors.'; shopMsgT = 6;
   }

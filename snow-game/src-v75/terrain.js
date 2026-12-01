@@ -21,7 +21,18 @@ export const SUMMIT = { x: 50, z: 26 };    // top of the mountain / Summit Expre
 export const RIDGE_TOP = { x: -300, z: -612 };
 export const EXPRESS_TOP = { x: 86, z: 26 };    // Summit Express top station, right of the summit
 export const BASE_Z = -1370;               // top of the base area
-export const LODGE = { x: -40, z: BASE_Z - 68 };   // the Base Lodge (front door faces up the mountain, +z)
+// The Grand Lodge sits on the summit flat between the Summit Express and Backside Lift tops, its front door
+// facing down the front runs (-z). yaw turns the building (and its inside) about its middle.
+export const LODGE = { x: 44, z: 48, yaw: Math.PI };
+// a spot given in lodge space (x right of the doors as you walk in... +z out of the front doors) in world space
+export function lodgeToWorld(lx, lz) {
+  const c = Math.cos(LODGE.yaw), s = Math.sin(LODGE.yaw);
+  return { x: LODGE.x + lx * c + lz * s, z: LODGE.z - lx * s + lz * c };
+}
+export function worldToLodge(x, z) {
+  const dx = x - LODGE.x, dz = z - LODGE.z, c = Math.cos(LODGE.yaw), s = Math.sin(LODGE.yaw);
+  return { x: dx * c - dz * s, z: dx * s + dz * c };
+}
 export const LIFT_BOTTOMS = { express: { x: 140, z: -1404 }, ridge: { x: -262, z: -1404 }, backside: { x: 22, z: 588 } };
 export const BACKSIDE_TOP = { x: 2, z: 34 };    // Backside Lift top, on the ridge just west of the summit
 
@@ -165,7 +176,8 @@ const PADS = [
   { x: LIFT_BOTTOMS.ridge.x - 4, z: LIFT_BOTTOMS.ridge.z - 10, r: 30 },
   { x: LIFT_BOTTOMS.backside.x - 2, z: LIFT_BOTTOMS.backside.z + 8, r: 26 },   // bottom of the backside bowl
   { x: BACKSIDE_TOP.x + 4, z: BACKSIDE_TOP.z - 6, r: 16, level: 0 },   // level with the summit flat, so you roll across to the front runs
-  { x: LODGE.x, z: LODGE.z + 5, r: 30 },   // the lodge sits on a flat patch with a level plaza out front
+  { x: -40, z: BASE_Z - 63, r: 30 },   // the open flat at the base where the lodge used to stand
+  { x: LODGE.x, z: LODGE.z - 5, r: 24, level: 0 },   // the lodge on the summit flat, level with it, plaza out front
 ];
 
 export class Terrain {

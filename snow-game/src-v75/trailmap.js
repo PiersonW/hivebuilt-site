@@ -1,6 +1,6 @@
 // Trail map: a top-down shaded-relief picture of the mountain, drawn like a resort map
 // (uphill at the top, seen from the base looking up), with runs, lifts, kickers, the cliff and you.
-import { CELL, BASE_Z, drawDiffIcon } from './terrain.js';
+import { CELL, BASE_Z, LODGE, drawDiffIcon } from './terrain.js';
 import { DIFF } from './runs.js';
 
 export class TrailMap {
@@ -125,11 +125,11 @@ export class TrailMap {
       this._label(g, run.name, x + 5, y, '#14213a', 'center', 12, false);
     }
     // base and summit
-    const [lx, ly] = this.toMap(-60, BASE_Z - 70);
+    const [lx, ly] = this.toMap(LODGE.x, LODGE.z);
     g.fillStyle = '#7a4f2e'; g.fillRect(lx - 8, ly - 4, 16, 8);
-    this._label(g, 'BASE LODGE', lx, ly + 13, '#5a3418', 'center', 11);
+    this._label(g, 'GRAND LODGE', lx, ly - 12, '#5a3418', 'center', 11);
     const [sx, sy] = this.toMap(50, 30);
-    this._label(g, '▲ SUMMIT', sx, sy - 4, '#14213a', 'center', 12);
+    this._label(g, '▲ SUMMIT', sx, sy + 9, '#14213a', 'center', 12);   // (below: the Grand Lodge is just behind the summit)
     const [bx, by] = this.toMap(40, 330);
     this._label(g, 'BACKSIDE BOWL', bx, by, '#14213a', 'center', 13);
     this._label(g, 'powder · chutes · boulders', bx, by + 14, '#14213a', 'center', 10);

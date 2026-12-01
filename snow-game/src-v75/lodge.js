@@ -80,8 +80,8 @@ export class Lodge {
   constructor(scene, terrain, at, exterior, wardrobe) {
     this.scene = scene; this.T = terrain; this.exterior = exterior; this.ward = wardrobe;
     this.at = at;
-    this.floorY = terrain.terrainHeight(at.x, at.z) + 0.02;
-    this.g = new THREE.Group(); this.g.position.set(at.x, this.floorY, at.z); this.g.visible = false;
+    this.floorY = terrain.terrainHeight(at.x, at.z) + 0.32;   // (the snow is drawn a little above the ground height)
+    this.g = new THREE.Group(); this.g.position.set(at.x, this.floorY, at.z); this.g.rotation.y = at.yaw || 0; this.g.visible = false;
     scene.add(this.g);
     this.boxes = []; this.circles = [];        // walk collision (lodge space)
     this.displays = [];                         // { pos (lodge space, where you stand), items: [ids], label }
@@ -429,7 +429,7 @@ export class Lodge {
   setPlazaDoor(on) { if (this.plazaDoor) this.plazaDoor.visible = !!on; this.plazaDoorOn = !!on; }
   /** Standing right at the plaza door. */
   atPlazaDoor() { return !!this.plazaDoorOn && this.inside && Math.abs(this.pos.x - PLAZA_DOOR_X) < 1.2 && this.pos.z > D2 - 2.2; }
-  get worldDoor() { return V(this.at.x, this.floorY, this.at.z + D2 + 3); }
+  get worldDoor() { this.g.updateMatrixWorld(); return this.g.localToWorld(V(0, 0, D2 + 3)); }
 
   _blocked(x, z, r = 0.35) {
     const doorway = Math.abs(x) < 1.6;
@@ -513,8 +513,9 @@ export class Lodge {
     this.phase += (this.v >= 0 ? 1 : -1) * sp * dt * Math.PI * 2 / 1.35;
     const w = this.g.localToWorld(this.pos.clone());
     r.root.position.copy(w);
-    r.root.quaternion.setFromAxisAngle(UP, -this.yaw);
-    r.pos.copy(w); r.yaw = this.yaw;
+    const wy = this.yaw - this.g.rotation.y;   // your heading in the world (the lodge may be turned)
+    r.root.quaternion.setFromAxisAngle(UP, -wy);
+    r.pos.copy(w); r.yaw = wy;
     r.sledPose(this.sitting ? sitPose() : standPose(this.phase, Math.min(1, sp / 2.4)));
   }
 

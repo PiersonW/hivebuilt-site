@@ -1,4 +1,4 @@
-// Competitions you sign up for at the Base Lodge, the bot riders you're up against, and your wallet.
+// Competitions you sign up for at the Grand Lodge, the bot riders you're up against, and your wallet.
 //
 // Each event is one run. Your result is ranked against a fixed field of bot riders; finish in the top 5 to
 // win prize money. When multiplayer exists, fieldFor() is the one place to swap the bots for real players'

@@ -1,4 +1,4 @@
-// Sky, sunlight, the mountain range around the resort, and the base lodge.
+// Sky, sunlight, the mountain range around the resort, and the Grand Lodge.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { fbm, ridged, smoothstep, rng } from './noise.js';
