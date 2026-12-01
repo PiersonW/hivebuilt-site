@@ -47,6 +47,8 @@ export function placeModel(name, parent, { x = 0, y = 0, z = 0, ry = 0, w, h, d,
 }
 
 const W2 = 15, D2 = 10, WALL = 6, RIDGE = 11, MEZZ = 3.6;
+// the door back to the Avatar World plaza (only there when you came in from the plaza): on the front wall, right of the windows
+const PLAZA_DOOR_X = 9.5;
 // the fireplace: height, width, depth (the Meshy model's own proportions), and its fire: how far in from the front,
 // how high the hearth is, how wide and tall the flames are
 const FP = { h: 11.4, w: 5.7, d: 3.2, fireIn: 0.9, fireY: 0.3, fireW: 2.4, fireH: 2.0 };
@@ -136,6 +138,19 @@ export class Lodge {
     // the doors (glass, standing open a crack) and a doormat
     for (const s of [-1, 1]) { const d = box(1.9, 3.4, 0.08, glassM, s * 1.0, 1.7, D2 + 0.25); box(0.08, 3.4, 0.12, ironM, s * 1.95, 1.7, D2 + 0.25); box(0.06, 0.6, 0.1, ironM, s * 0.2, 1.3, D2 + 0.2); d.renderOrder = 1; }
     box(3.4, 0.03, 1.6, glowMat({ color: 0x5a3a28, roughness: 1, glow: 0.2 }), 0, 0.015, D2 - 0.9);
+    // the plaza door: a glowing doorway with a sign, hidden until setPlazaDoor(true)
+    {
+      const pd = new THREE.Group(); pd.visible = false; this.plazaDoor = pd; g.add(pd);
+      box(2.4, 3.6, 0.3, beamM, PLAZA_DOOR_X, 1.8, D2 - 0.05, { to: pd });
+      box(1.9, 3.2, 0.32, new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x9fd3ff, emissiveIntensity: 1.3 }), PLAZA_DOOR_X, 1.6, D2 - 0.08, { to: pd });
+      box(2.0, 0.04, 1.4, glowMat({ color: 0x5a3a28, roughness: 1, glow: 0.2 }), PLAZA_DOOR_X, 0.02, D2 - 0.9, { to: pd });
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const cg = c.getContext('2d'); cg.fillStyle = '#2a1b5c'; cg.fillRect(0, 0, 512, 128);
+      cg.fillStyle = '#ffd3ec'; cg.textAlign = 'center'; cg.textBaseline = 'middle'; cg.font = 'bold 56px system-ui, sans-serif'; cg.fillText('TO THE PLAZA', 256, 66);
+      const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: st }));
+      sign.position.set(PLAZA_DOOR_X, 3.95, D2 - 0.22); sign.rotation.y = Math.PI; pd.add(sign);
+    }
     // gable ends: glass triangles over both ends, framed
     const tri = new THREE.Shape(); tri.moveTo(-W2, 0); tri.lineTo(W2, 0); tri.lineTo(0, RIDGE - WALL); tri.closePath();
     for (const z of [D2 + 0.2, -D2 - 0.2]) {
@@ -398,6 +413,7 @@ export class Lodge {
     this.inside = true; this.rider = rider; this.sitting = null;
     this.g.visible = true; if (this.exterior) this.exterior.visible = false;
     if (where === 'counter') { this.pos.copy(this.counterSpot); this.yaw = 0; }
+    else if (where === 'plaza') { this.pos.set(PLAZA_DOOR_X, 0, D2 - 1.7); this.yaw = 0; }
     else { this.pos.set(0, 0, D2 - 1.6); this.yaw = 0; }
     this.v = 0; this.snapCam = true; this.camYaw = 0; this.alarmT = 0;
     rider.state = 'walk'; rider.vel.set(0, 0, 0);
@@ -409,6 +425,10 @@ export class Lodge {
     this.g.visible = false; if (this.exterior) this.exterior.visible = true;
     if (this.rider) { this.rider.endSled(); if (this.rider.state === 'walk') this.rider.state = 'ride'; }
   }
+  /** Show the door back to the Avatar World plaza (you came in from there). */
+  setPlazaDoor(on) { if (this.plazaDoor) this.plazaDoor.visible = !!on; this.plazaDoorOn = !!on; }
+  /** Standing right at the plaza door. */
+  atPlazaDoor() { return !!this.plazaDoorOn && this.inside && Math.abs(this.pos.x - PLAZA_DOOR_X) < 1.2 && this.pos.z > D2 - 2.2; }
   get worldDoor() { return V(this.at.x, this.floorY, this.at.z + D2 + 3); }
 
   _blocked(x, z, r = 0.35) {
@@ -466,6 +486,14 @@ export class Lodge {
       else if (!this._blocked(nx, this.pos.z)) this.pos.x = nx;
       else if (!this._blocked(this.pos.x, nz)) this.pos.z = nz;
       else this.v *= 0.5;
+    }
+    // the plaza door: walk into it (the same alarm as the front doors for unpaid gear)
+    if (this.plazaDoorOn && this.pos.z > D2 - 0.6 && Math.abs(this.pos.x - PLAZA_DOOR_X) < 0.95 && this.v > 0) {
+      if (this.ward.unpaid().length) {
+        this.pos.z = D2 - 1.3; this.v = 0;
+        if (this.alarmT <= 0) out = 'alarm';
+        this.alarmT = 3;
+      } else out = 'plaza';
     }
     // the door: alarm if you're wearing gear you haven't paid for, else out you go
     if (this.pos.z > D2 - 0.7 && Math.abs(this.pos.x) < 1.6) {

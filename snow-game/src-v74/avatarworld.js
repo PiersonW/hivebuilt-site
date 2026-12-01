@@ -15,6 +15,40 @@ function sdkUrl() {
   return h + '/sdk/v0.js';
 }
 
+function hubBase() {
+  if (!LOCAL) return 'https://hivebuilt.dev/world/';
+  return sdkUrl().replace(/sdk\/v0\.js$/, '');
+}
+
+/** Came in through the plaza's Snow Game door (a ticket now or earlier in this tab). */
+export function fromPlaza() {
+  if (location.hash.includes('aw=')) return true;
+  try { return !!sessionStorage.getItem('avatar-world-ticket:snow-game'); } catch { return false; }
+}
+
+/**
+ * What you picked at the rider desk in the plaza's Snow Game building (#awsg=sport.stance.rider),
+ * read once when you arrive: { sport: 'board'|'ski', regular, char } or null. char 'plaza' = your
+ * plaza character.
+ */
+export function plazaChoices() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const v = h.get('awsg');
+  if (!v) return null;
+  h.delete('awsg');
+  const rest = h.toString();
+  history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+  const [sport, stance, char] = v.split('.');
+  return {
+    sport: sport === 'ski' ? 'ski' : 'board',
+    regular: stance !== 'goofy',
+    char: /^[a-z0-9-]{1,24}$/.test(char || '') ? char : 'plaza',
+  };
+}
+
+/** Back through the plaza door: into the plaza's Snow Game building. */
+export function plazaHomeUrl() { return hubBase() + '#from=snow-game'; }
+
 /** { name, model (blob: URL of a .glb), portrait (PNG data URL), hubUrl } or null. */
 export async function plazaPlayer() {
   let ticket = location.hash.includes('aw=');

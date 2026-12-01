@@ -31,7 +31,7 @@ import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor, addPlazaCharact
 import { Lodge } from './lodge.js';
 import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
 import { preloadModel, setLowModels, useModel } from './skinrig.js';
-import { plazaPlayer } from './avatarworld.js';
+import { plazaPlayer, fromPlaza, plazaChoices, plazaHomeUrl } from './avatarworld.js';
 import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
@@ -1133,12 +1133,6 @@ try { nameEl.value = localStorage.getItem('snowRacerName') || ''; } catch {}
 nameEl.addEventListener('change', () => { try { localStorage.setItem('snowRacerName', nameEl.value.trim()); } catch {} });
 const racerName = () => nameEl.value.trim() || 'Player';
 // came in from the plaza: ride as your plaza character, and use your plaza name if you haven't typed one
-plazaPlayer().then((p) => {
-  if (!p) return;
-  // your plaza character joins the Character picker (the other riders are still there) and is picked now
-  setChar(addPlazaCharacter(p), false);
-  if (!nameEl.value.trim()) nameEl.value = p.name;
-});
 let raceResultT = 0, raceDelta = null;
 function updateRace(dt) {
   for (const ev of race.update(dt, rider, racerName(), game.sport)) {
@@ -1455,6 +1449,7 @@ function updateShop(dt, inp) {
   const move = inp.up ? 1 : inp.down ? -1 : Math.abs(inp.stickY || 0) > 0.25 ? -inp.stickY : 0;
   const res = lodge.update(dt, { turn: inp.steer || 0, move });
   if (res === 'exit') { walkOut(); return; }
+  if (res === 'plaza') { goToPlaza(); return; }
   if (res === 'alarm') {
     sfx.alarm(); shopAlarmT = 3.2;
     const names = wardrobe.unpaid().map(i => i.name).join(', ');
@@ -1464,7 +1459,8 @@ function updateShop(dt, inp) {
   // what's in front of you
   const near = lodge.nearby(), key = input.padName || IS_XBOX ? 'A' : 'Enter';
   let hint = '';
-  if (near && near.counter) hint = `🛎️ Counter · <b>${key}</b> pay for gear / sign up for competitions`;
+  if (lodge.atPlazaDoor()) hint = `🏙️ Door to the plaza · walk through it to go back`;
+  else if (near && near.counter) hint = `🛎️ Counter · <b>${key}</b> pay for gear / sign up for competitions`;
   else if (near && near.sitting) hint = `📺 Watching the highlights · <b>${IS_TOUCH && !input.padName ? 'STAND UP' : key}</b> or walk to get up`;
   else if (near && near.seat) hint = `🛋️ Couch · <b>${IS_TOUCH && !input.padName ? 'SIT' : key}</b> sit down and watch the highlights`;
   else if (near) {
@@ -2846,6 +2842,47 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// Coming through the plaza's Snow Game door: your choices from its rider desk, and you're standing just
+// inside the Grand Lodge at the plaza door (as if you'd walked straight through). Walking back into that
+// door takes you to the plaza.
+const cameFromPlaza = fromPlaza(), choices = cameFromPlaza ? plazaChoices() : null;
+if (choices) {
+  setSport(choices.sport);
+  if (choices.sport !== 'ski') setStance(choices.regular);
+  if (choices.char !== 'plaza') setChar(choices.char);
+}
+if (cameFromPlaza) {
+  lodge.setPlazaDoor(true);
+  enterShop('plaza');
+  arriveFade();
+}
+plazaPlayer().then((p) => {
+  if (!p) return;
+  // your plaza character joins the Character picker (the other riders are still there); it's who you
+  // ride as unless you picked another rider at the plaza's desk
+  const id = addPlazaCharacter(p);
+  if (!choices || choices.char === 'plaza') setChar(id, false);
+  else renderCharPicks();
+  if (!nameEl.value.trim()) nameEl.value = p.name;
+});
+function fadeEl() {
+  let f = document.getElementById('door-fade');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'door-fade';
+    f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:9999';
+    document.body.appendChild(f);
+  }
+  return f;
+}
+function arriveFade() { const f = fadeEl(); f.style.transition = 'none'; f.style.opacity = '1'; setTimeout(() => { f.style.transition = 'opacity .6s'; f.style.opacity = '0'; }, 120); }
+let leaving = false;
+function goToPlaza() {
+  if (leaving) return;
+  leaving = true;
+  const f = fadeEl(); f.style.opacity = '1';
+  setTimeout(() => { location.href = plazaHomeUrl(); }, 450);
+}
 
 // everything above ran: the menu is ready (index.html stops showing load errors)
 window.__booted = true;
