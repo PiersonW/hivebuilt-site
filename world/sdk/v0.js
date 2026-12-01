@@ -15592,24 +15592,24 @@ async function Nd(e, t, n) {
 		return console.warn(`Avatar part ${t}/${n} didn't load`, e), [];
 	}
 }
-var Pd = 1.6, Fd = 5.6, Id = .2, Ld = /* @__PURE__ */ new Map();
-function Rd(e, t) {
-	let n = e.name, r = null;
-	if (n === "Skin" ? r = t.skin : n === "Skin_Darker" ? r = zd(t.skin, .85) : /^Hair(_|$)/.test(n) && (r = t.hair), !r) return e;
-	let i = `${e.uuid}:${r}`, a = Ld.get(i);
-	return a || (a = e.clone(), a.color.set(r), Ld.set(i, a)), a;
-}
+var Pd = .5, Fd = 1.6, Id = 5.6, Ld = .2, Rd = /* @__PURE__ */ new Map();
 function zd(e, t) {
+	let n = e.name, r = null;
+	if (n === "Skin" ? r = t.skin : n === "Skin_Darker" ? r = Bd(t.skin, .85) : /^Hair(_|$)/.test(n) && (r = t.hair), !r) return e;
+	let i = `${e.uuid}:${r}`, a = Rd.get(i);
+	return a || (a = e.clone(), a.color.set(r), Rd.set(i, a)), a;
+}
+function Bd(e, t) {
 	let n = new Y(e);
 	return n.multiplyScalar(t), `#${n.getHexString()}`;
 }
-var Bd = [
+var Vd = [
 	["Head", "head"],
 	["Body", "top"],
 	["Legs", "legs"],
 	["Feet", "feet"]
 ];
-function Vd(e, t) {
+function Hd(e, t) {
 	let n = new Mt(), r, i = /* @__PURE__ */ new Map(), a, o, s = {
 		idle: 1,
 		walk: 0,
@@ -15636,7 +15636,7 @@ function Vd(e, t) {
 		for (let t of f.get(e) ?? []) t.removeFromParent();
 		f.set(e, t.map((e) => h(e, n)));
 	}, h = (e, t) => {
-		let n = Array.isArray(e.material) ? e.material.map((e) => Rd(e, t)) : Rd(e.material, t), a = new Lr(e.geometry, n);
+		let n = Array.isArray(e.material) ? e.material.map((e) => zd(e, t)) : zd(e.material, t), a = new Lr(e.geometry, n);
 		a.name = e.name, a.position.copy(e.position), a.quaternion.copy(e.quaternion), a.scale.copy(e.scale), a.castShadow = !0, a.receiveShadow = !0, a.frustumCulled = !1;
 		let o = e.skeleton.bones.map((t) => {
 			let n = i.get(t.name);
@@ -15646,30 +15646,52 @@ function Vd(e, t) {
 		return r.add(a), a.matrix.copy(e.matrixWorld), a.matrix.decompose(a.position, a.quaternion, a.scale), a.bind(new Hr(o, e.skeleton.boneInverses), e.bindMatrix.clone()), a;
 	}, g = (t) => {
 		let n = ++u;
-		p(t.body), d = Promise.all(Bd.map(async ([r, i]) => {
+		p(t.body), d = Promise.all(Vd.map(async ([r, i]) => {
 			let a = await Nd(e, t.body, Sd(t.body, t[i], r));
 			n === u && m(r, a, t);
 		})).then(() => void 0);
-	}, _ = {
+	}, _ = null, v = Pd, y = 0, b = new U(), x = new U(), S = new ze(), C = new ze(), w = new ze(), T = (e, t, n, i) => {
+		r.updateMatrixWorld(!0);
+		let a = e.getWorldPosition(b), o = t.getWorldPosition(x).sub(a).normalize();
+		S.setFromUnitVectors(o, n), S.slerpQuaternions(w, S, i);
+		let s = e.getWorldQuaternion(C).premultiply(S), c = e.parent.getWorldQuaternion(new ze()).invert();
+		e.quaternion.copy(c.multiply(s));
+	}, E = (e, t) => {
+		let a = i.get("Body"), o = i.get("Hips");
+		if (!a || !o) return;
+		r.updateMatrixWorld(!0);
+		let s = n.getWorldPosition(new U()).y, c = new U(0, 0, 1).applyQuaternion(n.getWorldQuaternion(new ze())), l = o.getWorldPosition(b).y - s - (t + .1), u = a.getWorldPosition(new U());
+		u.y -= l * e, a.parent.worldToLocal(u), a.position.copy(u);
+		for (let t of ["L", "R"]) {
+			let n = i.get(`UpperLeg${t}`), a = i.get(`LowerLeg${t}`), o = i.get(`LowerLeg${t}_end`), s = i.get(`Foot${t}`);
+			if (!n || !a || !o || !s) continue;
+			T(n, a, c.clone().setY(-.08).normalize(), e), T(a, o, new U(0, -1, 0).addScaledVector(c, .12).normalize(), e), r.updateMatrixWorld(!0);
+			let l = o.getWorldPosition(new U()), u = s.getWorldPosition(new U());
+			u.lerp(l, e), s.parent.worldToLocal(u), s.position.copy(u);
+		}
+	}, D = {
 		root: n,
 		look: t,
 		setLook(e) {
-			_.look = e, g(e);
+			D.look = e, g(e);
 		},
 		setName: (e) => {
-			l && n.remove(l), l = null, e && (l = Hd(e), n.add(l));
+			l && n.remove(l), l = null, e && (l = Ud(e), n.add(l));
 		},
 		animate(e, t) {
-			let n = t < .25 ? "idle" : t < 2.6 ? "walk" : "run", r = e / Id;
+			let n = t < .25 ? "idle" : t < 2.6 ? "walk" : "run", r = e / Ld;
 			for (let e of Object.keys(s)) s[e] = e === n ? Math.min(1, s[e] + r) : Math.max(0, s[e] - r), o[e].setEffectiveWeight(s[e]);
 			let i = (e, t, n) => Math.min(n, Math.max(t, e));
-			o.walk.timeScale = i(t / Pd, .8, 1.6), o.run.timeScale = i(t / Fd, 1, 1.5), a.update(e);
+			o.walk.timeScale = i(t / Fd, .8, 1.6), o.run.timeScale = i(t / Id, 1, 1.5), a.update(e), y = _ === null ? Math.max(0, y - e * 4) : Math.min(1, y + e * 4), y > 0 && E(y, _ ?? v);
+		},
+		sit(e) {
+			_ = e, e !== null && (v = e);
 		},
 		ready: () => d
 	};
-	return g(t), _;
+	return g(t), D;
 }
-function Hd(e) {
+function Ud(e) {
 	let t = document.createElement("canvas");
 	t.width = 512, t.height = 128;
 	let n = t.getContext("2d");
@@ -15685,7 +15707,7 @@ function Hd(e) {
 	return a.scale.set(2, .5, 1), a.position.y = 2.35, a;
 }
 // src/avatar/portrait.ts
-function Ud(e, t = 256, n = "#9fd3ff") {
+function Wd(e, t = 256, n = "#9fd3ff") {
 	let r;
 	try {
 		r = new jl({
@@ -15712,20 +15734,20 @@ function Ud(e, t = 256, n = "#9fd3ff") {
 	let u = l.getContext("2d");
 	return u.fillStyle = n, u.beginPath(), u.arc(t / 2, t / 2, t / 2, 0, Math.PI * 2), u.fill(), u.save(), u.clip(), u.drawImage(r.domElement, 0, 0), u.restore(), o.remove(e), r.dispose(), l;
 }
-function Wd(e, t = 256, n = "#9fd3ff") {
+function Gd(e, t = 256, n = "#9fd3ff") {
 	let r = document.createElement("canvas");
 	r.width = r.height = t;
 	let i = r.getContext("2d"), a = t / 100;
 	return i.fillStyle = n, i.beginPath(), i.arc(50 * a, 50 * a, 50 * a, 0, Math.PI * 2), i.fill(), i.fillStyle = e.skin, i.beginPath(), i.ellipse(50 * a, 52 * a, 22 * a, 26 * a, 0, 0, Math.PI * 2), i.fill(), i.fillStyle = e.hair, i.beginPath(), i.ellipse(50 * a, 34 * a, 24 * a, 13 * a, 0, Math.PI, Math.PI * 2), i.fill(), i.fillStyle = "#1d2433", i.fillRect(40 * a, 48 * a, 5 * a, 6 * a), i.fillRect(55 * a, 48 * a, 5 * a, 6 * a), r;
 }
 // src/config.ts
-var Gd = "https://gsgnwlbykdgdzqijocot.supabase.co", Kd = "sb_publishable_5y3yZ1c5vZs6AH6dne0Hcw_btM-Yiek", qd = 0, Jd = ["lowpoly"], Yd = import.meta.url, Xd = new URL("../", Yd).href, Zd = /^[a-z0-9-]{1,40}$/, Qd = /^[A-Z2-9]{24}$/;
-function $d(e) {
+var Kd = "https://gsgnwlbykdgdzqijocot.supabase.co", qd = "sb_publishable_5y3yZ1c5vZs6AH6dne0Hcw_btM-Yiek", Jd = 0, Yd = ["lowpoly"], Xd = import.meta.url, Zd = new URL("../", Xd).href, Qd = /^[a-z0-9-]{1,40}$/, $d = /^[A-Z2-9]{24}$/;
+function ef(e) {
 	let t = `avatar-world-ticket:${e}`, n = new URLSearchParams(location.hash.slice(1)), r = n.get("aw");
 	if (r !== null) {
 		n.delete("aw");
 		let e = n.toString();
-		if (history.replaceState(history.state, "", location.pathname + location.search + (e ? `#${e}` : "")), Qd.test(r)) {
+		if (history.replaceState(history.state, "", location.pathname + location.search + (e ? `#${e}` : "")), $d.test(r)) {
 			try {
 				sessionStorage.setItem(t, r);
 			} catch {}
@@ -15734,21 +15756,21 @@ function $d(e) {
 	}
 	try {
 		let e = sessionStorage.getItem(t);
-		return e && Qd.test(e) ? e : null;
+		return e && $d.test(e) ? e : null;
 	} catch {
 		return null;
 	}
 }
-async function ef(e) {
-	if (!Zd.test(e.gameId)) throw Error(`Avatar World: bad gameId "${e.gameId}"`);
-	let t = $d(e.gameId);
+async function tf(e) {
+	if (!Qd.test(e.gameId)) throw Error(`Avatar World: bad gameId "${e.gameId}"`);
+	let t = ef(e.gameId);
 	if (!t) return null;
 	let n = null;
 	try {
-		let r = await fetch(`${Gd}/rest/v1/rpc/aw_ticket_player`, {
+		let r = await fetch(`${Kd}/rest/v1/rpc/aw_ticket_player`, {
 			method: "POST",
 			headers: {
-				apikey: Kd,
+				apikey: qd,
 				"Content-Type": "application/json"
 			},
 			body: JSON.stringify({
@@ -15761,17 +15783,17 @@ async function ef(e) {
 		return null;
 	}
 	if (!n || typeof n.name != "string") return null;
-	let r = n.name, i = Dd(n.look), a = Wd(i);
+	let r = n.name, i = Dd(n.look), a = Gd(i);
 	try {
-		let e = await tf(await Md(new URL("../models/people/", Yd).href), i);
-		e.animate(.4, 0), a = Ud(e.root.children[0]) ?? a;
+		let e = await nf(await Md(new URL("../models/people/", Xd).href), i);
+		e.animate(.4, 0), a = Wd(e.root.children[0]) ?? a;
 	} catch (e) {
 		console.warn("Avatar World: portrait fallback", e);
 	}
 	let o = /* @__PURE__ */ new Map(), s = (e = "lowpoly") => {
-		if (!Jd.includes(e)) return Promise.reject(/* @__PURE__ */ Error(`Avatar World: no "${e}" style yet`));
+		if (!Yd.includes(e)) return Promise.reject(/* @__PURE__ */ Error(`Avatar World: no "${e}" style yet`));
 		let t = o.get(e);
-		return t || (t = rf(i), o.set(e, t)), t;
+		return t || (t = af(i), o.set(e, t)), t;
 	}, c = /* @__PURE__ */ new Map();
 	return {
 		name: r,
@@ -15787,11 +15809,11 @@ async function ef(e) {
 		}
 	};
 }
-async function tf(e, t) {
-	let n = Vd(e, t);
+async function nf(e, t) {
+	let n = Hd(e, t);
 	return await n.ready(), n;
 }
-var nf = {
+var rf = {
 	Hips: "Hips",
 	Abdomen: "Spine",
 	Torso: "Spine1",
@@ -15799,7 +15821,7 @@ var nf = {
 	Neck: "Neck",
 	Head: "Head"
 };
-for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(nf, {
+for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(rf, {
 	[`Shoulder${e}`]: `${t}Shoulder`,
 	[`UpperArm${e}`]: `${t}Arm`,
 	[`LowerArm${e}`]: `${t}ForeArm`,
@@ -15809,8 +15831,8 @@ for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(nf, {
 	[`Foot${e}`]: `${t}Foot`,
 	[`Foot${e}_end`]: `${t}ToeBase`
 });
-async function rf(e) {
-	let t = await Md(new URL("../models/people/", Yd).href), n = (await tf(t, e)).root.children[0];
+async function af(e) {
+	let t = await Md(new URL("../models/people/", Xd).href), n = (await nf(t, e)).root.children[0];
 	n.updateMatrixWorld(!0);
 	let i = new J().copy(n.matrixWorld).invert(), a = [];
 	if (n.traverse((e) => {
@@ -15894,7 +15916,7 @@ async function rf(e) {
 	k.bind(new Hr(w));
 	let j = /* @__PURE__ */ new Map();
 	for (let e of w) {
-		let t = nf[e.name];
+		let t = rf[e.name];
 		t && (j.set(e.name, t), e.name = t);
 	}
 	let M = new Set(w.map((e) => e.name)), P = new ze(), ee = [
@@ -15919,4 +15941,4 @@ async function rf(e) {
 		animations: ee
 	});
 }
-export { Jd as STYLES, qd as VERSION, ef as getPlayer, Xd as hubUrl };
+export { Yd as STYLES, Jd as VERSION, tf as getPlayer, Zd as hubUrl };
