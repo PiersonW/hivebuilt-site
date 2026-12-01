@@ -15650,13 +15650,13 @@ function Hd(e, t) {
 			let a = await Nd(e, t.body, Sd(t.body, t[i], r));
 			n === u && m(r, a, t);
 		})).then(() => void 0);
-	}, _ = null, v = Pd, y = 0, b = new U(), x = new U(), S = new ze(), C = new ze(), w = new ze(), T = (e, t, n, i) => {
+	}, _ = null, v = Pd, y = 0, b = new U(), x = new U(), S = new ze(), C = new ze(), w = new ze(), T = new ze(), E = (e, t, n, i) => {
 		r.updateMatrixWorld(!0);
 		let a = e.getWorldPosition(b), o = t.getWorldPosition(x).sub(a).normalize();
-		S.setFromUnitVectors(o, n), S.slerpQuaternions(w, S, i);
-		let s = e.getWorldQuaternion(C).premultiply(S), c = e.parent.getWorldQuaternion(new ze()).invert();
-		e.quaternion.copy(c.multiply(s));
-	}, E = (e, t) => {
+		S.setFromUnitVectors(o, n);
+		let s = w.slerpQuaternions(T, S, i), c = e.getWorldQuaternion(C).premultiply(s), l = e.parent.getWorldQuaternion(new ze()).invert();
+		e.quaternion.copy(l.multiply(c));
+	}, D = (e, t) => {
 		let a = i.get("Body"), o = i.get("Hips");
 		if (!a || !o) return;
 		r.updateMatrixWorld(!0);
@@ -15665,15 +15665,15 @@ function Hd(e, t) {
 		for (let t of ["L", "R"]) {
 			let n = i.get(`UpperLeg${t}`), a = i.get(`LowerLeg${t}`), o = i.get(`LowerLeg${t}_end`), s = i.get(`Foot${t}`);
 			if (!n || !a || !o || !s) continue;
-			T(n, a, c.clone().setY(-.08).normalize(), e), T(a, o, new U(0, -1, 0).addScaledVector(c, .12).normalize(), e), r.updateMatrixWorld(!0);
+			E(n, a, c.clone().setY(-.08).normalize(), e), E(a, o, new U(0, -1, 0).addScaledVector(c, .12).normalize(), e), r.updateMatrixWorld(!0);
 			let l = o.getWorldPosition(new U()), u = s.getWorldPosition(new U());
 			u.lerp(l, e), s.parent.worldToLocal(u), s.position.copy(u);
 		}
-	}, D = {
+	}, O = {
 		root: n,
 		look: t,
 		setLook(e) {
-			D.look = e, g(e);
+			O.look = e, g(e);
 		},
 		setName: (e) => {
 			l && n.remove(l), l = null, e && (l = Ud(e), n.add(l));
@@ -15682,14 +15682,14 @@ function Hd(e, t) {
 			let n = t < .25 ? "idle" : t < 2.6 ? "walk" : "run", r = e / Ld;
 			for (let e of Object.keys(s)) s[e] = e === n ? Math.min(1, s[e] + r) : Math.max(0, s[e] - r), o[e].setEffectiveWeight(s[e]);
 			let i = (e, t, n) => Math.min(n, Math.max(t, e));
-			o.walk.timeScale = i(t / Fd, .8, 1.6), o.run.timeScale = i(t / Id, 1, 1.5), a.update(e), y = _ === null ? Math.max(0, y - e * 4) : Math.min(1, y + e * 4), y > 0 && E(y, _ ?? v);
+			o.walk.timeScale = i(t / Fd, .8, 1.6), o.run.timeScale = i(t / Id, 1, 1.5), a.update(e), y = _ === null ? Math.max(0, y - e * 4) : Math.min(1, y + e * 4), y > 0 && D(y, _ ?? v);
 		},
 		sit(e) {
 			_ = e, e !== null && (v = e);
 		},
 		ready: () => d
 	};
-	return g(t), D;
+	return g(t), O;
 }
 function Ud(e) {
 	let t = document.createElement("canvas");
