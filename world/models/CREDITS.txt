@@ -19,3 +19,5 @@ shrunk with tools/shrink.mjs.
 vault-lodge/vault-portal.glb, vault-counter.glb — made with Meshy (text to 3D) to match Pierson's interior render
 (art/vault-building/interior.png).
 vault-lodge/vault-sofa.glb — made with Meshy (text to 3D) to match the sofa in Pierson's vault interior render.
+party-building.glb — made with Meshy (image to 3D) from Pierson's exterior render (art/party-building/exterior-3.png);
+shrunk with tools/shrink.mjs (2048 px textures so the sign stays readable).
