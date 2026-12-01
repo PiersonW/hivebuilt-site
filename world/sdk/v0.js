@@ -9187,7 +9187,7 @@ function Ss(e, t) {
 			let n = t < .25 ? "idle" : t < 2.4 ? "walk" : t < 6.6 ? "jog" : "sprint", r = e / gs;
 			for (let e of Object.keys(O)) O[e] = e === n ? Math.min(1, O[e] + r) : Math.max(0, O[e] - r), D[e].setEffectiveWeight(O[e]);
 			let i = (e, t, n) => Math.min(n, Math.max(t, e));
-			D.walk.timeScale = i(t / ps, .7, 2.2), D.jog.timeScale = i(t / ms, .65, 1.3), D.sprint.timeScale = i(t / hs, .75, 1.2), T.update(e);
+			D.walk.timeScale = i(t / ps, .7, 2.2), D.jog.timeScale = i(t / ms, 1, 1.3), D.sprint.timeScale = i(t / hs, 1, 1.2), T.update(e);
 		}
 	};
 	return S(t), k;
