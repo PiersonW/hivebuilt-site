@@ -24,12 +24,13 @@ const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new T
 
 const loader = new GLTFLoader();
 const cache = new Map();
+const clipsOf = new WeakMap();   // a model's own animation clips (plaza characters bring Idle, Walk, Run)
 // low graphics: smaller textures and no detail maps on the models (see art.js)
 let lowModels = false;
 export function setLowModels(on) { lowModels = !!on; }
 function lighten(scene) { return lowModels ? lightenModel(scene) : scene; }
 function load(url) {
-  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, (g) => res(lighten(g.scene)), undefined, rej)));
+  if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, (g) => { const sc = lighten(g.scene); clipsOf.set(sc, g.animations || []); res(sc); }, undefined, rej)));
   return cache.get(url);
 }
 export const preloadModel = (url) => load(url).catch(() => {});
@@ -114,6 +115,7 @@ function roleOf(name) {
 class SkinRig {
   constructor(r, scene, url) {
     this.r = r; this.url = url;
+    this.clips = clipsOf.get(scene) || [];
     this.obj = SkeletonUtils.clone(scene);
     this.obj.updateMatrixWorld(true);
     // the bind pose (where every bone was when the mesh was skinned), in the model's own space
@@ -136,7 +138,7 @@ class SkinRig {
       const local = PW.clone().invert().multiply(W), lp = V(), lq = Q(), ls = V();
       local.decompose(lp, lq, ls);
       bone.position.copy(lp); bone.quaternion.copy(lq);                 // start from the bind pose
-      this.bind.set(bone, { q: _q.clone(), lq, pos: _p.clone(), role: role === 'Spine1' ? 'Spine' : role });
+      this.bind.set(bone, { q: _q.clone(), lq, lp: lp.clone(), pos: _p.clone(), role: role === 'Spine1' ? 'Spine' : role });
     }
     const b = this.b;
     const missing = ROLES.filter(n => !b[n]);
@@ -458,6 +460,32 @@ class SkinRig {
       for (const ch of fingers) bend(ch, CURL);
       if (thumb) bend(thumb, THUMB);
     }
+  }
+
+  // Walking about on foot (the lodge): if the model brought its own Idle and Walk animations (your
+  // plaza character does), play those, the same walk as in the plaza, instead of the posed stepping.
+  // Call after the pose for the frame; returns false when the model has no such clips.
+  walkClip(dt, speed) {
+    const find = (n) => this.clips.find(c => c.name === n);
+    if (!this.mixer) {
+      const walk = find('Walk'), idle = find('Idle');
+      if (!walk || !idle) { this.mixer = false; return false; }
+      this.mixer = new THREE.AnimationMixer(this.obj);
+      this.acts = { idle: this.mixer.clipAction(idle), walk: this.mixer.clipAction(walk) };
+      for (const a of Object.values(this.acts)) { a.play(); a.setEffectiveWeight(0); }
+      this.walkW = 0;
+    }
+    if (this.mixer === false) return false;
+    // back to the rest pose (the clips only turn bones; fingers keep their grip)
+    for (const bone of this.bones) { const bd = this.bind.get(bone); bone.quaternion.copy(bd.lq); bone.position.copy(bd.lp); }
+    const want = speed > 0.25 ? 1 : 0;
+    this.walkW += (want - this.walkW) * Math.min(1, dt * 6);
+    this.acts.walk.setEffectiveWeight(this.walkW);
+    this.acts.idle.setEffectiveWeight(1 - this.walkW);
+    // the clip looks right at about 1.6 m/s; faster walking plays it faster (not slower: no moon-walking)
+    this.acts.walk.timeScale = Math.min(1.6, Math.max(0.9, speed / 1.6));
+    this.mixer.update(dt);
+    return true;
   }
 
   _hips(H) { this.b.Hips.position.copy(this.hipsOff).applyQuaternion(this.t.qH).add(H).applyMatrix4(this.rootParentInv); }

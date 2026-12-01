@@ -540,6 +540,8 @@ export class Lodge {
     r.root.quaternion.setFromAxisAngle(UP, -wy);
     r.pos.copy(w); r.yaw = wy;
     r.sledPose(this.sitting ? sitPose() : standPose(this.phase, Math.min(1, sp / WALK_SPEED)));
+    // a model with its own walk (your plaza character) uses that instead of the posed steps
+    if (!this.sitting && r.rig) r.rig.walkClip(dt, sp);
   }
 
   _clerk(t) {
@@ -584,7 +586,7 @@ function sitPose() {
 }
 // standing (phase / amount 0) or walking: joints in the body's own frame (+z forward, +x = the body's left)
 // Walking pace in the lodge (m/s) and the length of one full stride (two steps): long, easy steps.
-const WALK_SPEED = 2.5, STRIDE = 1.7;
+const WALK_SPEED = 2.0, STRIDE = 1.5;
 function standPose(ph, a) {
   // each foot swings forward lifted, then plants and slides back under you (about the step length)
   const feet = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.11 : 0.11, 0.06 + 0.13 * a * Math.max(0, Math.cos(s)), 0.38 * a * Math.sin(s)); });
