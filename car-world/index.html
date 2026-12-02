@@ -25,6 +25,9 @@
   <div id="help"></div>
   <canvas id="minimap" width="170" height="170"></canvas>
   <a id="home" class="hidden" href="#">← Plaza</a>
+  <button id="party-btn" class="hud-btn">👥 Friends</button>
+  <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-sub"></div></div>
+  <div id="roster" class="hidden"></div>
 </div>
 
 <div id="touch" class="hidden">
@@ -37,17 +40,26 @@
   <button id="t-act" class="tb hidden">⚙️</button>
 </div>
 
+<div id="party" class="hidden">
+  <div class="panel">
+    <div class="p-title">👥 Play with friends</div>
+    <div id="party-body"></div>
+    <div id="party-msg"></div>
+  </div>
+</div>
+
 <div id="mapwrap" class="hidden"><canvas id="bigmap" width="900" height="900"></canvas><div class="maphint">M / View / tap to close</div></div>
 
 <div id="start">
   <div class="logo">CAR WORLD</div>
   <div class="sub">Drive around the city. Hop out and take a different car.</div>
   <button id="go">Start driving</button>
+  <button id="go-friends" class="alt">👥 Play with friends</button>
   <div class="keys">
     <b>Drive:</b> ↑ gas · ↓ brake / reverse · ← → steer · Space skid<br>
-    <b>E</b> hop in / out · <b>Q</b> lights &amp; siren · <b>H</b> horn · <b>F</b> dump bed, ladder, stop sign · <b>M</b> map · <b>C</b> camera · <b>R</b> back on the road<br>
+    <b>E</b> hop in / out · <b>Q</b> lights &amp; siren · <b>H</b> horn · <b>F</b> dump bed, ladder, stop sign · <b>M</b> map · <b>P</b> friends · <b>C</b> camera · <b>R</b> back on the road<br>
     <b>Helicopter:</b> ↑ ↓ fly · ← → turn · Space up · Shift down · E jump out (wingsuit: ↓ dive, ↑ flare, E parachute)<br>
-    <b>Xbox:</b> RT gas / up · LT brake / down · stick steers · Y in / out · X siren · LB horn · RB action · B skid · View map
+    <b>Xbox:</b> RT gas / up · LT brake / down · stick steers · Y in / out · X siren · LB horn · RB action · B skid · View map · Menu friends
   </div>
 </div>
 

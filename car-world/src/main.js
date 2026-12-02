@@ -11,7 +11,8 @@ import { Person } from './person.js';
 import { Input } from './input.js';
 import { Sfx } from './sfx.js';
 import { Minimap } from './minimap.js';
-import { fromPlaza, plazaHomeUrl } from './avatarworld.js';
+import { fromPlaza, plazaHomeUrl, plazaPlayer } from './avatarworld.js';
+import { Party } from './party.js';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -102,6 +103,12 @@ const places = [
   ...city.farms.map((f) => ({ x: f.x, z: f.z, color: '#a8322a', icon: '', label: '' })),
 ];
 const map = new Minimap(places);
+const party = new Party({ scene, vehicles, helis, hooks: {
+  flash: (t) => flash(t, 3.5),
+  onGameStart: (g, role, idx) => gameStart(g, role, idx),
+  onCaught: () => caught(),
+  onKicked: () => { if (P.mode === 'drive') { forceOut(); flash('Your friend got in first!'); } },
+} });
 
 // ---------- you: on foot, driving, flying the helicopter, or in the wingsuit
 const P = { mode: 'foot', vehicle: null, heli: null, camYaw: city.lot.start.facing, camPitch: 0.18, lookYaw: 0, lookT: 0, far: false };
@@ -117,18 +124,18 @@ $('go').focus();
 $('mapwrap').addEventListener('pointerdown', () => map.toggle());
 
 let flashT = 0;
-function flash(msg) { ui.prompt.textContent = msg; ui.prompt.classList.remove('hidden'); flashT = 1.8; }
+function flash(msg, t = 1.8) { ui.prompt.textContent = msg; ui.prompt.classList.remove('hidden'); flashT = t; }
 
 /** What's close enough to climb into: a vehicle or a landed helicopter. */
 function nearest() {
   let best = null, bd = Infinity;
   for (const v of vehicles) {
     const d = Math.hypot(v.pos.x - person.pos.x, v.pos.z - person.pos.z) - v.spec.length / 2;
-    if (d < bd && Math.abs(v.pos.y - person.pos.y) < 2) { bd = d; best = v; }
+    if (d < bd && !v.remote && Math.abs(v.pos.y - person.pos.y) < 2) { bd = d; best = v; }
   }
   if (bd > 2.6) best = null;
   for (const h of helis) {
-    if (!h.landed || h.state === 'auto') continue;
+    if (!h.landed || h.state === 'auto' || h.remote) continue;
     const d = Math.hypot(h.pos.x - person.pos.x, h.pos.z - person.pos.z);
     if (d < 6.5 && Math.abs(h.pos.y - 1.81 - person.pos.y) < 2 && d - 4 < bd) { best = h; bd = d - 4; }
   }
@@ -158,6 +165,7 @@ function exitVehicle() {
   person.place(spot.x, spot.z, v.heading + Math.PI / 2);
   person.show(true);
   v.driven = false; v.throttle = 0; v.braking = false;
+  party.parked(vehicles.indexOf(v), v);
   P.vehicle = null; P.mode = 'foot';
   sfx.door(); sfx.horn(false); sfx.hydraulic(false);
   P.camYaw = Math.atan2(person.pos.x - v.pos.x, person.pos.z - v.pos.z) + Math.PI;
@@ -195,6 +203,94 @@ function reset() {
   }
 }
 
+// ---------- games with friends
+/** Out of whatever you're in, straight away (games start, getting caught). */
+function forceOut() {
+  if (P.mode === 'drive') { const v = P.vehicle; v.vx = v.vz = 0; v.speed = 0; exitVehicle(); }
+  else if (P.mode === 'heli') { P.heli.release(); P.heli = null; P.mode = 'foot'; person.show(true); }
+  else if (P.mode === 'fly') { person.mode = 'walk'; person.chute = false; person.setPose('walk'); P.mode = 'foot'; }
+}
+function gameStart(g, role, idx) {
+  const order = party.players.findIndex((p) => p.id === party.id);
+  forceOut();
+  if (g.kind === 'cops' && role === 'cop') {
+    // into a police car at the station
+    const cars = vehicles.filter((v) => v.type === 'police' && !v.remote);
+    const car = cars[idx % cars.length];
+    car.resetTo(city.police.x - 9 + (idx % 4) * 6, city.police.z + 4, 0); car.wake();
+    enter(car); car.siren = 2;
+  } else {
+    const L = city.lot.start;
+    person.place(L.x + (order - 3) * 2.5, L.z, L.facing);
+    P.camYaw = L.facing;
+  }
+}
+function caught() {
+  forceOut();
+  person.place(city.police.x + (Math.random() - 0.5) * 10, city.police.z - 3, Math.PI);
+  P.camYaw = Math.PI;
+}
+
+// ---------- the party screen
+const partyEl = $('party'), partyBody = $('party-body'), partyMsg = $('party-msg');
+let myName = '';
+try { myName = localStorage.getItem('carworld:name') || ''; } catch {}
+plazaPlayer().then((p) => { if (p && p.name && !myName) myName = p.name; }).catch(() => {});
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function partyOpen() { return !partyEl.classList.contains('hidden'); }
+function openParty() { partyMsg.textContent = ''; renderParty(); partyEl.classList.remove('hidden'); setTimeout(() => partyEl.querySelector('button, input')?.focus(), 30); }
+function closeParty() { partyEl.classList.add('hidden'); document.activeElement?.blur?.(); }
+function renderParty() {
+  if (!party.active) {
+    partyBody.innerHTML = `<label for="p-name">Your name</label><input id="p-name" maxlength="14" autocomplete="off" value="${esc(myName)}" placeholder="Your name">
+      <button id="p-create" class="primary">Start a party</button>
+      <div class="or">or join a friend's party</div>
+      <label for="p-code">Party code</label><input id="p-code" maxlength="4" autocomplete="off" placeholder="ABCD">
+      <button id="p-join">Join</button><button id="p-close">Close</button>`;
+  } else {
+    const host = party.isHost, g = party.game;
+    partyBody.innerHTML = `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+      <div class="plist">${party.players.map((p, i) => `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${i === 0 ? '⭐ ' : ''}${esc(p.name)}${p.id === party.id ? ' (you)' : ''}</div>`).join('')}</div>
+      ${host ? `<button id="p-tag" class="game">🏷️ Play Tag</button><button id="p-cops" class="game">🚓 Play Cops &amp; Robbers</button>${g ? '<button id="p-free">🚗 Stop the game (free drive)</button>' : ''}`
+        : `<div class="or">${g ? 'Game on!' : `Waiting for ${esc(party.players[0]?.name || 'the host')} to pick a game…`}</div>`}
+      <button id="p-leave">Leave party</button><button id="p-close">Close</button>`;
+  }
+  const on = (id, f) => { const el = partyBody.querySelector('#' + id); if (el) el.onclick = f; };
+  const nameNow = () => { const n = (partyBody.querySelector('#p-name')?.value || '').trim().slice(0, 14) || 'Player'; myName = n; try { localStorage.setItem('carworld:name', n); } catch {} return n; };
+  const busy = async (f) => { partyMsg.textContent = 'Connecting…'; try { await f(); partyMsg.textContent = ''; renderParty(); partyEl.querySelector('button')?.focus(); } catch (e) { partyMsg.textContent = e.message || 'Could not connect'; } };
+  on('p-create', () => busy(() => party.create(nameNow())));
+  on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => party.join(c, nameNow())); });
+  on('p-tag', () => { party.startGame('tag'); closeParty(); });
+  on('p-cops', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players'; return; } party.startGame('cops'); closeParty(); });
+  on('p-free', () => { party.startGame(null); renderParty(); });
+  on('p-leave', () => busy(() => party.leave()));
+  on('p-close', closeParty);
+}
+party.onChange = () => { if (partyOpen() && document.activeElement?.tagName !== 'INPUT') { const f = document.activeElement?.id; renderParty(); if (f) partyBody.querySelector('#' + f)?.focus(); } };
+$('party-btn').addEventListener('click', () => { begin(); openParty(); });
+$('go-friends').addEventListener('click', () => { begin(); openParty(); });
+function partyNav(s) {
+  const els = [...partyEl.querySelectorAll('button, input')];
+  const i = els.indexOf(document.activeElement);
+  if (s.navDown) els[(i + 1) % els.length]?.focus();
+  if (s.navUp) els[(i - 1 + els.length) % els.length]?.focus();
+  if (s.ok && document.activeElement?.tagName === 'BUTTON') document.activeElement.click();
+  if (s.back || s.party) closeParty();
+}
+
+/** What friends see of me. */
+function snapshot() {
+  const m = P.mode;
+  const me = { m, v: P.vehicle ? vehicles.indexOf(P.vehicle) : -1, h: P.heli ? helis.indexOf(P.heli) : -1 };
+  if (m === 'drive') { const v = P.vehicle; Object.assign(me, { x: v.pos.x, y: v.pos.y, z: v.pos.z, hd: v.heading, sp: v.speed, si: v.siren, a: v.action ? 1 : 0, br: v.braking ? 1 : 0, rl: v.type === 'moto' ? +v.roll.toFixed(2) : undefined, th: v.trailer ? +v.trailer.heading.toFixed(3) : undefined }); }
+  else if (m === 'heli') { const h = P.heli; Object.assign(me, { x: h.pos.x, y: h.pos.y, z: h.pos.z, hd: h.heading, sp: h.speed, rpm: +h.rpm.toFixed(2), ld: h.landed ? 1 : 0, b: +h.bank.toFixed(2) }); }
+  else if (m === 'fly') Object.assign(me, { x: person.pos.x, y: person.pos.y, z: person.pos.z, hd: person.flyYaw, sp: Math.hypot(person.vel.x, person.vel.z), ch: person.chute ? 1 : 0, g: +person.flyGamma.toFixed(2), b: +person.flyBank.toFixed(2) });
+  else Object.assign(me, { x: person.pos.x, y: person.pos.y, z: person.pos.z, hd: person.facing, sp: person.speed });
+  for (const k of ['x', 'y', 'z']) me[k] = +me[k].toFixed(2);
+  me.hd = +me.hd.toFixed(3); me.sp = +(me.sp || 0).toFixed(2);
+  return me;
+}
+
 // ---------- loop
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
@@ -207,7 +303,12 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const s = input.poll();
-  if (!started && s.any) begin();
+  if (!started && s.any && !partyOpen()) begin();
+  if (partyOpen()) { partyNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = s.climb = s.sink = 0; s.handbrake = false; }
+  else if (s.party && started) openParty();
+  // games: the cops (or whoever is IT) wait while the others get a head start
+  const G = party.game;
+  if (G && !G.over && (G.hold || 0) > 0 && (G.kind === 'cops' ? G.roles[party.id] === 'cop' : G.it === party.id)) { s.throttle = s.climb = 0; s.moveX = s.moveY = 0; s.use = false; }
   const v = P.vehicle;
 
   if (started) {
@@ -231,7 +332,7 @@ function frame() {
   const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
   for (let k = 0; k < steps; k++) {
     for (const veh of vehicles) {
-      veh.update(h, veh === P.vehicle && started ? s : null);
+      if (!veh.remote) veh.update(h, veh === P.vehicle && started ? s : null);
       collideStatic(veh);
     }
     collideVehicles(vehicles);
@@ -239,7 +340,7 @@ function frame() {
   for (const veh of vehicles) {
     // far away and parked: skip drawing it
     const d = Math.hypot(veh.pos.x - camera.position.x, veh.pos.z - camera.position.z);
-    veh.group.visible = d < (LOW ? 220 : 340);
+    veh.group.visible = d < (LOW ? 220 : 340) || !!veh.remote;
     if (veh.trailer) veh.trailer.group.visible = veh.group.visible;
     if (!veh.asleep || veh.group.visible) veh.sync(dt);
     if (veh.lastHit > 3.5 && (veh === P.vehicle || d < 60)) sfx.crash(veh.lastHit / (1 + d / 30));
@@ -251,7 +352,7 @@ function frame() {
     const hc = P.heli.ctl;
     hc.fwd = started ? s.moveY : 0; hc.turn = started ? s.steer : 0; hc.lift = started ? s.climb - s.sink : 0;
   }
-  for (const hh of helis) hh.update(dt);
+  for (const hh of helis) { if (hh.remote) hh.sync(dt); else hh.update(dt); }
 
   // ---- you
   if (P.mode === 'foot') person.update(dt, started ? s.moveX : 0, started ? s.moveY : 0, s.run, P.camYaw);
@@ -262,6 +363,13 @@ function frame() {
     const ev = person.fly(dt, { pitch: -s.moveY, steer: s.steer, pull: P.pullReady && pressing });
     if (ev === 'chute') sfx.chute();
     if (ev === 'land') { P.mode = 'foot'; flash(`Landed! Flew ${Math.round(person.flyDist * 3.28084)} ft`); }
+  }
+
+  // ---- friends
+  if (party.active) {
+    party.tick(dt, snapshot());
+    const meC = P.mode === 'drive' ? { m: 'drive', circles: P.vehicle.circles([]) } : { m: P.mode, x: person.pos.x, z: person.pos.z };
+    party.checkTouches(dt, meC);
   }
 
   // ---- camera: behind whatever you're in; drag / right stick looks around, then it springs back
@@ -303,14 +411,32 @@ function frame() {
   // ---- map
   const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
   me.heading = yaw;   // the map turns with the camera
-  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, vehicles, helis);
+  const friends = [...party.remotes.values()].filter((r) => r.cur).map((r) => ({ x: r.pos.x, z: r.pos.z, color: party.colorOf(r.id), it: party.game?.kind === 'tag' && party.game.it === r.id }));
+  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, vehicles, helis, friends);
 
   hud(dt, s);
   renderer.render(scene, camera);
 }
 
+const bannerEl = $('banner'), rosterEl = $('roster');
 function hud(dt) {
   const v = P.vehicle;
+  const st = party.status();
+  bannerEl.classList.toggle('hidden', !st);
+  if (st) {
+    $('banner-title').textContent = st.title; $('banner-sub').textContent = st.sub || '';
+    bannerEl.className = st.over ? 'over' : st.me ? 'it' : st.role === 'cop' ? 'cop' : st.role === 'robber' ? 'robber' : '';
+  }
+  rosterEl.classList.toggle('hidden', !party.active);
+  if (party.active) {
+    const g = party.game;
+    rosterEl.innerHTML = `<div style="opacity:.7;font-size:11px">PARTY ${party.code}</div>` + party.players.map((p) => {
+      let extra = '';
+      if (g && g.kind === 'tag') extra = (g.it === p.id ? ' 🏷️' : '') + ` <span style="opacity:.7">${Math.round(g.itTime?.[p.id] || 0)}s</span>`;
+      if (g && g.kind === 'cops') extra = g.roles[p.id] === 'cop' ? ' 🚓' : g.caught[p.id] ? ' 🔒' : ' 💰';
+      return `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${esc(p.name)}${extra}</div>`;
+    }).join('');
+  }
   ui.siren.classList.toggle('hidden', !(v && v.spec.siren));
   ui.act.classList.toggle('hidden', !(v && v.spec.action));
   const alt = (y) => Math.max(0, Math.round(y * 3.28084));
@@ -348,4 +474,4 @@ function hud(dt) {
 frame();
 
 // for testing from the console
-window.CW = { vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, fps: () => fps };
+window.CW = { vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };

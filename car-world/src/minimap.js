@@ -43,7 +43,7 @@ export class Minimap {
   toggle() { this.open = !this.open; this.big.parentElement.classList.toggle('hidden', !this.open); }
 
   /** me: { x, z, heading }, view: metres across the small map, vehicles / helis: lists. */
-  draw(me, view, vehicles, helis) {
+  draw(me, view, vehicles, helis, friends = []) {
     const c = this.small, g = this.sg, S = c.width;
     g.save();
     g.clearRect(0, 0, S, S);
@@ -56,6 +56,7 @@ export class Minimap {
     g.drawImage(this.base, 0, 0);
     for (const v of vehicles) this._dot(g, px(v.pos.x), px(v.pos.z), COLORS[v.type] || '#fff', 4 / (scale / K) * 1.6);
     for (const h of helis) this._dot(g, px(h.pos.x), px(h.pos.z), '#ff8a1f', 5 / (scale / K) * 1.6);
+    for (const f of friends) this._dot(g, px(f.x), px(f.z), f.color, (f.it ? 9 : 7) / (scale / K) * 1.6);
     g.restore();
     // you: an arrow in the middle, pointing up
     g.fillStyle = '#ffd23f'; g.strokeStyle = '#111'; g.lineWidth = 2;
@@ -71,6 +72,7 @@ export class Minimap {
       const k = W / SIZE;
       for (const v of vehicles) this._dot(bg, px(v.pos.x) * k, px(v.pos.z) * k, COLORS[v.type] || '#fff', 3);
       for (const h of helis) this._dot(bg, px(h.pos.x) * k, px(h.pos.z) * k, '#ff8a1f', 4);
+      for (const f of friends) this._dot(bg, px(f.x) * k, px(f.z) * k, f.color, 7);
       bg.font = '800 13px system-ui, sans-serif'; bg.textAlign = 'center';
       for (const p of this.places) if (p.label) { bg.fillStyle = 'rgba(0,0,0,.55)'; const tw = bg.measureText(p.label).width + 8; bg.fillRect(px(p.x) * k - tw / 2, px(p.z) * k + 9, tw, 17); bg.fillStyle = '#fff'; bg.fillText(p.label, px(p.x) * k, px(p.z) * k + 18); }
       const x = px(me.x) * k, z = px(me.z) * k;

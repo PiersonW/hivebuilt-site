@@ -201,7 +201,7 @@ export class Vehicle {
 
 // ---------- collisions
 export function collideStatic(v) {
-  if (v.asleep) return;
+  if (v.asleep || v.remote) return;
   let tx = 0, tz = 0, hits = 0;
   const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
   for (const c of v.circles()) {
@@ -234,6 +234,7 @@ export function collideVehicles(list) {
   for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
     const A = list[a], B = list[b];
     if (A.asleep && B.asleep) continue;
+    if (A.remote && B.remote) continue;          // two friends' vehicles: their own games handle it
     const reach = (A.spec.length + B.spec.length) / 2 + (A.trailer || B.trailer ? 16 : 0);
     if (Math.abs(A.pos.x - B.pos.x) > reach || Math.abs(A.pos.z - B.pos.z) > reach) continue;
     let best = null;
@@ -242,17 +243,18 @@ export function collideVehicles(list) {
       if (d < rr && d > 1e-4 && (!best || rr - d > best.p)) best = { p: rr - d, nx: dx / d, nz: dz / d };
     }
     if (!best) continue;
-    A.wake(); B.wake();
+    if (!A.remote) A.wake(); if (!B.remote) B.wake();
     const { p, nx, nz } = best;
-    const ma = A.spec.mass * (A.trailer ? 1.6 : 1), mb = B.spec.mass * (B.trailer ? 1.6 : 1);
-    const ka = mb / (ma + mb), kb = ma / (ma + mb);
+    // a friend's vehicle is moved by their game, not ours: it acts like it's immovable here
+    const ma = A.remote ? 1e9 : A.spec.mass * (A.trailer ? 1.6 : 1), mb = B.remote ? 1e9 : B.spec.mass * (B.trailer ? 1.6 : 1);
+    const ka = A.remote ? 0 : B.remote ? 1 : mb / (ma + mb), kb = B.remote ? 0 : A.remote ? 1 : ma / (ma + mb);
     A.pos.x += nx * p * ka; A.pos.z += nz * p * ka;
     B.pos.x -= nx * p * kb; B.pos.z -= nz * p * kb;
     const rv = (A.vx - B.vx) * nx + (A.vz - B.vz) * nz;
     if (rv < 0) {
       const j = -(1 + 0.3) * rv / (1 / ma + 1 / mb);
-      A.vx += (j / ma) * nx; A.vz += (j / ma) * nz;
-      B.vx -= (j / mb) * nx; B.vz -= (j / mb) * nz;
+      if (!A.remote) { A.vx += (j / ma) * nx; A.vz += (j / ma) * nz; }
+      if (!B.remote) { B.vx -= (j / mb) * nx; B.vz -= (j / mb) * nz; }
       A.lastHit = Math.max(A.lastHit, -rv); B.lastHit = Math.max(B.lastHit, -rv);
       B.yaw += (Math.random() - 0.5) * Math.min(2, -rv * 0.08) * (ma / (ma + mb));
       A.yaw += (Math.random() - 0.5) * Math.min(2, -rv * 0.08) * (mb / (ma + mb));

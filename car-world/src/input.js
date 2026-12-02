@@ -6,7 +6,8 @@ const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
   handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
-  action: ['KeyF'], map: ['KeyM'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'],
+  action: ['KeyF'], map: ['KeyM'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
+  navUp: ['ArrowUp'], navDown: ['ArrowDown'], back: ['Escape'],
 };
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
@@ -23,6 +24,7 @@ export class Input {
     this.touch = { x: 0, y: 0, gas: false, brake: false, horn: false, taps: new Set() };
     this.usedPad = false;
     window.addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Escape') e.target.blur(); return; }   // typing a name or code
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
       if (!e.repeat) this.tapped.add(e.code);
@@ -81,7 +83,8 @@ export class Input {
       moveY: (this._k('up') ? 1 : 0) - (this._k('down') ? 1 : 0),
       handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'),
       use: this._t('use'), siren: this._t('siren'), camera: this._t('camera'), reset: this._t('reset'),
-      action: this._t('action'), map: this._t('map'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
+      action: this._t('action'), map: this._t('map'), party: this._t('party'),
+      navUp: this._t('navUp'), navDown: this._t('navDown'), ok: false, back: this._t('back'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
       lookX: this.mdx * 0.005, lookY: this.mdy * 0.005, padLook: false, any: this.tapped.size > 0,
     };
     this.mdx = this.mdy = 0;
@@ -108,8 +111,13 @@ export class Input {
       s.use = s.use || tap(BTN.Y);
       s.siren = s.siren || tap(BTN.X);
       s.map = s.map || tap(BTN.VIEW);
-      s.camera = s.camera || tap(11);
-      s.reset = s.reset || tap(BTN.MENU);
+      s.party = s.party || tap(BTN.MENU);
+      s.reset = s.reset || tap(11);
+      // menus: d-pad / stick flick up and down, A presses, B goes back
+      const flickUp = ly < -0.6 && !(this.prevLy < -0.6), flickDown = ly > 0.6 && !(this.prevLy > 0.6);
+      this.prevLy = ly;
+      s.navUp = s.navUp || tap(BTN.UP) || flickUp; s.navDown = s.navDown || tap(BTN.DOWN) || flickDown;
+      s.ok = tap(BTN.A); s.back = s.back || tap(BTN.B);
       s.action = s.action || tap(BTN.RB);
       s.any = s.any || p.buttons.some((x, i) => x.pressed && !this.prevPad[i]);
       if (s.any || lx || ly || rx || ry) this.usedPad = true;

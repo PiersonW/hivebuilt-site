@@ -44,3 +44,34 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #t-act { right: 282px; top: 70px; font-size: 24px; }
 #alt { font-size: 12px; font-weight: 700; opacity: .85; }
 .touch-mode #minimap { left: auto; right: 24px; bottom: auto; top: 250px; width: 120px; height: 120px; }
+
+#go-friends { font: inherit; font-size: 18px; font-weight: 800; padding: 10px 26px; border-radius: 14px; border: 2px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; cursor: pointer; }
+#go-friends:focus { outline: 4px solid #ffd23f; }
+.hud-btn { position: absolute; top: 56px; right: 16px; pointer-events: auto; font: inherit; font-weight: 800; font-size: 14px; color: #fff; background: rgba(10,18,30,.6); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+#banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; background: rgba(10,18,30,.72); border: 2px solid rgba(255,255,255,.3); border-radius: 14px; padding: 8px 18px; max-width: min(92vw, 640px); }
+#banner.it { background: rgba(214,40,40,.85); }
+#banner.cop { background: rgba(29,78,216,.82); }
+#banner.robber { background: rgba(217,119,6,.82); }
+#banner.over { background: rgba(10,18,30,.9); border-color: #ffd23f; }
+#banner-title { font-size: 20px; font-weight: 900; }
+#banner-sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+#roster { position: absolute; top: 96px; right: 16px; background: rgba(10,18,30,.6); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700; line-height: 1.7; min-width: 130px; }
+#roster .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+#party { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#party .panel { background: #14202f; border: 2px solid rgba(255,255,255,.25); border-radius: 18px; padding: 20px 22px; width: min(440px, 100%); max-height: 90vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.p-title { font-size: 22px; font-weight: 900; margin-bottom: 12px; }
+#party label { display: block; font-size: 13px; opacity: .8; margin: 10px 0 4px; }
+#party input { width: 100%; font: inherit; font-size: 18px; font-weight: 700; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; }
+#party input#p-code { text-transform: uppercase; letter-spacing: .3em; text-align: center; font-size: 26px; }
+#party button { display: block; width: 100%; margin-top: 10px; font: inherit; font-size: 17px; font-weight: 800; padding: 11px; border-radius: 12px; border: 0; background: #2b3a4f; color: #fff; cursor: pointer; }
+#party button.primary { background: #e5383b; }
+#party button.game { background: #1d4ed8; }
+#party button:focus, #party input:focus { outline: 4px solid #ffd23f; outline-offset: 1px; }
+#party .or { text-align: center; opacity: .6; margin: 12px 0 0; font-size: 13px; }
+.room-code { display: flex; gap: 8px; justify-content: center; margin: 6px 0 12px; }
+.room-code span { background: #ffd23f; color: #14202f; font-size: 34px; font-weight: 900; width: 52px; text-align: center; border-radius: 10px; padding: 4px 0; }
+.plist { margin: 8px 0; line-height: 1.9; font-weight: 700; }
+.plist .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+#party-msg { margin-top: 10px; font-size: 14px; color: #ffd23f; min-height: 1em; }
+.touch-mode .hud-btn { top: 16px; right: 110px; }
+.touch-mode #roster { top: 380px; }
