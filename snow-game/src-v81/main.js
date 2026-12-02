@@ -23,7 +23,7 @@ import { YETI, PIPE } from './terrain.js';
 import { SKI_GRABS } from './rider.js';
 import { TreeLOD } from './trees.js';
 import { SbxRace } from './sbx.js';
-import { Net, newCode, LETTERS, MAX_PLAYERS } from './net.js';
+import { Net, newCode, LETTERS, MAX_PLAYERS, dayClock } from './net.js';
 import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
@@ -97,6 +97,7 @@ buildRange(scene, terrain);
 const treeLod = new TreeLOD(scene, terrain, { radius: LOW_GFX ? 60 : 115, max: LOW_GFX ? 300 : 900 });
 // day and night: a 24-minute day off the real clock (everyone in a party sees the same time), moon, stars, run lamps
 const dayNight = new DayNight(scene, renderer, terrain, { sun, hemi, sunDir: SUN_DIR, low: LOW_GFX });
+dayClock.get = () => dayNight.offset; dayClock.set = (off) => dayNight.setOffset(off);     // (parties follow the host's time of day)
 // weather: sunny, cloudy, snow, blizzards (off the real clock too), falling snow, avalanches after storms
 const weather = new Weather(scene, terrain, dayNight, { low: LOW_GFX });
 const lodgeOutside = buildLodge(scene, terrain, LODGE.x, LODGE.z, LODGE.yaw);

@@ -1,5 +1,6 @@
-// Day and night, like Minecraft: a whole day takes 24 minutes (16 of daylight, 8 of night). The clock runs off the
-// real time, so everyone in a party sees the same time of day without sending anything. Dawn and dusk turn the
+// Day and night, like Minecraft: a whole day takes 24 minutes (16 of daylight, 8 of night). Every game starts at
+// 8 AM (the kids kept hopping on in the dark), so night comes about 14 minutes in. In a party everyone follows
+// the host's clock (net.js dayClock). Dawn and dusk turn the
 // light warm; at night the sky goes dark with stars and a big full moon, the moon lights the snow (from the same
 // side the sun did, so the baked tree and ridge shadows stay right), and lamps light the runs.
 //
@@ -8,7 +9,7 @@
 //   dn.isNight()              // the yeti and the UFO come out
 //   dn.label()                // '☀️ 2:15 PM'
 //
-// Testing: ?hour=21 starts the clock at 9 PM (it keeps running from there).
+// Testing: ?hour=21 starts the clock at 9 PM instead (it keeps running from there).
 import * as THREE from 'three';
 
 const CYCLE = 24 * 60;               // real seconds in a whole day
@@ -29,9 +30,9 @@ export class DayNight {
     this.envI = scene.environmentIntensity; this.bgI = scene.backgroundIntensity;     // (what it sets them to; the mines dim from these)
     this.sunDir = sunDir.clone().normalize();
     const hq = new URLSearchParams(location.search).get('hour');
-    // offset so that ?hour=h is the time right now
-    this.offset = 0;
-    if (hq !== null && !isNaN(+hq)) this.offset = ((+hq / 24) - this._raw(0)) * CYCLE;
+    // offset so that the game starts at 8 AM (or ?hour=h)
+    const start = (hq !== null && !isNaN(+hq)) ? +hq : 8;
+    this.offset = ((start / 24) - this._raw(0)) * CYCLE;
     this.L = 1; this.dusk = 0; this.applyT = 0;
     this.wx = { sun: 1, env: 1, grey: 0 };
     this.sunI = 4.2; this.hemiI = 0.3;      // the light's strength right now (main.js dims it in the mines)      // the weather (weather.js): sunlight and sky light factors, how grey it is
@@ -39,6 +40,9 @@ export class DayNight {
     this._stars(); this._moon(); this._lamps();
     this._phase();      // (right away: isNight() is asked before the first frame)
   }
+
+  // take another player's clock (the party host's: net.js)
+  setOffset(off) { this.offset = off; this.applyT = 0; this._phase(); }
 
   _raw(off) { return (((Date.now() / 1000 + off) % CYCLE) + CYCLE) % CYCLE / CYCLE; }
   hour() { return this._raw(this.offset) * 24; }

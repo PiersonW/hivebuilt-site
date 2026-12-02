@@ -20,6 +20,10 @@ let sharedClient = null;
 export function newCode() { let c = ''; for (let i = 0; i < 4; i++) c += LETTERS[Math.floor(Math.random() * LETTERS.length)]; return c; }
 export { LETTERS };
 
+// The time of day: everyone in a party follows the host's clock. main.js plugs in DayNight's offset here;
+// each player shares theirs in their presence info and takes the host's when it differs.
+export const dayClock = { get: null, set: null };
+
 export class Net {
   constructor() {
     this.id = Math.random().toString(36).slice(2, 10);
@@ -36,14 +40,18 @@ export class Net {
     await this.leave();
     if (!sharedClient) sharedClient = createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 40 } } });
     this.client = sharedClient;
-    this.code = code; this.status = 'connecting'; this.me = { ...me, id: this.id, joinedAt: Date.now() };
+    this.code = code; this.status = 'connecting'; this.me = { ...me, id: this.id, joinedAt: Date.now(), dayOff: dayClock.get ? dayClock.get() : null };
     const ch = this.client.channel(`snowgame:${kind}:${code}`, { config: { broadcast: { self: false }, presence: { key: this.id } } });
     this.channel = ch;
     ch.on('presence', { event: 'sync' }, () => {
       const st = ch.presenceState(), list = [];
-      for (const id of Object.keys(st)) { const p = st[id][0]; if (p) list.push({ id, name: p.name, joinedAt: p.joinedAt, char: p.char, sport: p.sport, regular: p.regular }); }
+      for (const id of Object.keys(st)) { const p = st[id][0]; if (p) list.push({ id, name: p.name, joinedAt: p.joinedAt, char: p.char, sport: p.sport, regular: p.regular, dayOff: p.dayOff }); }
       list.sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
       this.players = list;
+      const host = list[0];
+      if (host && host.id !== this.id && typeof host.dayOff === 'number' && dayClock.set && !(Math.abs(host.dayOff - this.me.dayOff) <= 0.5)) {
+        dayClock.set(host.dayOff); this.update({ dayOff: host.dayOff });      // (so we pass it on if we become host)
+      }
       if (this.onPlayers) this.onPlayers(list);
     });
     ch.on('broadcast', { event: '*' }, ({ event, payload }) => { if (this.on) this.on(event, payload); });
