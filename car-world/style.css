@@ -36,3 +36,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .touch-mode #speedo { bottom: auto; top: 140px; right: 24px; width: 96px; height: 96px; }
 .touch-mode #spd { font-size: 32px; }
 .touch-mode #help { display: none; }
+
+#minimap { position: absolute; left: 16px; bottom: 64px; width: 170px; height: 170px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: rgba(0,0,0,.3); pointer-events: auto; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#mapwrap { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+#bigmap { width: min(92vw, 86vh); height: min(92vw, 86vh); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+.maphint { font-size: 13px; opacity: .8; }
+#t-act { right: 282px; top: 70px; font-size: 24px; }
+#alt { font-size: 12px; font-weight: 700; opacity: .85; }
+.touch-mode #minimap { left: auto; right: 24px; bottom: auto; top: 250px; width: 120px; height: 120px; }

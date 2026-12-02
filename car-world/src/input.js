@@ -6,6 +6,7 @@ const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
   handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
+  action: ['KeyF'], map: ['KeyM'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'],
 };
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
@@ -20,6 +21,7 @@ export class Input {
     this.prevPad = [];
     this.mdx = 0; this.mdy = 0; this.dragId = null;
     this.touch = { x: 0, y: 0, gas: false, brake: false, horn: false, taps: new Set() };
+    this.usedPad = false;
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
@@ -59,7 +61,7 @@ export class Input {
     };
     hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn');
     const tap = (elId, name) => document.getElementById(elId).addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch.taps.add(name); });
-    tap('t-use', 'use'); tap('t-siren', 'siren');
+    tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map');
   }
 
   _k(name) { return KEYS[name].some((k) => this.keys.has(k) || this.tapped.has(k)); }
@@ -79,6 +81,7 @@ export class Input {
       moveY: (this._k('up') ? 1 : 0) - (this._k('down') ? 1 : 0),
       handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'),
       use: this._t('use'), siren: this._t('siren'), camera: this._t('camera'), reset: this._t('reset'),
+      action: this._t('action'), map: this._t('map'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
       lookX: this.mdx * 0.005, lookY: this.mdy * 0.005, padLook: false, any: this.tapped.size > 0,
     };
     this.mdx = this.mdy = 0;
@@ -93,6 +96,7 @@ export class Input {
       const rx = dead(p.axes[2] || 0), ry = dead(p.axes[3] || 0);
       s.throttle = Math.max(s.throttle, v(BTN.RT), b(BTN.A) ? 1 : 0);
       s.brake = Math.max(s.brake, v(BTN.LT));
+      s.climb = Math.max(s.climb, v(BTN.RT), b(BTN.A) ? 1 : 0); s.sink = Math.max(s.sink, v(BTN.LT));
       if (Math.abs(lx) > Math.abs(s.steer)) s.steer = -lx;
       if (b(BTN.LEFT)) s.steer = 1; if (b(BTN.RIGHT)) s.steer = -1;
       if (lx || ly) { s.moveX = lx; s.moveY = -ly; }
@@ -103,19 +107,24 @@ export class Input {
       s.horn = s.horn || b(BTN.LB);
       s.use = s.use || tap(BTN.Y);
       s.siren = s.siren || tap(BTN.X);
-      s.camera = s.camera || tap(BTN.VIEW);
+      s.map = s.map || tap(BTN.VIEW);
+      s.camera = s.camera || tap(11);
       s.reset = s.reset || tap(BTN.MENU);
+      s.action = s.action || tap(BTN.RB);
       s.any = s.any || p.buttons.some((x, i) => x.pressed && !this.prevPad[i]);
+      if (s.any || lx || ly || rx || ry) this.usedPad = true;
       this.prevPad = p.buttons.map((x) => x.pressed);
     }
 
     const t = this.touch;
     if (t.x || t.y) { s.steer = -t.x; s.moveX = t.x; s.moveY = -t.y; s.run = s.run || Math.hypot(t.x, t.y) > 0.9; }
-    if (t.gas) s.throttle = 1;
-    if (t.brake) s.brake = 1;
+    if (t.gas) { s.throttle = 1; s.climb = 1; }
+    if (t.brake) { s.brake = 1; s.sink = 1; }
     if (t.horn) s.horn = true;
     if (t.taps.has('use')) s.use = true;
     if (t.taps.has('siren')) s.siren = true;
+    if (t.taps.has('action')) s.action = true;
+    if (t.taps.has('map')) s.map = true;
     t.taps.clear();
     return s;
   }

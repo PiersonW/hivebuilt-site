@@ -1,18 +1,23 @@
-// Car World: drive around the city, hop out, and take a different vehicle.
+// Car World: drive around the city, the suburbs and the countryside, hop out and take a different
+// vehicle, fly a helicopter and jump out in a wingsuit.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity, roadAt, N, HALF, groundHeight } from './city.js';
+import { buildCity } from './city.js';
+import { groundHeight, nearestRoad, EDGE } from './layout.js';
 import { Vehicle, SPECS, collideStatic, collideVehicles } from './vehicles.js';
+import { Helicopter } from './heli.js';
 import { Person } from './person.js';
 import { Input } from './input.js';
 import { Sfx } from './sfx.js';
+import { Minimap } from './minimap.js';
 import { fromPlaza, plazaHomeUrl } from './avatarworld.js';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
 const gfx = new URLSearchParams(location.search).get('gfx');
 const LOW = gfx ? gfx === 'low' : IS_XBOX || IS_TOUCH;
+const MPH = 0.44704;
 
 // ---------- renderer, sky, light
 const canvas = document.getElementById('game');
@@ -26,12 +31,12 @@ renderer.toneMappingExposure = 0.72;
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => location.reload(), 1500); });
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 6000);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 9000);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 38), THREE.MathUtils.degToRad(215));
 {
-  const sky = new Sky(); sky.scale.setScalar(5000);
+  const sky = new Sky(); sky.scale.setScalar(8000);
   const u = sky.material.uniforms;
   u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
   u.sunPosition.value.copy(SUN_DIR);
@@ -48,29 +53,34 @@ const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.de
     sky.visible = false;
   });
 }
-scene.fog = new THREE.FogExp2(0xb4c8de, 0.00055);
+scene.fog = new THREE.FogExp2(0xb4c8de, 0.00038);
 scene.add(new THREE.HemisphereLight(0xdfeaff, 0x6a6458, 0.45));
 const sun = new THREE.DirectionalLight(0xfff0dc, 3.4);
 sun.castShadow = !LOW;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 700 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 
 // ---------- the world
 const city = buildCity(scene, { low: LOW });
 const vehicles = [];
-const add = (type, spot, color) => { const v = new Vehicle(type, scene, { x: spot.x, z: spot.z, heading: spot.facing, color }); vehicles.push(v); return v; };
+const add = (type, spot, color) => { const v = new Vehicle(type, scene, { x: spot.x, z: spot.z, heading: spot.facing ?? 0, color }); vehicles.push(v); return v; };
 const L = city.lot.spaces;
-add('sports', L[0], 0xffc300);
-add('police', L[1]);
-add('pickup', L[2], 0x2f6db5);
-add('fire', L[3]);
-add('sports', L[4], 0xd62828);
-add('pickup', L[5], 0xf1f1f1);
-add('police', { x: city.stations.police.x - 6, z: city.stations.police.z, facing: 0 });
-add('police', { x: city.stations.police.x + 6, z: city.stations.police.z, facing: 0 });
-add('fire', { x: city.stations.fire.x - 8, z: city.stations.fire.z - 2, facing: 0 });
+[['sports', 0xffc300], ['police'], ['pickup', 0x2f6db5], ['fire'], ['sports', 0xd62828], ['moto', 0x1f1f1f],
+  ['suv', 0x2d6a4f], ['van'], ['ambulance'], ['moto', 0xc1121f], ['pickup', 0xf1f1f1], ['suv', 0x22252a]].forEach(([t, c], i) => add(t, L[i], c));
+add('police', { x: city.police.x - 6, z: city.police.z, facing: 0 });
+add('police', { x: city.police.x + 6, z: city.police.z, facing: 0 });
+add('fire', { x: city.fire.x - 8, z: city.fire.z - 2, facing: 0 });
+add('fire', { x: city.fire.x + 8, z: city.fire.z - 2, facing: 0 });
+add('ambulance', { x: city.hospital.x - 4, z: city.hospital.z, facing: 0 });
+add('ambulance', { x: city.hospital.x + 4, z: city.hospital.z, facing: 0 });
+for (const b of city.school.buses) add('bus', b);
+for (const t of city.construction.trucks) add('dump', t);
+for (const s of city.truckstop.semis) add('semi', s, s === city.truckstop.semis[0] ? 0x1d4e89 : 0xc1121f);
+city.farms.forEach((f, i) => { add('tractor', f.tractor, i % 3 === 2 ? 0xc1121f : undefined); if (i % 2 === 0) add('pickup', f.pickup, [0x8c2f39, 0x5c6b73, 0xb08d57][i % 3]); });
+for (const p of city.parked) add(p.type, p, p.type === 'van' ? [0xf4f5f7, 0x3a86ff, 0x6c757d][Math.floor(Math.abs(p.x) % 3)] : [0x22252a, 0x8d99ae, 0x7f1d1d, 0x2d6a4f][Math.floor(Math.abs(p.z) % 4)]);
+const helis = [new Helicopter(scene, city.hospital.pad, 0), new Helicopter(scene, city.heliport.pad, 0)];
 
 const person = new Person(scene);
 person.place(city.lot.start.x, city.lot.start.z, city.lot.start.facing);
@@ -79,101 +89,146 @@ const input = new Input();
 if (IS_TOUCH) input.enableTouch();
 const sfx = new Sfx();
 
-// ---------- player state
-const P = { vehicle: null, camYaw: city.lot.start.facing, camPitch: 0.18, lookYaw: 0, lookT: 0, far: false };
-const $ = (id) => document.getElementById(id);
-const ui = { tag: $('veh-tag'), prompt: $('prompt'), speedo: $('speedo'), spd: $('spd'), gear: $('gear'), help: $('help'), start: $('start'), home: $('home'), siren: $('t-siren') };
-let lastDevice = IS_TOUCH ? 'touch' : 'keys';
-addEventListener('keydown', () => { if (!IS_TOUCH) lastDevice = 'keys'; });
-const key = (k, pad, touch) => (lastDevice === 'pad' ? pad : lastDevice === 'touch' ? touch : k);
+// places on the map
+const places = [
+  { x: city.lot.start.x, z: city.lot.start.z, color: '#e5383b', icon: '🚗', label: 'Car Lot' },
+  { x: city.police.x, z: city.police.z, color: '#1d3557', icon: 'P', label: 'Police' },
+  { x: city.fire.x, z: city.fire.z, color: '#c1121f', icon: 'F', label: 'Fire Station' },
+  { x: city.hospital.pad.x, z: city.hospital.pad.z, color: '#d62828', icon: 'H', label: 'Hospital' },
+  { x: city.school.x, z: city.school.z, color: '#f6b40e', icon: 'S', label: 'School' },
+  { x: city.construction.x, z: city.construction.z, color: '#ff7f11', icon: 'C', label: 'Construction' },
+  { x: city.truckstop.x, z: city.truckstop.z, color: '#1d4e89', icon: 'T', label: 'Truck Stop' },
+  { x: city.heliport.pad.x, z: city.heliport.pad.z, color: '#ff8a1f', icon: 'H', label: 'Heliport' },
+  ...city.farms.map((f) => ({ x: f.x, z: f.z, color: '#a8322a', icon: '', label: '' })),
+];
+const map = new Minimap(places);
 
+// ---------- you: on foot, driving, flying the helicopter, or in the wingsuit
+const P = { mode: 'foot', vehicle: null, heli: null, camYaw: city.lot.start.facing, camPitch: 0.18, lookYaw: 0, lookT: 0, far: false };
+const $ = (id) => document.getElementById(id);
+const ui = { tag: $('veh-tag'), prompt: $('prompt'), speedo: $('speedo'), spd: $('spd'), gear: $('gear'), help: $('help'), start: $('start'), home: $('home'), siren: $('t-siren'), act: $('t-act') };
+const key = (k, pad, touch) => (input.usedPad && !IS_TOUCH ? pad : IS_TOUCH ? touch : k);
 if (fromPlaza()) { ui.home.classList.remove('hidden'); ui.home.href = plazaHomeUrl(); }
 
 let started = false;
-function begin() {
-  if (started) return;
-  started = true;
-  ui.start.classList.add('hidden');
-  sfx.start();
-}
+function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); }
 $('go').addEventListener('click', begin);
 $('go').focus();
+$('mapwrap').addEventListener('pointerdown', () => map.toggle());
 
-function nearestVehicle() {
+let flashT = 0;
+function flash(msg) { ui.prompt.textContent = msg; ui.prompt.classList.remove('hidden'); flashT = 1.8; }
+
+/** What's close enough to climb into: a vehicle or a landed helicopter. */
+function nearest() {
   let best = null, bd = Infinity;
   for (const v of vehicles) {
     const d = Math.hypot(v.pos.x - person.pos.x, v.pos.z - person.pos.z) - v.spec.length / 2;
-    if (d < bd) { bd = d; best = v; }
+    if (d < bd && Math.abs(v.pos.y - person.pos.y) < 2) { bd = d; best = v; }
   }
-  return bd < 2.6 ? best : null;
+  if (bd > 2.6) best = null;
+  for (const h of helis) {
+    if (!h.landed || h.state === 'auto') continue;
+    const d = Math.hypot(h.pos.x - person.pos.x, h.pos.z - person.pos.z);
+    if (d < 6.5 && Math.abs(h.pos.y - 1.81 - person.pos.y) < 2 && d - 4 < bd) { best = h; bd = d - 4; }
+  }
+  return best;
 }
 
 function enter(v) {
-  P.vehicle = v; v.driven = true;
-  person.show(false);
+  if (v instanceof Helicopter) {
+    P.mode = 'heli'; P.heli = v; v.board(); person.show(false);
+    sfx.door(); P.camYaw = v.heading; P.lookYaw = 0;
+    flash('🚁 Space / RT to take off');
+    return;
+  }
+  P.mode = 'drive'; P.vehicle = v; v.driven = true; v.wake();
+  if (v.parts.seat) person.sitOn(v); else person.show(false);
   sfx.door(); sfx.setEngine(v.spec); sfx.starter(v.spec);
   P.camYaw = v.heading; P.lookYaw = 0;
 }
 
-function exit() {
+function exitVehicle() {
   const v = P.vehicle;
   if (Math.abs(v.speed) > 4) { flash('Slow down to hop out'); return; }
-  // out the driver's door, or the other side if that's blocked
   let spot = v.doorPoint(1);
   const blocked = (p) => vehicles.some((o) => o !== v && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.spec.length / 2 + 0.3) || Math.abs(groundHeight(p.x, p.z) - groundHeight(v.pos.x, v.pos.z)) > 1;
   if (blocked(spot)) spot = v.doorPoint(-1);
+  if (v.parts.seat) person.unseat();
   person.place(spot.x, spot.z, v.heading + Math.PI / 2);
   person.show(true);
   v.driven = false; v.throttle = 0; v.braking = false;
-  P.vehicle = null;
-  sfx.door(); sfx.horn(false);
+  P.vehicle = null; P.mode = 'foot';
+  sfx.door(); sfx.horn(false); sfx.hydraulic(false);
   P.camYaw = Math.atan2(person.pos.x - v.pos.x, person.pos.z - v.pos.z) + Math.PI;
 }
 
-let flashT = 0;
-function flash(msg) { ui.prompt.textContent = msg; ui.prompt.classList.remove('hidden'); flashT = 1.6; }
-
-/** Put the car back on the nearest road, facing along it (R). */
-function backOnRoad(v) {
-  let best = null;
-  for (let k = 0; k <= N; k++) {
-    const c = roadAt(k);
-    const along = (p) => Math.max(-HALF + 8, Math.min(HALF - 8, p));
-    for (const [x, z, h] of [[c - 4, along(v.pos.z), Math.round(v.heading / Math.PI) * Math.PI], [along(v.pos.x), c - 4, Math.PI / 2 + Math.round((v.heading - Math.PI / 2) / Math.PI) * Math.PI]]) {
-      const d = Math.hypot(x - v.pos.x, z - v.pos.z);
-      if (!best || d < best.d) best = { x, z, h, d };
-    }
+function leaveHeli() {
+  const h = P.heli;
+  if (h.landed) {
+    const d = h.doorPoint();
+    person.place(d.x, d.z, h.heading + Math.PI / 2, d.y);
+    person.show(true);
+    P.mode = 'foot'; h.state = 'parked'; P.heli = null;
+    sfx.door();
+  } else {
+    // jump out of the door: glide off in the wingsuit; the helicopter flies itself home
+    const d = h.doorPoint(); d.y = h.pos.y - 0.5;
+    person.show(true);
+    person.startFlying(d, h.heading + 0.4, Math.max(14, h.speed));
+    h.release(); P.heli = null; P.mode = 'fly'; P.pullReady = false;
+    P.camYaw = person.flyYaw;
+    flash('🪂 ↓ dive · ↑ flare · ← → turn · ' + key('E', 'Y', 'IN / OUT') + ' opens the parachute');
   }
-  v.resetTo(best.x, best.z, best.h);
-  P.camYaw = best.h;
+}
+
+/** R: back on the nearest road (driving), or down on the street (on foot, e.g. stuck on a roof). */
+function reset() {
+  if (P.mode === 'drive') { const r = nearestRoad(P.vehicle.pos.x, P.vehicle.pos.z, P.vehicle.heading); P.vehicle.resetTo(r.x, r.z, r.heading); P.camYaw = r.heading; }
+  else if (P.mode === 'foot') {
+    const r = nearestRoad(person.pos.x, person.pos.z, person.facing);
+    // the sidewalk beside the road
+    const lx = Math.cos(r.heading), lz = -Math.sin(r.heading);
+    let x = r.x - lx * 6, z = r.z - lz * 6;
+    if (groundHeight(x, z) === 0 && Math.abs(x) < 580 && Math.abs(z) < 580) { x = r.x; z = r.z; }
+    person.place(x, z, r.heading); P.camYaw = r.heading;
+  }
 }
 
 // ---------- loop
 const clock = new THREE.Clock();
-const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), tmp = new THREE.Vector3();
+const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
 camera.position.set(person.pos.x, 3, person.pos.z + 6);
-let hornOn = false;
+let hornOn = false, actMoving = false;
+let fps = 60;
 
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const s = input.poll();
-  if (s.padLook || (input._pad && input._pad() && input.prevPad.some(Boolean))) lastDevice = 'pad';
-  if (!started) { if (s.any) begin(); }
-
+  if (!started && s.any) begin();
   const v = P.vehicle;
+
   if (started) {
-    if (s.use) { if (v) exit(); else { const n = nearestVehicle(); if (n) enter(n); } }
-    if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }   // off → wail → yelp → lights only → off
-    if (v && s.reset) backOnRoad(v);
+    if (s.map) map.toggle();
+    if (s.use) {
+      if (P.mode === 'drive') exitVehicle();
+      else if (P.mode === 'heli') leaveHeli();
+      else if (P.mode === 'foot') { const n = nearest(); if (n) enter(n); }
+    }
+    if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }
+    if (v && s.action && v.spec.action) { v.action = !v.action; }
+    if (s.reset) reset();
     if (s.camera) P.far = !P.far;
     const wantHorn = !!(v && s.horn);
     if (wantHorn !== hornOn) { hornOn = wantHorn; sfx.horn(hornOn, v ? v.spec.horn : 'car'); }
+    const moving = v && Math.abs(v.actionT - (v.action ? 1 : 0)) > 0.03 && v.spec.action && v.type !== 'bus';
+    if (moving !== actMoving) { actMoving = moving; sfx.hydraulic(moving); }
   }
 
-  // physics in small steps so fast cars don't pass through poles
-  const steps = Math.ceil(dt / (1 / 120));
-  const h = dt / steps;
+  // ---- vehicles: physics in small steps so fast ones don't pass through poles
+  const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
   for (let k = 0; k < steps; k++) {
     for (const veh of vehicles) {
       veh.update(h, veh === P.vehicle && started ? s : null);
@@ -182,71 +237,115 @@ function frame() {
     collideVehicles(vehicles);
   }
   for (const veh of vehicles) {
-    veh.sync(dt);
-    if (veh.lastHit > 3.5) {
-      const d = Math.hypot(veh.pos.x - camera.position.x, veh.pos.z - camera.position.z);
-      if (veh === P.vehicle || d < 60) sfx.crash(veh.lastHit / (1 + d / 30));
-    }
+    // far away and parked: skip drawing it
+    const d = Math.hypot(veh.pos.x - camera.position.x, veh.pos.z - camera.position.z);
+    veh.group.visible = d < (LOW ? 220 : 340);
+    if (veh.trailer) veh.trailer.group.visible = veh.group.visible;
+    if (!veh.asleep || veh.group.visible) veh.sync(dt);
+    if (veh.lastHit > 3.5 && (veh === P.vehicle || d < 60)) sfx.crash(veh.lastHit / (1 + d / 30));
     veh.lastHit = 0;
   }
 
-  if (!P.vehicle) person.update(dt, started ? s.moveX : 0, started ? s.moveY : 0, s.run, P.camYaw);
+  // ---- helicopters
+  if (P.mode === 'heli') {
+    const hc = P.heli.ctl;
+    hc.fwd = started ? s.moveY : 0; hc.turn = started ? s.steer : 0; hc.lift = started ? s.climb - s.sink : 0;
+  }
+  for (const hh of helis) hh.update(dt);
 
-  // ---- camera: behind the vehicle (or you), drag / right stick to look around, springs back
-  const cur = P.vehicle;
-  const focus = cur ? cur.pos : person.pos;
-  const followYaw = cur ? (cur.speed < -1 ? cur.heading : cur.heading) : person.facing;
+  // ---- you
+  if (P.mode === 'foot') person.update(dt, started ? s.moveX : 0, started ? s.moveY : 0, s.run, P.camYaw);
+  else if (P.mode === 'fly') {
+    // (the button press that got you out of the helicopter doesn't count: let go first)
+    const pressing = s.use || s.climb > 0.5;
+    if (!pressing) P.pullReady = true;
+    const ev = person.fly(dt, { pitch: -s.moveY, steer: s.steer, pull: P.pullReady && pressing });
+    if (ev === 'chute') sfx.chute();
+    if (ev === 'land') { P.mode = 'foot'; flash(`Landed! Flew ${Math.round(person.flyDist * 3.28084)} ft`); }
+  }
+
+  // ---- camera: behind whatever you're in; drag / right stick looks around, then it springs back
+  let focus, followYaw, C, moving;
+  if (P.mode === 'drive') { focus = v.pos; followYaw = v.heading; C = v.spec.cam; moving = Math.abs(v.speed) > 1; }
+  else if (P.mode === 'heli') { focus = P.heli.pos; followYaw = P.heli.heading; C = { dist: 20, height: 7 }; moving = !P.heli.landed; }
+  else if (P.mode === 'fly') { focus = person.pos; followYaw = person.flyYaw; C = person.chute ? { dist: 12, height: 5 } : { dist: 8, height: 3 }; moving = true; }
+  else { focus = person.pos; followYaw = person.facing; C = { dist: 5.2, height: 2 }; moving = person.speed > 0.3; }
   if (s.lookX || s.lookY) { P.lookYaw -= s.lookX; P.camPitch = THREE.MathUtils.clamp(P.camPitch + s.lookY, -0.1, 1.1); P.lookT = 1.5; }
   P.lookT -= dt;
-  const moving = cur ? Math.abs(cur.speed) > 1 : person.speed > 0.3;
-  if (P.lookT < 0 && moving) { P.lookYaw *= Math.exp(-dt * 2.5); P.camPitch += ((cur ? 0.16 : 0.2) - P.camPitch) * Math.min(1, dt * 2); }
+  if (P.lookT < 0 && moving) { P.lookYaw *= Math.exp(-dt * 2.5); P.camPitch += ((P.mode === 'foot' ? 0.2 : 0.16) - P.camPitch) * Math.min(1, dt * 2); }
   let dy = followYaw - P.camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  if (moving || !cur) P.camYaw += dy * Math.min(1, dt * (cur ? 4 : 2.2));
+  if (moving || P.mode === 'foot') P.camYaw += dy * Math.min(1, dt * (P.mode === 'foot' ? 2.2 : 4));
   const yaw = P.camYaw + P.lookYaw;
-  const C = cur ? cur.spec.cam : { dist: 5.2, height: 2 };
-  const portrait = camera.aspect < 1 ? 1.35 : 1;   // phones held upright: pull back to see the road
-  const dist = C.dist * portrait * (P.far ? 1.6 : 1) + (cur ? Math.min(3, Math.abs(cur.speed) * 0.04) : 0);
-  camTarget.set(focus.x, focus.y + (cur ? C.height * 0.45 : 1.5), focus.z);
+  const portrait = camera.aspect < 1 ? 1.35 : 1;
+  const spd = P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : 0;
+  const dist = C.dist * portrait * (P.far ? 1.6 : 1) + Math.min(3, spd * 0.04);
+  camTarget.set(focus.x, focus.y + (P.mode === 'foot' ? 1.5 : C.height * 0.45), focus.z);
   camPos.set(focus.x - Math.sin(yaw) * dist * Math.cos(P.camPitch), focus.y + C.height * 0.5 + Math.sin(P.camPitch) * dist, focus.z - Math.cos(yaw) * dist * Math.cos(P.camPitch));
   camPos.y = Math.max(camPos.y, groundHeight(camPos.x, camPos.z) + 0.6);
   camera.position.lerp(camPos, Math.min(1, dt * 10));
   camera.lookAt(camTarget);
   if (window.CW && CW.view) { camera.position.copy(CW.view.pos); camera.lookAt(CW.view.look); }   // (testing: a fixed view)
-  const fov = (camera.aspect < 1 ? 72 : 62) + (cur ? Math.min(14, Math.abs(cur.speed) * 0.22) : 0);
+  const fov = (camera.aspect < 1 ? 72 : 62) + Math.min(14, spd * 0.22) + (P.mode === 'fly' && !person.chute ? Math.min(12, person.flySpeed * 0.25) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
   // sun follows you so shadows stay sharp nearby
-  sun.position.copy(focus).addScaledVector(SUN_DIR, 250);
+  sun.position.copy(focus).addScaledVector(SUN_DIR, 300);
   sun.target.position.copy(focus);
 
   // ---- sound
   let sirenFrom = null, sd = Infinity;
-  for (const veh of vehicles) if (veh.siren >= 2) { const d = veh === cur ? 0 : veh.pos.distanceTo(camera.position); if (d < sd) { sd = d; sirenFrom = veh; } }
-  sfx.update(dt, started ? cur : null, { walk: cur ? 0 : person.speed / 6.5, sirenFrom, sirenDist: sd });
+  for (const veh of vehicles) if (veh.siren >= 2) { const d = veh === v ? 0 : veh.pos.distanceTo(camera.position); if (d < sd) { sd = d; sirenFrom = veh; } }
+  let loudHeli = null, hd = Infinity;
+  for (const hh of helis) if (hh.on) { const d = hh === P.heli ? 0 : hh.pos.distanceTo(camera.position); if (d < hd) { hd = d; loudHeli = hh; } }
+  const wind = P.mode === 'fly' ? (person.chute ? 0.12 : Math.min(0.5, person.flySpeed / 70)) : 0;
+  sfx.update(dt, started && P.mode === 'drive' ? v : null, { walk: P.mode === 'foot' ? person.speed / 6.5 : 0, sirenFrom, sirenDist: sd, heli: loudHeli, heliDist: hd, wind });
 
-  // ---- HUD
-  ui.siren.classList.toggle('hidden', !(cur && cur.spec.siren));
-  if (cur) {
-    ui.tag.innerHTML = `${cur.spec.name}<small>${cur.spec.note}</small>`;
+  // ---- map
+  const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
+  me.heading = yaw;   // the map turns with the camera
+  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, vehicles, helis);
+
+  hud(dt, s);
+  renderer.render(scene, camera);
+}
+
+function hud(dt) {
+  const v = P.vehicle;
+  ui.siren.classList.toggle('hidden', !(v && v.spec.siren));
+  ui.act.classList.toggle('hidden', !(v && v.spec.action));
+  const alt = (y) => Math.max(0, Math.round(y * 3.28084));
+  if (P.mode === 'drive') {
+    ui.tag.innerHTML = `${v.spec.name}<small>${v.spec.note}</small>`;
     ui.speedo.classList.remove('hidden');
-    ui.spd.textContent = Math.round(Math.abs(cur.speed) / 0.44704);
-    ui.gear.textContent = cur.speed < -0.3 ? 'R' : Math.abs(cur.speed) < 0.3 ? 'N' : 'D' + Math.max(1, sfx.gear);
-    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Space skid<br>E hop out · ' + (cur.spec.siren ? 'Q siren · ' : '') + 'H horn · C camera · R back on the road', 'RT gas · LT brake · stick steers · B skid<br>Y hop out · ' + (cur.spec.siren ? 'X siren · ' : '') + 'LB horn · View camera · Menu back on the road', '');
+    ui.spd.textContent = Math.round(Math.abs(v.speed) / MPH);
+    ui.gear.textContent = v.speed < -0.3 ? 'R' : Math.abs(v.speed) < 0.3 ? 'N' : 'D' + Math.max(1, sfx.gear);
+    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Space skid<br>E hop out · ' + (v.spec.siren ? 'Q siren · ' : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn · M map · R back on the road',
+      'RT gas · LT brake · stick steers · B skid<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : '') + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · View map · Menu back on the road', '');
+  } else if (P.mode === 'heli') {
+    const hh = P.heli;
+    ui.tag.innerHTML = `Helicopter<small>${hh.landed ? 'Landed' : 'Flying'} · ${alt(hh.pos.y - hh.floor() - 1.81)} ft up</small>`;
+    ui.speedo.classList.remove('hidden');
+    ui.spd.textContent = Math.round(Math.abs(hh.speed) / MPH); ui.gear.textContent = '🚁';
+    ui.help.innerHTML = key('↑ ↓ fly forward / back · ← → turn · Space up · Shift down<br>E ' + (hh.landed ? 'step out' : 'jump out in the wingsuit') + ' · M map',
+      'Stick flies · RT up · LT down<br>Y ' + (hh.landed ? 'step out' : 'jump out') + ' · View map', '');
+  } else if (P.mode === 'fly') {
+    ui.tag.innerHTML = `${person.chute ? 'Parachute' : 'Wingsuit'}<small>${alt(person.pos.y - groundHeight(person.pos.x, person.pos.z))} ft up</small>`;
+    ui.speedo.classList.remove('hidden');
+    ui.spd.textContent = Math.round(Math.hypot(person.vel.x, person.vel.z) / MPH); ui.gear.textContent = person.chute ? '🪂' : '🦅';
+    ui.help.innerHTML = key(person.chute ? '← → steer the parachute' : '↓ dive · ↑ flare · ← → turn · E opens the parachute', person.chute ? 'Stick steers' : 'Stick: down dives, up flares · Y parachute', '');
   } else {
-    ui.tag.innerHTML = 'On foot<small>Walk up to any vehicle to drive it</small>';
+    ui.tag.innerHTML = 'On foot<small>Walk up to any vehicle or helicopter</small>';
     ui.speedo.classList.add('hidden');
-    ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · drag to look around', 'Left stick walks · right stick looks', '');
+    ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · M map · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.prompt.classList.add('hidden'); }
-  else if (!cur && started) {
-    const n = nearestVehicle();
-    if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>Drive the ${n.spec.name}`; ui.prompt.classList.remove('hidden'); }
+  else if (P.mode === 'foot' && started) {
+    const n = nearest();
+    if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
     else ui.prompt.classList.add('hidden');
   } else ui.prompt.classList.add('hidden');
-
-  renderer.render(scene, camera);
 }
 frame();
 
 // for testing from the console
-window.CW = { vehicles, person, P, SPECS, enter, exit, scene, camera, sfx };
+window.CW = { vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, fps: () => fps };

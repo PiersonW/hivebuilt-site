@@ -64,6 +64,21 @@ export class Sfx {
     this.sirF.connect(this.sirG); this.sirG.connect(this.master);
     this.sir.start(); this.sir2.start();
 
+    // backup beeper
+    const bo = ctx.createOscillator(); bo.type = 'square'; bo.frequency.value = 1100;
+    this.beepG = ctx.createGain(); this.beepG.gain.value = 0; bo.connect(this.beepG); this.beepG.connect(this.master); bo.start();
+    // helicopter rotor: brown noise, its volume pulsed by an oscillator at the blade rate
+    const rs = ctx.createBufferSource(); rs.buffer = this.brown; rs.loop = true;
+    const rf = ctx.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 380;
+    const am = ctx.createGain(); am.gain.value = 0.5;
+    this.rotorLfo = ctx.createOscillator(); this.rotorLfo.frequency.value = 15;
+    const lg2 = ctx.createGain(); lg2.gain.value = 0.5; this.rotorLfo.connect(lg2); lg2.connect(am.gain);
+    this.rotorG = ctx.createGain(); this.rotorG.gain.value = 0;
+    rs.connect(rf); rf.connect(am); am.connect(this.rotorG); this.rotorG.connect(this.master); rs.start(); this.rotorLfo.start();
+    this.whine = ctx.createOscillator(); this.whine.type = 'sine'; this.whine.frequency.value = 900;
+    this.whineG = ctx.createGain(); this.whineG.gain.value = 0; this.whine.connect(this.whineG); this.whineG.connect(this.master); this.whine.start();
+    this.flyWind = loop(this.white, 'bandpass', 700, 0.8);
+
     // horn voices (built on demand)
     this.hornNodes = null;
     this.tone = null;
@@ -76,15 +91,33 @@ export class Sfx {
     this.spec = spec; this.gear = 1;
     if (!this.ctx) return;
     const t = spec.engine.tone, T = this.ctx.currentTime;
-    const mix = { sport: [0.5, 0.25, 0.22], sedan: [0.45, 0.35, 0.1], truck: [0.4, 0.5, 0.08], diesel: [0.35, 0.6, 0.05] }[t];
+    const mix = { sport: [0.5, 0.25, 0.22], sedan: [0.45, 0.35, 0.1], truck: [0.4, 0.5, 0.08], diesel: [0.35, 0.6, 0.05], moto: [0.55, 0.2, 0.3] }[t];
     this.g1.gain.setTargetAtTime(mix[0], T, 0.05); this.g2.gain.setTargetAtTime(mix[1], T, 0.05); this.g3.gain.setTargetAtTime(mix[2], T, 0.05);
     this.tone = t;
   }
 
   /** Every frame. v: the vehicle you're driving or null (on foot). walk: walking speed 0..1. */
-  update(dt, v, { walk = 0, sirenFrom = null, sirenDist = 0 } = {}) {
+  update(dt, v, { walk = 0, sirenFrom = null, sirenDist = 0, heli = null, heliDist = 0, wind = 0 } = {}) {
     if (!this.live) return;
     const T = this.ctx.currentTime, k = 0.06;
+    // backup beeper on the big trucks: beep… beep… while reversing
+    const backing = v && v.spec.beeper && v.speed < -0.3;
+    this.beepT = backing ? (this.beepT || 0) + dt : 0;
+    this.beepG.gain.setTargetAtTime(backing && (this.beepT % 1) < 0.5 ? 0.12 : 0, T, 0.008);
+    // air brakes: a hiss when a heavy truck comes to a stop
+    if (v && v.spec.air) {
+      if (this.lastSpeed > 0.8 && Math.abs(v.speed) <= 0.8 && v.braking) this._burst(this.white, 'highpass', 3000, 0.6, 0.35, 0.9);
+      this.lastSpeed = Math.abs(v.speed);
+    }
+    // helicopter: the rotor's whop-whop (noise pulsed at the blade rate) and the turbine whine
+    const hk = heli ? (heli.on ? 1 : 0) / (1 + heliDist / 40) : 0;
+    this.rotorG.gain.setTargetAtTime(0.55 * hk * (heli ? heli.rpm : 0), T, 0.1);
+    this.rotorLfo.frequency.setTargetAtTime(4 + 13 * (heli ? heli.rpm : 0), T, 0.2);
+    this.whine.frequency.setTargetAtTime(400 + 700 * (heli ? heli.rpm : 0), T, 0.2);
+    this.whineG.gain.setTargetAtTime(0.05 * hk * (heli ? heli.rpm : 0), T, 0.1);
+    // wind rushing past the wingsuit / parachute
+    this.flyWind.g.gain.setTargetAtTime(Math.min(0.5, wind), T, 0.1);
+    this.flyWind.f.frequency.setTargetAtTime(300 + wind * 1200, T, 0.1);
     if (v) {
       const E = v.spec.engine, spd = Math.abs(v.speed), max = v.spec.max;
       // gears: each gear tops out a bit higher than the last
@@ -96,7 +129,7 @@ export class Sfx {
       rpm = Math.max(rpm, E.idle + v.throttle * (E.red - E.idle) * (spd < 3 ? 0.35 : 0.08));
       rpm = Math.min(rpm, E.red * 1.02);
       this.rpm += (rpm - this.rpm) * Math.min(1, dt * 10);
-      const f = (this.rpm / 60) * (E.cyl / 2) * (this.tone === 'diesel' ? 1 : 0.5);
+      const f = (this.rpm / 60) * (E.cyl / 2) * ({ diesel: 1, moto: 1.6 }[this.tone] || 0.5);
       this.o1.frequency.setTargetAtTime(f, T, 0.02);
       this.o2.frequency.setTargetAtTime(f / 2, T, 0.02);
       this.o3.frequency.setTargetAtTime(f * 2.01, T, 0.02);
@@ -131,7 +164,8 @@ export class Sfx {
         const ph = t % 5;
         f = ph < 2.6 ? 380 + 720 * Math.sin((ph / 2.6) * Math.PI / 2) : 1100 - 640 * ((ph - 2.6) / 2.4);
         if (mode === 3) f = 620 + 480 * (0.5 + 0.5 * Math.sin(t * 2 * Math.PI * 1.6));
-      } else if (mode === 2) f = 720 + 620 * (0.5 - 0.5 * Math.cos((t / 4.4) * Math.PI * 2));   // wail
+      } else if (mode === 3 && sirenFrom.spec.siren === 'ambulance') f = (t % 1.1) < 0.55 ? 960 : 770;   // hi-lo
+      else if (mode === 2) f = 720 + 620 * (0.5 - 0.5 * Math.cos((t / 4.4) * Math.PI * 2));   // wail
       else f = 720 + 620 * ((t * 3.2) % 1);                                                           // yelp
       this.sir.frequency.setTargetAtTime(f, T, 0.01);
       this.sir2.frequency.setTargetAtTime(f * 1.003, T, 0.01);
@@ -149,7 +183,7 @@ export class Sfx {
     if (!this.live) return;
     const ctx = this.ctx, T = ctx.currentTime;
     if (on && !this.hornNodes) {
-      const freqs = kind === 'air' ? [165, 208, 247] : kind === 'truck' ? [300, 378] : [415, 523];
+      const freqs = kind === 'air' ? [165, 208, 247] : kind === 'truck' ? [300, 378] : kind === 'moto' ? [560, 690] : [415, 523];
       const g = ctx.createGain(); g.gain.value = 0;
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'air' ? 1400 : 2200;
       const oscs = freqs.map((fr) => { const o = ctx.createOscillator(); o.type = kind === 'air' ? 'sawtooth' : 'square'; o.frequency.value = fr; o.connect(f); o.start(); return o; });
@@ -205,5 +239,15 @@ export class Sfx {
   }
 
   /** Short beep on the menu or when switching the siren. */
+  /** Hydraulic whine while the dump bed / ladder moves. */
+  hydraulic(on) {
+    if (!this.live) return;
+    if (!this.hyd) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 140; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; this.hyd = this.ctx.createGain(); this.hyd.gain.value = 0; o.connect(f); f.connect(this.hyd); this.hyd.connect(this.master); o.start(); }
+    this.hyd.gain.setTargetAtTime(on ? 0.12 : 0, this.ctx.currentTime, 0.08);
+  }
+
+  /** The parachute opening: a fabric whump. */
+  chute() { if (this.live) { this._burst(this.brown, 'lowpass', 500, 0.8, 0.8, 0.5); this._thump(90, 50, 0.5, 0.3); } }
+
   click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
 }
