@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { FIELDS } from './layout.js';
 import { addBox, addCircle } from './collide.js';
+import { buildSpeedway } from './speedway.js';
 import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js';
 
 export function buildCountry(group, R, { low }) {
@@ -20,12 +21,16 @@ export function buildCountry(group, R, { low }) {
   const tracks = new Geo();
   const red = new Geo(), white = new Geo(), dark = new Geo(), wood = new Geo();
   const bales = [];
-  const info = { farms: [], truckstop: null, heliport: null };
+  const info = { farms: [], truckstop: null, heliport: null, speedway: null };
 
   // the truck stop and heliport: north of town, beside the main road at x = 44
   const tsCell = FIELDS.find((f) => f.x0 > 40 && f.x0 < 60 && f.z1 < -570);
 
+  // the Speedway: the square south-east of town (see track.js)
+  const swCell = FIELDS.find((f) => f.x0 > 570 && f.z0 > 570);
+
   for (const f of FIELDS) {
+    if (f === swCell) { info.speedway = buildSpeedway(group); continue; }
     const w = f.x1 - f.x0, d = f.z1 - f.z0;
     const m = 8;
     if (Math.min(w, d) < 100) {

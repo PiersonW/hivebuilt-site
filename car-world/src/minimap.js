@@ -2,6 +2,7 @@
 // small one) with every place labelled. The roads and places are drawn once; vehicles and you are
 // drawn on top every frame.
 import { ROADS, BLOCKS, FIELDS, EDGE, DT } from './layout.js';
+import { CIRCUIT, TRACK_W, DRAG, SPEEDWAY, PADDOCK } from './track.js';
 
 const SIZE = 1400;                  // pixels for the whole map
 const K = SIZE / (2 * EDGE);        // pixels per metre
@@ -26,6 +27,14 @@ export class Minimap {
       if (r.axis === 'x') g.fillRect(px(r.from), px(r.c) - w / 2, (r.to - r.from) * K, w);
       else g.fillRect(px(r.c) - w / 2, px(r.from), w, (r.to - r.from) * K);
     }
+    // the Speedway: grass, the circuit, the drag strip, the paddock
+    g.fillStyle = '#6fa64a'; g.fillRect(px(SPEEDWAY.x0), px(SPEEDWAY.z0), (SPEEDWAY.x1 - SPEEDWAY.x0) * K, (SPEEDWAY.z1 - SPEEDWAY.z0) * K);
+    g.fillStyle = '#4a4d52';
+    g.fillRect(px(PADDOCK.x0), px(SPEEDWAY.z0), (PADDOCK.x1 - PADDOCK.x0) * K, (PADDOCK.z1 - SPEEDWAY.z0) * K);
+    g.fillRect(px(DRAG.x0 + 2), px(640), (DRAG.x1 - DRAG.x0 - 4) * K, (DRAG.end - 640) * K);
+    g.strokeStyle = '#3d4045'; g.lineWidth = TRACK_W * K; g.lineJoin = 'round';
+    g.beginPath(); CIRCUIT.forEach((p, i) => (i ? g.lineTo(px(p.x), px(p.z)) : g.moveTo(px(p.x), px(p.z)))); g.closePath(); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.stroke();
     g.strokeStyle = '#2f5a2a'; g.lineWidth = 6; g.strokeRect(3, 3, SIZE - 6, SIZE - 6);
     // place markers
     g.textAlign = 'center'; g.textBaseline = 'middle';

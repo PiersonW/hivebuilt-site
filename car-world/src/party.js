@@ -14,6 +14,8 @@ import { Person } from './person.js';
 export const PLAYER_COLORS = ['#e5383b', '#3a86ff', '#2ec4b6', '#ffbe0b', '#8338ec', '#fb5607', '#06d6a0', '#ff006e'];
 const SEND_EVERY = 1 / 12;
 const TAG_TIME = 180, COPS_TIME = 300, HEAD_START = 10, TAG_HEAD_START = 5, NO_TAG_BACK = 3;
+const RACE_TIME = 600, RACE_LIGHTS = 9, AFTER_WINNER = 45, DRAG_GREEN = 7, DRAG_HEAT_MAX = 16, DRAG_PAUSE = 5;
+const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
 function nameSprite() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -108,6 +110,8 @@ export class Party {
       this._gotGame(p);
     } else if (ev === 'touch' && this.isHost) {
       this._touch(p.by, p.to);
+    } else if ((ev === 'fin' || ev === 'drag') && this.isHost) {
+      this._result(ev, p);
     }
   }
 
@@ -224,6 +228,24 @@ export class Party {
     }
   }
   send(ev, p) { if (ev === 'touch' && this.isHost) this._touch(p.by, p.to); else this.net.send(ev, p); }
+  /** Races: tell the host my result ('fin': finished the race; 'drag': my drag run). */
+  report(ev, p) { if (this.isHost) this._result(ev, p); else this.net.send(ev, p); }
+
+  _result(ev, p) {
+    const g = this.game; if (!g || g.over) return;
+    if (ev === 'fin' && g.kind === 'race' && g.fin[p.id] == null) {
+      g.fin[p.id] = p.t;
+      const place = Object.keys(g.fin).length;
+      if (place === 1) g.left = Math.min(g.left, AFTER_WINNER);
+      g.msg = place === 1 ? `🏆 ${this.nameOf(p.id)} wins the race!` : `🏁 ${this.nameOf(p.id)} finished ${ord(place)}`;
+      g.seq++;
+      if (this.net.players.every((q) => g.fin[q.id] != null)) return this._finish();
+      this._sendGame(); this._gotGame(g, true);
+    } else if (ev === 'drag' && g.kind === 'drag' && !g.res[p.id]) {
+      g.res[p.id] = { rt: p.rt, et: p.et, mph: p.mph, red: p.red, tot: p.tot, heat: g.heat };
+      this._sendGame();
+    }
+  }
 
   _touching(me, r) {
     const mineC = me.circles || [{ x: me.x, z: me.z, r: 0.5 }];
@@ -239,7 +261,15 @@ export class Party {
     if (!kind) { this.game = null; this._sendGame(); return; }
     const ids = this.net.players.map((p) => p.id);
     const g = { gid: Math.random().toString(36).slice(2, 8), kind, seq: 1, left: kind === 'tag' ? TAG_TIME : COPS_TIME, roles: {}, caught: {}, itTime: {}, tags: {}, msg: '', over: null };
-    if (kind === 'tag') {
+    if (kind === 'race') {
+      Object.assign(g, { left: RACE_TIME, hold: RACE_LIGHTS, fin: {} });
+      g.msg = '🏁 Race! Everybody to the grid…';
+    } else if (kind === 'drag') {
+      const heats = [];
+      for (let k = 0; k < ids.length; k += 2) heats.push([ids[k], ids[k + 1] || null]);
+      Object.assign(g, { left: 9999, heats, heat: 0, hold: DRAG_GREEN, heatT: 0, wait: 0, res: {} });
+      g.msg = `🚦 Drag race! Heat 1: ${this._heatName(heats[0])}`;
+    } else if (kind === 'tag') {
       g.it = ids[Math.floor(Math.random() * ids.length)];
       g.hold = TAG_HEAD_START;
       for (const id of ids) { g.itTime[id] = 0; g.tags[id] = 0; }
@@ -256,11 +286,14 @@ export class Party {
     this._gotGame(g, true);
   }
 
+  _heatName(h) { return h[1] ? `${this.nameOf(h[0])} vs ${this.nameOf(h[1])}` : `${this.nameOf(h[0])} vs the computer`; }
+
   _hostTick(dt) {
     const g = this.game; if (!g) return;
     if (g.over) { g.overT -= dt; if (g.overT <= 0) { this.game = null; this._sendGame(); } else this._sendSoon(dt); return; }
     g.left = Math.max(0, g.left - dt);
     g.hold = Math.max(0, (g.hold || 0) - dt);
+    if (g.kind === 'drag') return this._dragTick(dt);
     if (g.kind === 'tag' && g.hold <= 0) g.itTime[g.it] = (g.itTime[g.it] || 0) + dt;
     if (g.noTagBackT !== undefined) { g.noTagBackT -= dt; if (g.noTagBackT <= 0) { g.noTagBack = null; delete g.noTagBackT; } }
     if (g.left <= 0) this._finish();
@@ -286,9 +319,46 @@ export class Party {
     this._sendGame(); this._gotGame(g, true);
   }
 
+  _dragTick(dt) {
+    const g = this.game, heat = g.heats[g.heat];
+    if (g.hold > 0) return this._sendSoon(dt);
+    if (g.wait > 0) {
+      g.wait -= dt;
+      if (g.wait <= 0) {
+        if (g.heat + 1 >= g.heats.length) return this._finish();
+        g.heat++; g.hold = DRAG_GREEN; g.heatT = 0;
+        g.msg = `🚦 Heat ${g.heat + 1}: ${this._heatName(g.heats[g.heat])}`; g.seq++;
+        this._sendGame(); this._gotGame(g, true);
+      } else this._sendSoon(dt);
+      return;
+    }
+    g.heatT += dt;
+    const inHeat = heat.filter(Boolean).filter((id) => this.net.players.some((p) => p.id === id));
+    if (inHeat.every((id) => g.res[id]) || g.heatT > DRAG_HEAT_MAX) {
+      const rs = inHeat.map((id) => ({ id, r: g.res[id] })).filter((x) => x.r);
+      const score = (x) => (x.r.red ? 1000 : 0) + x.r.tot;
+      rs.sort((a, b) => score(a) - score(b));
+      g.msg = rs.length ? (rs.length > 1 && rs[0].r.red ? 'Both red lights!' : `🏆 ${this.nameOf(rs[0].id)} wins the heat! ${rs[0].r.et.toFixed(2)} s · ${Math.round(rs[0].r.mph)} mph`) : 'Nobody ran!';
+      g.wait = DRAG_PAUSE; g.seq++;
+      this._sendGame(); this._gotGame(g, true);
+      return;
+    }
+    this._sendSoon(dt);
+  }
+
   _finish() {
     const g = this.game;
-    if (g.kind === 'tag') {
+    if (g.kind === 'race') {
+      const ids = this.net.players.map((p) => p.id);
+      ids.sort((a, b) => (g.fin[a] ?? 1e9) - (g.fin[b] ?? 1e9));
+      const t = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+      g.over = { title: g.fin[ids[0]] != null ? `🏆 ${this.nameOf(ids[0])} wins the race!` : 'Race over', lines: ids.map((id, k) => `${ord(k + 1)} ${this.nameOf(id)} ${g.fin[id] != null ? t(g.fin[id]) : '(still racing)'}`) };
+    } else if (g.kind === 'drag') {
+      // ranked by time from green to the finish line (reaction + ET); red lights at the bottom
+      const ids = Object.keys(g.res);
+      ids.sort((a, b) => (g.res[a].red - g.res[b].red) || g.res[a].tot - g.res[b].tot);
+      g.over = ids.length && !g.res[ids[0]].red ? { title: `🏆 ${this.nameOf(ids[0])} wins the drag race!`, lines: ids.map((id) => `${this.nameOf(id)} ${g.res[id].red ? '🔴 red light' : `${g.res[id].tot.toFixed(2)} s · ${Math.round(g.res[id].mph)} mph`}`) } : { title: 'Drag race over', lines: ['Red lights all round!'] };
+    } else if (g.kind === 'tag') {
       const ids = Object.keys(g.itTime);
       ids.sort((a, b) => g.itTime[a] - g.itTime[b]);
       g.over = { title: `🏆 ${this.nameOf(ids[0])} wins!`, lines: ids.map((id) => `${this.nameOf(id)}: IT for ${Math.round(g.itTime[id])} s`) };
@@ -306,17 +376,17 @@ export class Party {
     if (g.kind === 'tag') {
       for (const id of ids) if (g.itTime[id] === undefined) { g.itTime[id] = 0; g.tags[id] = 0; }
       if (!ids.includes(g.it)) { g.it = ids[Math.floor(Math.random() * ids.length)]; g.msg = `${this.nameOf(g.it)} is IT now!`; g.seq++; }
-    } else {
+    } else if (g.kind === 'cops') {
       for (const id of ids) if (!g.roles[id]) g.roles[id] = 'cop';      // late joiners help the cops
       for (const id of Object.keys(g.roles)) if (!ids.includes(id)) delete g.roles[id];
       if (!Object.values(g.roles).includes('cop') && ids.length) g.roles[ids[0]] = 'cop';
-    }
+    } else if (g.kind === 'race' && ids.length && ids.every((id) => g.fin[id] != null)) return this._finish();
     this._sendGame();
   }
 
   // ---------------- the game (everyone)
   _gotGame(p, mine = false) {
-    if (p.none) { if (this.game) this.hooks.flash?.('Free drive'); this.game = null; this.lastGid = null; return; }
+    if (p.none) { if (this.game) this.hooks.flash?.('Free drive'); this.game = null; this.lastGid = null; this.hooks.onGame?.(null); return; }
     if (!mine && this.isHost && this.game) return;        // (the host's own copy is the real one)
     const fresh = p.gid !== this.lastGid, msgNew = fresh || p.seq !== this.lastSeq;
     const wasCaught = this.game && this.game.caught && this.game.caught[this.id];
@@ -328,6 +398,7 @@ export class Party {
     }
     if (msgNew && p.msg) this.hooks.flash?.(p.msg);
     if (p.kind === 'cops' && p.caught[this.id] && !wasCaught) this.hooks.onCaught?.();
+    this.hooks.onGame?.(this.game);
   }
 
   /** For the HUD: a line about the game and the scoreboard. */
@@ -335,8 +406,12 @@ export class Party {
     const g = this.game; if (!g) return null;
     const t = Math.ceil(g.left), clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     if (g.over) return { title: g.over.title, sub: g.over.lines.join(' · '), over: true };
+    if (g.kind === 'race') return { title: g.msg || '🏁 Race on!', sub: `${Object.keys(g.fin).length} finished · ${clock} left` };
+    if (g.kind === 'drag') {
+      const h = g.heats[g.heat] || [];
+      return { title: `🚦 Heat ${g.heat + 1} of ${g.heats.length}: ${this._heatName(h)}`, sub: g.hold > 0 ? `Green in ${Math.ceil(g.hold)}…` : g.msg };
+    }
     if (g.kind === 'tag') {
-      const me = g.it === this.id;
       return { title: (g.hold > 0 ? `Run! IT starts in ${Math.ceil(g.hold)}` : me ? '🏷️ You\'re IT! Bump into someone!' : `🏷️ ${this.nameOf(g.it)} is IT!`) + ` · ${clock}`, me, sub: 'Least time as IT wins' };
     }
     const role = g.roles[this.id];

@@ -251,4 +251,13 @@ export class Sfx {
   chute() { if (this.live) { this._burst(this.brown, 'lowpass', 500, 0.8, 0.8, 0.5); this._thump(90, 50, 0.5, 0.3); } }
 
   click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
+  /** A start-light beep (race lights, the drag strip's tree). */
+  beep(f = 660, dur = 0.22) {
+    if (!this.live) return;
+    const ctx = this.ctx, T = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(0.1, T + 0.01);
+    g.gain.setValueAtTime(0.1, T + dur - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, T + dur);
+    o.connect(g); g.connect(this.master); o.start(T); o.stop(T + dur + 0.02);
+  }
 }

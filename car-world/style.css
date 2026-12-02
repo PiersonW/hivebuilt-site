@@ -56,6 +56,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #banner-title { font-size: 20px; font-weight: 900; }
 #banner-sub { font-size: 13px; opacity: .85; margin-top: 2px; }
 #roster { position: absolute; top: 96px; right: 16px; background: rgba(10,18,30,.6); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700; line-height: 1.7; min-width: 130px; }
+#lights { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: #111; border: 3px solid #333; border-radius: 16px; padding: 10px 14px; pointer-events: none; }
+#lights .row { display: flex; gap: 12px; align-items: center; }
+#lights .lamp { width: 44px; height: 44px; border-radius: 50%; background: #2a1414; box-shadow: inset 0 0 8px #000; }
+#lights .lamp.small { width: 22px; height: 22px; background: #2a2716; }
+#lights .lamp.red { background: #ff2020; box-shadow: 0 0 22px #ff2020; }
+#lights .lamp.amber { background: #ffa000; box-shadow: 0 0 22px #ffa000; }
+#lights .lamp.go { background: #22ff44; box-shadow: 0 0 22px #22ff44; }
+#lights .lamp.stage { background: #fff2b0; box-shadow: 0 0 12px #fff2b0; }
+@media (max-width: 600px) { #lights .lamp { width: 30px; height: 30px; } #lights .row { gap: 8px; } }
 #roster .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 #party { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #party .panel { background: #14202f; border: 2px solid rgba(255,255,255,.25); border-radius: 18px; padding: 20px 22px; width: min(440px, 100%); max-height: 90vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.5); }

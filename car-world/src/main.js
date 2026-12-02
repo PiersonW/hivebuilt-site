@@ -13,6 +13,8 @@ import { Sfx } from './sfx.js';
 import { Minimap } from './minimap.js';
 import { fromPlaza, plazaHomeUrl, plazaPlayer } from './avatarworld.js';
 import { Party } from './party.js';
+import { Racing } from './race.js';
+import { GRID, DRAG, PADS, START } from './track.js';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -81,6 +83,8 @@ for (const t of city.construction.trucks) add('dump', t);
 for (const s of city.truckstop.semis) add('semi', s, s === city.truckstop.semis[0] ? 0x1d4e89 : 0xc1121f);
 city.farms.forEach((f, i) => { add('tractor', f.tractor, i % 3 === 2 ? 0xc1121f : undefined); if (i % 2 === 0) add('pickup', f.pickup, [0x8c2f39, 0x5c6b73, 0xb08d57][i % 3]); });
 for (const p of city.parked) add(p.type, p, p.type === 'van' ? [0xf4f5f7, 0x3a86ff, 0x6c757d][Math.floor(Math.abs(p.x) % 3)] : [0x22252a, 0x8d99ae, 0x7f1d1d, 0x2d6a4f][Math.floor(Math.abs(p.z) % 4)]);
+// the Speedway's race cars, lined up on the pit apron (friends race in these)
+const raceCars = [0xe5383b, 0x3a86ff, 0xffbe0b, 0x2ec4b6, 0x8338ec, 0xfb5607, 0x06d6a0, 0xff006e].map((c, k) => add('sports', { x: 772 + k * 19, z: 622.5, facing: Math.PI / 2 }, c));
 const helis = [new Helicopter(scene, city.hospital.pad, 0), new Helicopter(scene, city.heliport.pad, 0)];
 
 const person = new Person(scene);
@@ -100,14 +104,25 @@ const places = [
   { x: city.construction.x, z: city.construction.z, color: '#ff7f11', icon: 'C', label: 'Construction' },
   { x: city.truckstop.x, z: city.truckstop.z, color: '#1d4e89', icon: 'T', label: 'Truck Stop' },
   { x: city.heliport.pad.x, z: city.heliport.pad.z, color: '#ff8a1f', icon: 'H', label: 'Heliport' },
+  { x: START.x, z: START.z + 30, color: '#111111', icon: '🏁', label: 'Speedway' },
+  { x: DRAG.lanes[0] + 7, z: DRAG.start + 100, color: '#ffbe0b', icon: 'D', label: 'Drag Strip' },
   ...city.farms.map((f) => ({ x: f.x, z: f.z, color: '#a8322a', icon: '', label: '' })),
 ];
 const map = new Minimap(places);
+const racing = new Racing({ scene, sw: city.speedway, hooks: {
+  flash: (t, d) => flash(t, d),
+  beep: (f, d) => sfx.beep(f, d),
+  board: (lines) => city.speedway.board(lines),
+} });
+racing.onFinish = (t) => { if (party.game?.kind === 'race') party.report('fin', { id: party.id, t }); };
+racing.onDrag = (r) => { if (party.game?.kind === 'drag') party.report('drag', { id: party.id, ...r }); };
+let all = vehicles;          // the shared vehicles and any computer racers
 const party = new Party({ scene, vehicles, helis, hooks: {
   flash: (t) => flash(t, 3.5),
   onGameStart: (g, role, idx) => gameStart(g, role, idx),
   onCaught: () => caught(),
   onKicked: () => { if (P.mode === 'drive') { forceOut(); flash('Your friend got in first!'); } },
+  onGame: (g) => partyRace(g),
 } });
 
 // ---------- you: on foot, driving, flying the helicopter, or in the wingsuit
@@ -192,6 +207,7 @@ function leaveHeli() {
 
 /** R: back on the nearest road (driving), or down on the street (on foot, e.g. stuck on a roof). */
 function reset() {
+  if (P.mode === 'drive' && racing.reset(P.vehicle)) { P.camYaw = P.vehicle.heading; return; }
   if (P.mode === 'drive') { const r = nearestRoad(P.vehicle.pos.x, P.vehicle.pos.z, P.vehicle.heading); P.vehicle.resetTo(r.x, r.z, r.heading); P.camYaw = r.heading; }
   else if (P.mode === 'foot') {
     const r = nearestRoad(person.pos.x, person.pos.z, person.facing);
@@ -212,6 +228,7 @@ function forceOut() {
 }
 function gameStart(g, role, idx) {
   const order = party.players.findIndex((p) => p.id === party.id);
+  if (g.kind === 'race' || g.kind === 'drag') { racing.end(true); partyRace(g); return; }
   forceOut();
   if (g.kind === 'cops' && role === 'cop') {
     // into a police car at the station
@@ -223,6 +240,37 @@ function gameStart(g, role, idx) {
     const L = city.lot.start;
     person.place(L.x + (order - 3) * 2.5, L.z, L.facing);
     P.camYaw = L.facing;
+  }
+}
+/** Party races: put me on the grid / in my drag lane, and keep the countdown in step with the host's. */
+let myHeat = null, myRace = null;
+function partyRace(g) {
+  if (!g || g.none || g.over) { if (racing.run?.party) racing.end(true); return; }
+  const order = Math.max(0, party.players.findIndex((p) => p.id === party.id));
+  const car = raceCars[order % raceCars.length];
+  if (g.kind === 'race') {
+    if (myRace === g.gid) { if (racing.run?.gid === g.gid) racing.syncCountdown(g.hold || 0); return; }
+    myRace = g.gid;
+    forceOut(); car.wake(); enter(car);
+    racing.startCircuit(car, { party: true, slot: order % GRID.length, others: () => [...party.remotes.values()].filter((r) => r.cur && typeof r.cur.rp === 'number').map((r) => ({ prog: r.cur.rp, fin: party.game?.fin?.[r.id] ?? null })) });
+    racing.run.gid = g.gid;
+    racing.syncCountdown(g.hold || 0);
+    P.camYaw = car.heading;
+  } else if (g.kind === 'drag') {
+    const heat = g.heats[g.heat], key = g.gid + ':' + g.heat;
+    if (!heat) return;
+    const lane = heat.indexOf(party.id);
+    if (myHeat === key) { if (lane >= 0 && racing.run?.kind === 'drag') racing.syncGreen(g.hold || 0); return; }
+    myHeat = key;
+    if (lane >= 0) {
+      forceOut(); car.wake(); enter(car);
+      racing.startDrag(car, { party: true, lane, greenIn: g.hold || 0, vsAI: !heat[1 - lane] });
+      P.camYaw = 0;
+    } else {
+      // not racing this time: watch from the grandstand
+      racing.end(true); forceOut();
+      person.place(DRAG.x1 + 4, DRAG.start + 60 + order * 3, -Math.PI / 2); P.camYaw = Math.PI * 0.75;
+    }
   }
 }
 function caught() {
@@ -251,7 +299,7 @@ function renderParty() {
     const host = party.isHost, g = party.game;
     partyBody.innerHTML = `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
       <div class="plist">${party.players.map((p, i) => `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${i === 0 ? '⭐ ' : ''}${esc(p.name)}${p.id === party.id ? ' (you)' : ''}</div>`).join('')}</div>
-      ${host ? `<button id="p-tag" class="game">🏷️ Play Tag</button><button id="p-cops" class="game">🚓 Play Cops &amp; Robbers</button>${g ? '<button id="p-free">🚗 Stop the game (free drive)</button>' : ''}`
+      ${host ? `<button id="p-tag" class="game">🏷️ Play Tag</button><button id="p-cops" class="game">🚓 Play Cops &amp; Robbers</button><button id="p-race" class="game">🏁 Race (3 laps)</button><button id="p-drag" class="game">🚦 Drag race</button>${g ? '<button id="p-free">🚗 Stop the game (free drive)</button>' : ''}`
         : `<div class="or">${g ? 'Game on!' : `Waiting for ${esc(party.players[0]?.name || 'the host')} to pick a game…`}</div>`}
       <button id="p-leave">Leave party</button><button id="p-close">Close</button>`;
   }
@@ -262,7 +310,9 @@ function renderParty() {
   on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => party.join(c, nameNow())); });
   on('p-tag', () => { party.startGame('tag'); closeParty(); });
   on('p-cops', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players'; return; } party.startGame('cops'); closeParty(); });
-  on('p-free', () => { party.startGame(null); renderParty(); });
+  on('p-race', () => { party.startGame('race'); closeParty(); });
+  on('p-drag', () => { party.startGame('drag'); closeParty(); });
+  on('p-free', () => { party.startGame(null); racing.end(true); renderParty(); });
   on('p-leave', () => busy(() => party.leave()));
   on('p-close', closeParty);
 }
@@ -288,6 +338,7 @@ function snapshot() {
   else Object.assign(me, { x: person.pos.x, y: person.pos.y, z: person.pos.z, hd: person.facing, sp: person.speed });
   for (const k of ['x', 'y', 'z']) me[k] = +me[k].toFixed(2);
   me.hd = +me.hd.toFixed(3); me.sp = +(me.sp || 0).toFixed(2);
+  if (racing.progress != null) me.rp = +racing.progress.toFixed(1);
   return me;
 }
 
@@ -309,6 +360,7 @@ function frame() {
   // games: the cops (or whoever is IT) wait while the others get a head start
   const G = party.game;
   if (G && !G.over && (G.hold || 0) > 0 && (G.kind === 'cops' ? G.roles[party.id] === 'cop' : G.it === party.id)) { s.throttle = s.climb = 0; s.moveX = s.moveY = 0; s.use = false; }
+  if (racing.hold) { s.throttle = 0; s.use = false; }
   let v = P.vehicle;
 
   if (started) {
@@ -329,16 +381,26 @@ function frame() {
     if (moving !== actMoving) { actMoving = moving; sfx.hydraulic(moving); }
   }
 
+  // ---- the Speedway: pads, races, lap timing
+  if (P.mode === 'drive' && started) {
+    const pad = racing.padAt(v);
+    if (pad && party.game) { flash('Not during a party game'); racing.padCool = 3; }
+    else if (pad === 'race') { racing.startCircuit(v); P.camYaw = v.heading; }
+    else if (pad === 'drag') { racing.startDrag(v); P.camYaw = 0; }
+  }
+  racing.update(dt, P.mode === 'drive' ? P.vehicle : null);
+  if (racing.ais.length ? all.length !== vehicles.length + racing.ais.length || all[vehicles.length] !== racing.ais[0] : all !== vehicles) all = racing.ais.length ? vehicles.concat(racing.ais) : vehicles;
+
   // ---- vehicles: physics in small steps so fast ones don't pass through poles
   const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
   for (let k = 0; k < steps; k++) {
-    for (const veh of vehicles) {
-      if (!veh.remote) veh.update(h, veh === P.vehicle && started ? s : null);
+    for (const veh of all) {
+      if (!veh.remote) veh.update(h, veh === P.vehicle && started ? s : veh.ai ? veh.ai.ctl : null);
       collideStatic(veh);
     }
-    collideVehicles(vehicles);
+    collideVehicles(all);
   }
-  for (const veh of vehicles) {
+  for (const veh of all) {
     // far away and parked: skip drawing it
     const d = Math.hypot(veh.pos.x - camera.position.x, veh.pos.z - camera.position.z);
     veh.group.visible = d < (LOW ? 220 : 340) || !!veh.remote;
@@ -413,16 +475,41 @@ function frame() {
   const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
   me.heading = yaw;   // the map turns with the camera
   const friends = [...party.remotes.values()].filter((r) => r.cur).map((r) => ({ x: r.pos.x, z: r.pos.z, color: party.colorOf(r.id), it: party.game?.kind === 'tag' && party.game.it === r.id }));
-  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, vehicles, helis, friends);
+  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, all, helis, friends);
 
   hud(dt, s);
   renderer.render(scene, camera);
 }
 
-const bannerEl = $('banner'), rosterEl = $('roster');
+const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights');
+let lightsKey = '';
+/** The race start lights at the top of the screen (five reds, or the drag strip's tree). */
+function lightsHud() {
+  const L = racing.view;
+  const R = racing.run;
+  const k = (L ? JSON.stringify(L) : '') + (R && R.kind === 'drag' ? R.cars.map((c) => `${c.pre}${c.staged}${c.red}`).join() + R.ambers + R.green : '');
+  if (k === lightsKey) return;
+  lightsKey = k;
+  lightsEl.classList.toggle('hidden', !L);
+  if (!L && !R && lightsKey === '') { /* fall through once to switch the 3D lights off */ }
+  // the 3D lights too
+  const sw = city.speedway;
+  sw.lights.forEach((m, i) => { m.emissiveIntensity = L && L.kind === 'f1' && i < L.on ? 4 : 0; });
+  const run = racing.run;
+  sw.tree.forEach((t, lane) => {
+    const c = run && run.kind === 'drag' ? run.cars.find((x) => x.lane === lane) : null;
+    const on = (m, b) => { m.emissiveIntensity = b ? 4 : 0; };
+    on(t.pre, c && c.pre); on(t.stage, c && c.staged);
+    t.amber.forEach((m, a) => on(m, run && run.kind === 'drag' && !run.green && a < run.ambers));
+    on(t.green, c && run.green && !c.red); on(t.red, c && c.red);
+  });
+  if (!L) return;
+  if (L.kind === 'f1') lightsEl.innerHTML = `<div class="row">${[0, 1, 2, 3, 4].map((i) => `<span class="lamp ${L.go ? 'go' : i < L.on ? 'red' : ''}"></span>`).join('')}</div>`;
+  else lightsEl.innerHTML = `<div class="row tree"><span class="lamp small ${L.staged ? 'stage' : ''}"></span>${[0, 1, 2].map((i) => `<span class="lamp ${i < L.ambers ? 'amber' : ''}"></span>`).join('')}<span class="lamp ${L.green ? 'go' : ''}"></span><span class="lamp ${L.red ? 'red' : ''}"></span></div>`;
+}
 function hud(dt) {
   const v = P.vehicle;
-  const st = party.status();
+  const st = (party.game && !party.game.over && racing.active) || !party.status() ? racing.status(v) : party.status();
   bannerEl.classList.toggle('hidden', !st);
   if (st) {
     $('banner-title').textContent = st.title; $('banner-sub').textContent = st.sub || '';
@@ -438,6 +525,7 @@ function hud(dt) {
       return `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${esc(p.name)}${extra}</div>`;
     }).join('');
   }
+  lightsHud();
   ui.siren.classList.toggle('hidden', !(v && v.spec.siren));
   ui.act.classList.toggle('hidden', !(v && v.spec.action));
   const alt = (y) => Math.max(0, Math.round(y * 3.28084));
@@ -475,4 +563,4 @@ function hud(dt) {
 frame();
 
 // for testing from the console
-window.CW = { vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };
+window.CW = { input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };
