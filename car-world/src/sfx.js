@@ -121,7 +121,7 @@ export class Sfx {
     if (v) {
       const E = v.spec.engine, spd = Math.abs(v.speed), max = v.spec.max;
       // gears: each gear tops out a bit higher than the last
-      const top = (g) => max * Math.pow(g / E.gears, 0.8);
+      const top = (g) => max * Math.pow(Math.max(1, g) / E.gears, 0.8);   // (gear 0 = reverse: use first's range)
       let rpm = (spd / top(this.gear)) * E.red;
       if (rpm > E.red * 0.94 && this.gear < E.gears && v.throttle > 0) { this.gear++; rpm = (spd / top(this.gear)) * E.red; }
       while (this.gear > 1 && (spd / top(this.gear - 1)) * E.red < E.red * 0.72) { this.gear--; rpm = (spd / top(this.gear)) * E.red; }
@@ -129,6 +129,7 @@ export class Sfx {
       rpm = Math.max(rpm, E.idle + v.throttle * (E.red - E.idle) * (spd < 3 ? 0.35 : 0.08));
       rpm = Math.min(rpm, E.red * 1.02);
       this.rpm += (rpm - this.rpm) * Math.min(1, dt * 10);
+      if (!Number.isFinite(this.rpm)) this.rpm = E.idle;
       const f = (this.rpm / 60) * (E.cyl / 2) * ({ diesel: 1, moto: 1.6 }[this.tone] || 0.5);
       this.o1.frequency.setTargetAtTime(f, T, 0.02);
       this.o2.frequency.setTargetAtTime(f / 2, T, 0.02);

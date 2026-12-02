@@ -309,7 +309,7 @@ function frame() {
   // games: the cops (or whoever is IT) wait while the others get a head start
   const G = party.game;
   if (G && !G.over && (G.hold || 0) > 0 && (G.kind === 'cops' ? G.roles[party.id] === 'cop' : G.it === party.id)) { s.throttle = s.climb = 0; s.moveX = s.moveY = 0; s.use = false; }
-  const v = P.vehicle;
+  let v = P.vehicle;
 
   if (started) {
     if (s.map) map.toggle();
@@ -322,6 +322,7 @@ function frame() {
     if (v && s.action && v.spec.action) { v.action = !v.action; }
     if (s.reset) reset();
     if (s.camera) P.far = !P.far;
+    v = P.vehicle;      // (may have just got in or out)
     const wantHorn = !!(v && s.horn);
     if (wantHorn !== hornOn) { hornOn = wantHorn; sfx.horn(hornOn, v ? v.spec.horn : 'car'); }
     const moving = v && Math.abs(v.actionT - (v.action ? 1 : 0)) > 0.03 && v.spec.action && v.type !== 'bus';
