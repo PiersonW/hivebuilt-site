@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Car World – Prototype</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="veh-tag"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="speedo" class="hidden"><span id="spd">0</span><small>MPH</small><div id="gear"></div></div>
+  <div id="help"></div>
+  <a id="home" class="hidden" href="#">← Plaza</a>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="t-gas" class="tb big">GAS</button>
+  <button id="t-brake" class="tb big">BRAKE</button>
+  <button id="t-use" class="tb">IN / OUT</button>
+  <button id="t-siren" class="tb">🚨</button>
+  <button id="t-horn" class="tb">📯</button>
+</div>
+
+<div id="start">
+  <div class="logo">CAR WORLD</div>
+  <div class="sub">Drive around the city. Hop out and take a different car.</div>
+  <button id="go">Start driving</button>
+  <div class="keys">
+    <b>Drive:</b> ↑ gas · ↓ brake / reverse · ← → steer · Space skid<br>
+    <b>E</b> hop in / out · <b>Q</b> lights &amp; siren · <b>H</b> horn · <b>C</b> camera · <b>R</b> back on the road<br>
+    <b>Xbox:</b> RT gas · LT brake · stick steers · Y in / out · X siren · LB horn · B skid
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

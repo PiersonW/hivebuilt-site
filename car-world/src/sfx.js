@@ -1,0 +1,209 @@
+// Sound effects, all made live with WebAudio (no audio files), like the Snow Game: engines that rev
+// through the gears (a high V8 for the sports car, a rumbly diesel for the fire truck), tire squeal,
+// road and wind noise, the police siren (wail and yelp), the fire truck's mechanical siren and air
+// horn, car horns, crashes and doors. Starts after your first click / key / button press.
+
+export class Sfx {
+  constructor() { this.ctx = null; this.volume = 0.8; this.gear = 1; this.rpm = 0; this.sirenT = 0; }
+
+  start() {
+    if (!this.ctx) this._init();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.2);
+  }
+
+  _init() {
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.master = ctx.createGain(); this.master.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    this.master.connect(comp); comp.connect(ctx.destination);
+    const n = ctx.sampleRate * 4;
+    this.white = ctx.createBuffer(1, n, ctx.sampleRate); this.brown = ctx.createBuffer(1, n, ctx.sampleRate);
+    const w = this.white.getChannelData(0), b = this.brown.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) { w[i] = Math.random() * 2 - 1; last = (last + 0.02 * w[i]) / 1.02; b[i] = last * 3.5; }
+    const loop = (buf, type, f, q) => {
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+      const g = ctx.createGain(); g.gain.value = 0;
+      s.connect(fl); fl.connect(g); g.connect(this.master); s.start(0, Math.random() * 2);
+      return { g, f: fl };
+    };
+    this.squeal = loop(this.white, 'bandpass', 1800, 7);
+    this.road = loop(this.brown, 'lowpass', 260, 0.7);
+    this.wind = loop(this.white, 'bandpass', 600, 0.4);
+    this.rattle = loop(this.brown, 'bandpass', 140, 2);    // diesel clatter
+    this.steps = loop(this.white, 'bandpass', 900, 1.5);   // footsteps (pulsed)
+
+    // engine: saw + square an octave down + a buzzy upper saw, through a lowpass that opens with throttle
+    this.eng = ctx.createGain(); this.eng.gain.value = 0;
+    this.engF = ctx.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.Q.value = 2.5;
+    const shaper = ctx.createWaveShaper(); const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.5); }
+    shaper.curve = curve;
+    this.o1 = ctx.createOscillator(); this.o1.type = 'sawtooth';
+    this.o2 = ctx.createOscillator(); this.o2.type = 'square';
+    this.o3 = ctx.createOscillator(); this.o3.type = 'sawtooth';
+    this.g1 = ctx.createGain(); this.g2 = ctx.createGain(); this.g3 = ctx.createGain();
+    this.g1.gain.value = 0.5; this.g2.gain.value = 0.35; this.g3.gain.value = 0.12;
+    this.o1.connect(this.g1); this.o2.connect(this.g2); this.o3.connect(this.g3);
+    for (const g of [this.g1, this.g2, this.g3]) g.connect(shaper);
+    shaper.connect(this.engF); this.engF.connect(this.eng); this.eng.connect(this.master);
+    // a little wobble (cylinders not quite even)
+    this.lfo = ctx.createOscillator(); this.lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 0.12;
+    this.lfo.connect(lg); lg.connect(this.eng.gain);
+    for (const o of [this.o1, this.o2, this.o3, this.lfo]) o.start();
+
+    // siren voice
+    this.sir = ctx.createOscillator(); this.sir.type = 'triangle';
+    this.sir2 = ctx.createOscillator(); this.sir2.type = 'sawtooth';
+    this.sirF = ctx.createBiquadFilter(); this.sirF.type = 'lowpass'; this.sirF.frequency.value = 3200;
+    this.sirG = ctx.createGain(); this.sirG.gain.value = 0;
+    this.sir2G = ctx.createGain(); this.sir2G.gain.value = 0;
+    this.sir.connect(this.sirF); this.sir2.connect(this.sir2G); this.sir2G.connect(this.sirF);
+    this.sirF.connect(this.sirG); this.sirG.connect(this.master);
+    this.sir.start(); this.sir2.start();
+
+    // horn voices (built on demand)
+    this.hornNodes = null;
+    this.tone = null;
+  }
+
+  get live() { return this.ctx && this.ctx.state === 'running'; }
+
+  /** Engine tone for this vehicle type. */
+  setEngine(spec) {
+    this.spec = spec; this.gear = 1;
+    if (!this.ctx) return;
+    const t = spec.engine.tone, T = this.ctx.currentTime;
+    const mix = { sport: [0.5, 0.25, 0.22], sedan: [0.45, 0.35, 0.1], truck: [0.4, 0.5, 0.08], diesel: [0.35, 0.6, 0.05] }[t];
+    this.g1.gain.setTargetAtTime(mix[0], T, 0.05); this.g2.gain.setTargetAtTime(mix[1], T, 0.05); this.g3.gain.setTargetAtTime(mix[2], T, 0.05);
+    this.tone = t;
+  }
+
+  /** Every frame. v: the vehicle you're driving or null (on foot). walk: walking speed 0..1. */
+  update(dt, v, { walk = 0, sirenFrom = null, sirenDist = 0 } = {}) {
+    if (!this.live) return;
+    const T = this.ctx.currentTime, k = 0.06;
+    if (v) {
+      const E = v.spec.engine, spd = Math.abs(v.speed), max = v.spec.max;
+      // gears: each gear tops out a bit higher than the last
+      const top = (g) => max * Math.pow(g / E.gears, 0.8);
+      let rpm = (spd / top(this.gear)) * E.red;
+      if (rpm > E.red * 0.94 && this.gear < E.gears && v.throttle > 0) { this.gear++; rpm = (spd / top(this.gear)) * E.red; }
+      while (this.gear > 1 && (spd / top(this.gear - 1)) * E.red < E.red * 0.72) { this.gear--; rpm = (spd / top(this.gear)) * E.red; }
+      if (v.speed < -0.2) this.gear = 0;
+      rpm = Math.max(rpm, E.idle + v.throttle * (E.red - E.idle) * (spd < 3 ? 0.35 : 0.08));
+      rpm = Math.min(rpm, E.red * 1.02);
+      this.rpm += (rpm - this.rpm) * Math.min(1, dt * 10);
+      const f = (this.rpm / 60) * (E.cyl / 2) * (this.tone === 'diesel' ? 1 : 0.5);
+      this.o1.frequency.setTargetAtTime(f, T, 0.02);
+      this.o2.frequency.setTargetAtTime(f / 2, T, 0.02);
+      this.o3.frequency.setTargetAtTime(f * 2.01, T, 0.02);
+      this.lfo.frequency.setTargetAtTime(Math.max(4, f / 4), T, 0.05);
+      const load = 0.35 + 0.65 * v.throttle;
+      this.engF.frequency.setTargetAtTime(f * (2.5 + 5 * v.throttle) + 200, T, 0.04);
+      this.eng.gain.setTargetAtTime((this.tone === 'diesel' ? 0.36 : 0.3) * load, T, k);
+      this.rattle.g.gain.setTargetAtTime(this.tone === 'diesel' ? 0.25 + 0.35 * v.throttle : 0, T, k);
+      this.rattle.f.frequency.setTargetAtTime(Math.max(60, f * 1.5), T, k);
+      this.squeal.g.gain.setTargetAtTime(Math.min(0.35, Math.max(0, v.slip - 2.2) * 0.05) * (spd > 3 ? 1 : 0), T, 0.03);
+      this.squeal.f.frequency.setTargetAtTime(1500 + Math.min(800, v.slip * 40), T, 0.05);
+      this.road.g.gain.setTargetAtTime(Math.min(0.5, spd * 0.012), T, k);
+      this.wind.g.gain.setTargetAtTime(Math.min(0.25, Math.max(0, spd - 12) * 0.006), T, k);
+    } else {
+      this.rpm = 0;
+      this.eng.gain.setTargetAtTime(0, T, 0.25);
+      for (const c of [this.rattle, this.squeal, this.road, this.wind]) c.g.gain.setTargetAtTime(0, T, 0.1);
+    }
+    // footsteps: noise ticked in time with the stride
+    this.stepT = (this.stepT || 0) + dt * (1.8 + walk * 1.6);
+    const tick = walk > 0.05 && (this.stepT % 1) < 0.12 ? 0.18 * Math.min(1, walk + 0.3) : 0;
+    this.steps.g.gain.setTargetAtTime(tick, T, 0.01);
+
+    // siren from the nearest vehicle that has it on
+    const mode = sirenFrom ? sirenFrom.siren : 0;
+    if (mode >= 2) {
+      this.sirenT += dt;
+      const t = this.sirenT, fire = sirenFrom.spec.siren === 'fire';
+      let f;
+      if (fire) {
+        // mechanical siren: winds up, then slowly winds down
+        const ph = t % 5;
+        f = ph < 2.6 ? 380 + 720 * Math.sin((ph / 2.6) * Math.PI / 2) : 1100 - 640 * ((ph - 2.6) / 2.4);
+        if (mode === 3) f = 620 + 480 * (0.5 + 0.5 * Math.sin(t * 2 * Math.PI * 1.6));
+      } else if (mode === 2) f = 720 + 620 * (0.5 - 0.5 * Math.cos((t / 4.4) * Math.PI * 2));   // wail
+      else f = 720 + 620 * ((t * 3.2) % 1);                                                           // yelp
+      this.sir.frequency.setTargetAtTime(f, T, 0.01);
+      this.sir2.frequency.setTargetAtTime(f * 1.003, T, 0.01);
+      this.sir2G.gain.setTargetAtTime(fire ? 0.55 : 0.12, T, 0.05);
+      this.sirF.frequency.setTargetAtTime(fire ? 2200 : 3600, T, 0.05);
+      const att = 1 / (1 + sirenDist / 22);
+      this.sirG.gain.setTargetAtTime(0.32 * att, T, 0.04);
+    } else {
+      this.sirG.gain.setTargetAtTime(0, T, 0.06);
+    }
+  }
+
+  /** Hold the horn: on true while held. */
+  horn(on, kind = 'car') {
+    if (!this.live) return;
+    const ctx = this.ctx, T = ctx.currentTime;
+    if (on && !this.hornNodes) {
+      const freqs = kind === 'air' ? [165, 208, 247] : kind === 'truck' ? [300, 378] : [415, 523];
+      const g = ctx.createGain(); g.gain.value = 0;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'air' ? 1400 : 2200;
+      const oscs = freqs.map((fr) => { const o = ctx.createOscillator(); o.type = kind === 'air' ? 'sawtooth' : 'square'; o.frequency.value = fr; o.connect(f); o.start(); return o; });
+      f.connect(g); g.connect(this.master);
+      g.gain.setTargetAtTime(kind === 'air' ? 0.32 : 0.16, T, kind === 'air' ? 0.06 : 0.01);
+      this.hornNodes = { g, oscs };
+    } else if (!on && this.hornNodes) {
+      const { g, oscs } = this.hornNodes; this.hornNodes = null;
+      g.gain.setTargetAtTime(0, T, 0.04);
+      oscs.forEach((o) => o.stop(T + 0.3));
+    }
+  }
+
+  _burst(buf, type, f, q, gain, dur, delay = 0) {
+    const ctx = this.ctx, T = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(); s.buffer = buf;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const g = ctx.createGain(); g.gain.setValueAtTime(gain, T); g.gain.exponentialRampToValueAtTime(0.001, T + dur);
+    s.connect(fl); fl.connect(g); g.connect(this.master); s.start(T, Math.random() * 2); s.stop(T + dur + 0.05);
+  }
+  _thump(f0, f1, gain, dur, delay = 0) {
+    const ctx = this.ctx, T = ctx.currentTime + delay;
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(f1, T + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(gain, T); g.gain.exponentialRampToValueAtTime(0.001, T + dur);
+    o.connect(g); g.connect(this.master); o.start(T); o.stop(T + dur + 0.05);
+  }
+
+  crash(strength) {
+    if (!this.live) return;
+    const k = Math.min(1, strength / 18);
+    this._burst(this.brown, 'lowpass', 900, 0.8, 0.5 + 0.6 * k, 0.25 + 0.5 * k);
+    this._thump(110, 38, 0.6 * (0.4 + k), 0.3);
+    if (k > 0.3) { this._burst(this.white, 'bandpass', 2600, 4, 0.25 * k, 0.35); this._burst(this.white, 'bandpass', 4200, 8, 0.15 * k, 0.6, 0.08); }
+  }
+
+  door() {
+    if (!this.live) return;
+    this._burst(this.white, 'highpass', 2500, 0.7, 0.15, 0.05);
+    this._thump(160, 70, 0.4, 0.12, 0.03);
+  }
+
+  starter(spec) {
+    if (!this.live) return;
+    const ctx = this.ctx, T = ctx.currentTime;
+    // starter motor whirr, then the engine catches
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(30, T); o.frequency.linearRampToValueAtTime(48, T + 0.45);
+    const am = ctx.createGain(); am.gain.value = 0; const amO = ctx.createOscillator(); amO.frequency.value = 11; const amG = ctx.createGain(); amG.gain.value = 0.12;
+    amO.connect(amG); amG.connect(am.gain);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
+    o.connect(f); f.connect(am); am.connect(this.master);
+    o.start(T); amO.start(T); o.stop(T + 0.5); amO.stop(T + 0.5);
+    this.rpm = spec.engine.idle * 1.8;   // catches with a little rev
+  }
+
+  /** Short beep on the menu or when switching the siren. */
+  click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
+}
