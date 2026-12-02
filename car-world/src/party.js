@@ -14,6 +14,7 @@ import { Person } from './person.js';
 export const PLAYER_COLORS = ['#e5383b', '#3a86ff', '#2ec4b6', '#ffbe0b', '#8338ec', '#fb5607', '#06d6a0', '#ff006e'];
 const SEND_EVERY = 1 / 12;
 const TAG_TIME = 180, COPS_TIME = 300, HEAD_START = 10, TAG_HEAD_START = 5, NO_TAG_BACK = 3;
+const DERBY_TIME = 150, DERBY_COUNT = 7, STUNT_TIME = 120, STUNT_COUNT = 5;
 const RACE_TIME = 600, RACE_LIGHTS = 9, AFTER_WINNER = 45, DRAG_GREEN = 7, DRAG_HEAT_MAX = 16, DRAG_PAUSE = 5;
 const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
@@ -110,7 +111,7 @@ export class Party {
       this._gotGame(p);
     } else if (ev === 'touch' && this.isHost) {
       this._touch(p.by, p.to);
-    } else if ((ev === 'fin' || ev === 'drag') && this.isHost) {
+    } else if ((ev === 'fin' || ev === 'drag' || ev === 'out') && this.isHost) {
       this._result(ev, p);
     }
   }
@@ -145,7 +146,7 @@ export class Party {
   }
 
   _unbind(r) {
-    if (r.vehicle) { const v = r.vehicle; v.remote = null; v.vx = v.vz = v.yaw = 0; v.speed = 0; v.siren = 0; v.asleep = true; r.vehicle = null; }
+    if (r.vehicle) { const v = r.vehicle; v.remote = null; v.vx = v.vz = v.yaw = 0; v.speed = 0; v.siren = 0; v.asleep = true; v.dead = false; v.derby = false; v.hp = 100; r.vehicle = null; }
     if (r.heli) { const h = r.heli; h.remote = null; r.heli = null; h.state = h.landed ? 'parked' : 'auto'; }
   }
 
@@ -176,7 +177,8 @@ export class Party {
     }
     if (r.vehicle) {
       const v = r.vehicle;
-      v.pos.x = r.pos.x; v.pos.z = r.pos.z; v.heading = r.heading;
+      v.pos.x = r.pos.x; v.pos.y = r.pos.y; v.pos.z = r.pos.z; v.heading = r.heading;
+      if (typeof s.hp === 'number') { v.hp = s.hp; v.dead = s.hp <= 0; v.derby = true; } else v.derby = false;
       v.speed = s.sp || 0; v.vx = fx * v.speed; v.vz = fz * v.speed;
       v.siren = s.si || 0; v.action = !!s.a; v.braking = !!s.br;
       if (v.type === 'moto') v.roll = s.rl || 0;
@@ -241,6 +243,12 @@ export class Party {
       g.seq++;
       if (this.net.players.every((q) => g.fin[q.id] != null)) return this._finish();
       this._sendGame(); this._gotGame(g, true);
+    } else if (ev === 'out' && g.kind === 'derby' && !g.out[p.id]) {
+      g.out[p.id] = true; g.outOrder.push(p.id);
+      g.msg = `💀 ${this.nameOf(p.id)} is out!`; g.seq++;
+      const alive = this.net.players.filter((q) => !g.out[q.id]);
+      if (alive.length <= 1) return this._finish();
+      this._sendGame(); this._gotGame(g, true);
     } else if (ev === 'drag' && g.kind === 'drag' && !g.res[p.id]) {
       g.res[p.id] = { rt: p.rt, et: p.et, mph: p.mph, red: p.red, tot: p.tot, heat: g.heat };
       this._sendGame();
@@ -261,7 +269,13 @@ export class Party {
     if (!kind) { this.game = null; this._sendGame(); return; }
     const ids = this.net.players.map((p) => p.id);
     const g = { gid: Math.random().toString(36).slice(2, 8), kind, seq: 1, left: kind === 'tag' ? TAG_TIME : COPS_TIME, roles: {}, caught: {}, itTime: {}, tags: {}, msg: '', over: null };
-    if (kind === 'race') {
+    if (kind === 'derby') {
+      Object.assign(g, { left: DERBY_TIME + DERBY_COUNT, hold: DERBY_COUNT, out: {}, outOrder: [] });
+      g.msg = '💥 Demolition derby! Last car running wins';
+    } else if (kind === 'stunts') {
+      Object.assign(g, { left: STUNT_TIME + STUNT_COUNT, hold: STUNT_COUNT });
+      g.msg = '🔥 Monster truck stunts! Big air and crushed cars score points';
+    } else if (kind === 'race') {
       Object.assign(g, { left: RACE_TIME, hold: RACE_LIGHTS, fin: {} });
       g.msg = '🏁 Race! Everybody to the grid…';
     } else if (kind === 'drag') {
@@ -348,7 +362,17 @@ export class Party {
 
   _finish() {
     const g = this.game;
-    if (g.kind === 'race') {
+    if (g.kind === 'derby') {
+      // still running (most damage left first), then the ones knocked out, last out first
+      const hpOf = (id) => id === this.id ? (this.hooks.hp?.() || 0) : (this.remotes.get(id)?.cur?.hp ?? 0);
+      const alive = this.net.players.map((p) => p.id).filter((id) => !g.out[id]).sort((a, b) => hpOf(b) - hpOf(a));
+      const ids = [...alive, ...[...g.outOrder].reverse()];
+      g.over = { title: alive.length ? `🏆 ${this.nameOf(alive[0])} wins the derby!` : 'Derby over', lines: ids.map((id, k) => `${ord(k + 1)} ${this.nameOf(id)}${g.out[id] ? ' 💀' : ` ${hpOf(id)}%`}`) };
+    } else if (g.kind === 'stunts') {
+      const sc = (id) => id === this.id ? (this.hooks.score?.() || 0) : (this.remotes.get(id)?.cur?.fs ?? 0);
+      const ids = this.net.players.map((p) => p.id).sort((a, b) => sc(b) - sc(a));
+      g.over = { title: `🏆 ${this.nameOf(ids[0])} wins the stunt show!`, lines: ids.map((id) => `${this.nameOf(id)} ${sc(id).toLocaleString()} pts`) };
+    } else if (g.kind === 'race') {
       const ids = this.net.players.map((p) => p.id);
       ids.sort((a, b) => (g.fin[a] ?? 1e9) - (g.fin[b] ?? 1e9));
       const t = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
@@ -381,6 +405,7 @@ export class Party {
       for (const id of Object.keys(g.roles)) if (!ids.includes(id)) delete g.roles[id];
       if (!Object.values(g.roles).includes('cop') && ids.length) g.roles[ids[0]] = 'cop';
     } else if (g.kind === 'race' && ids.length && ids.every((id) => g.fin[id] != null)) return this._finish();
+    else if (g.kind === 'derby' && ids.filter((id) => !g.out[id]).length <= 1 && (g.hold || 0) <= 0) return this._finish();
     this._sendGame();
   }
 
@@ -406,6 +431,13 @@ export class Party {
     const g = this.game; if (!g) return null;
     const t = Math.ceil(g.left), clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     if (g.over) return { title: g.over.title, sub: g.over.lines.join(' · '), over: true };
+    if (g.kind === 'derby') return { title: g.hold > 0 ? `💥 Derby starts in ${Math.ceil(g.hold)}…` : g.msg, sub: `${this.net.players.filter((p) => !g.out[p.id]).length} still running · ${clock}` };
+    if (g.kind === 'stunts') {
+      if (g.hold > 0) return { title: `🔥 Stunts start in ${Math.ceil(g.hold)}…`, sub: 'Big air and crushed cars score points' };
+      const sc = (id) => id === this.id ? (this.hooks.score?.() || 0) : (this.remotes.get(id)?.cur?.fs ?? 0);
+      const lead = this.net.players.map((p) => p.id).sort((a, b) => sc(b) - sc(a))[0];
+      return { title: `🔥 Your score ${(this.hooks.score?.() || 0).toLocaleString()} · ${clock}`, sub: `Leader: ${this.nameOf(lead)} ${sc(lead).toLocaleString()} · F hops` };
+    }
     if (g.kind === 'race') return { title: g.msg || '🏁 Race on!', sub: `${Object.keys(g.fin).length} finished · ${clock} left` };
     if (g.kind === 'drag') {
       const h = g.heats[g.heat] || [];

@@ -3,6 +3,7 @@
 // drawn on top every frame.
 import { ROADS, BLOCKS, FIELDS, EDGE, DT } from './layout.js';
 import { CIRCUIT, TRACK_W, DRAG, SPEEDWAY, PADDOCK } from './track.js';
+import { A as AR, R as AR_R, STRAIGHT as AR_S, PITS } from './arenamap.js';
 
 const SIZE = 1400;                  // pixels for the whole map
 const K = SIZE / (2 * EDGE);        // pixels per metre
@@ -10,7 +11,7 @@ const px = (v) => (v + EDGE) * K;
 
 const COLORS = {
   sports: '#ffc300', pickup: '#2f6db5', police: '#3a86ff', fire: '#e63946', ambulance: '#ffffff', semi: '#1d4e89',
-  dump: '#f39c12', van: '#dddddd', suv: '#2d6a4f', moto: '#111111', bus: '#f6b40e', tractor: '#2e7d32',
+  dump: '#f39c12', van: '#dddddd', suv: '#2d6a4f', moto: '#111111', bus: '#f6b40e', tractor: '#2e7d32', monster: '#1d4ed8', derby: '#8d99ae',
 };
 
 export class Minimap {
@@ -35,6 +36,12 @@ export class Minimap {
     g.strokeStyle = '#3d4045'; g.lineWidth = TRACK_W * K; g.lineJoin = 'round';
     g.beginPath(); CIRCUIT.forEach((p, i) => (i ? g.lineTo(px(p.x), px(p.z)) : g.moveTo(px(p.x), px(p.z)))); g.closePath(); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.stroke();
+    // the Monster Arena: the pits, the stands, the dirt floor
+    g.fillStyle = '#9a9184'; g.fillRect(px(PITS.x0), px(PITS.z0), (PITS.x1 - PITS.x0) * K, (PITS.z1 - PITS.z0) * K);
+    const stadium = (r) => { g.beginPath(); g.moveTo(px(AR.x - AR_S), px(AR.z - r)); g.lineTo(px(AR.x + AR_S), px(AR.z - r)); g.arc(px(AR.x + AR_S), px(AR.z), r * K, -Math.PI / 2, Math.PI / 2); g.lineTo(px(AR.x - AR_S), px(AR.z + r)); g.arc(px(AR.x - AR_S), px(AR.z), r * K, Math.PI / 2, Math.PI * 1.5); g.closePath(); };
+    g.fillStyle = '#8a9099'; stadium(AR_R + 22); g.fill();
+    g.fillStyle = '#7b5638'; stadium(AR_R); g.fill();
+    g.fillStyle = '#7b5638'; g.fillRect(px(AR.x - 9), px(AR.z - AR_R - 22), 18 * K, 23 * K);
     g.strokeStyle = '#2f5a2a'; g.lineWidth = 6; g.strokeRect(3, 3, SIZE - 6, SIZE - 6);
     // place markers
     g.textAlign = 'center'; g.textBaseline = 'middle';

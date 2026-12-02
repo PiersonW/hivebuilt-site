@@ -6,6 +6,8 @@
 //   countryside out to ±1100     farms and fields on long country roads, a perimeter road at ±1100
 // Roads are straight lines along x or z. Every block is a curb higher than the road.
 
+import { inArena, arenaHeight } from './arenamap.js';
+
 export const DT = 228;              // downtown's outer road edge
 export const CITY = 580;            // the Beltway's outer edge: city blocks inside this
 export const EDGE = 1180;           // the map ends here (a hedge)
@@ -39,6 +41,7 @@ export function onRoad(x, z) {
 
 /** Ground height: city blocks are a curb up; roads and the countryside are at 0. */
 export function groundHeight(x, z) {
+  if (x < -CITY && z > CITY && inArena(x, z)) return arenaHeight(x, z);    // the Monster Arena's dirt hills
   if (Math.abs(x) > CITY - 8 || Math.abs(z) > CITY - 8) return 0;
   return onRoad(x, z) ? 0 : CURB;
 }

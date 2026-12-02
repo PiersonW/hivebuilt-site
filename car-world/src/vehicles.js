@@ -11,6 +11,9 @@ import * as THREE from 'three';
 import { buildModel } from './models.js';
 import { groundHeight } from './layout.js';
 import { pushCircle } from './collide.js';
+import { inArena, dirtAt } from './arenamap.js';
+
+const G = 9.8;
 
 const MPH = 0.44704;
 const E = (idle, red, gears, cyl, tone) => ({ idle, red, gears, cyl, tone });
@@ -27,14 +30,16 @@ export const SPECS = {
   suv: { name: 'SUV', note: 'Ready for the dirt roads.', max: 110 * MPH, accel: 7, brake: 12, rev: 9, grip: 7.5, lat: 10, steerMax: 0.6, wheelbase: 3.0, mass: 2200, length: 4.9, width: 2.0, cam: { dist: 8.5, height: 2.9 }, engine: E(750, 6000, 6, 6, 'truck'), horn: 'car' },
   moto: { name: 'Motorcycle', note: 'Super quick. Lean into the corners!', max: 140 * MPH, accel: 12, brake: 14, rev: 4, grip: 10, lat: 12.5, steerMax: 0.5, wheelbase: 1.47, mass: 260, length: 2.2, width: 0.8, cam: { dist: 5.5, height: 1.9 }, engine: E(1300, 11500, 6, 2, 'moto'), horn: 'moto' },
   bus: { name: 'School Bus', note: 'F puts out the stop sign. Long! Turn late and wide.', max: 60 * MPH, accel: 2.3, brake: 6, rev: 4, grip: 6, lat: 4.5, steerMax: 0.62, wheelbase: 6.4, mass: 12000, length: 11.2, width: 2.5, cam: { dist: 18, height: 6 }, engine: E(600, 2400, 6, 6, 'diesel'), horn: 'truck', beeper: true, air: true, action: 'Stop sign' },
+  monster: { name: 'Monster Truck', note: 'Giant tires! Jump the ramps and crush cars. F hops.', max: 72 * MPH, accel: 8.5, brake: 11, rev: 8, grip: 6.5, lat: 8.5, steerMax: 0.6, wheelbase: 3.5, mass: 5500, length: 5.6, width: 3.4, cam: { dist: 12.5, height: 4.6 }, engine: E(650, 5000, 4, 8, 'truck'), horn: 'air', action: 'Hop', climb: 3 },
+  derby: { name: 'Derby Car', note: 'Bash the others! Hit them with your back end to save your engine.', max: 92 * MPH, accel: 7, brake: 12, rev: 9, grip: 7, lat: 10, steerMax: 0.62, wheelbase: 2.9, mass: 1700, length: 5.0, width: 2.0, cam: { dist: 8, height: 2.7 }, engine: E(750, 5800, 5, 8, 'sedan'), horn: 'car' },
   tractor: { name: 'Tractor', note: 'Slow and steady. Great on the farm roads.', max: 25 * MPH, accel: 3.2, brake: 8, rev: 4, grip: 8, lat: 6, steerMax: 0.65, wheelbase: 2.35, mass: 4500, length: 4.2, width: 2.3, cam: { dist: 8, height: 3.4 }, engine: E(700, 2300, 4, 4, 'diesel'), horn: 'car' },
 };
 
 export class Vehicle {
-  constructor(type, scene, { x = 0, z = 0, heading = 0, color } = {}) {
+  constructor(type, scene, { x = 0, z = 0, heading = 0, color, num } = {}) {
     this.type = type;
     this.spec = SPECS[type];
-    this.parts = buildModel(type, color);
+    this.parts = buildModel(type, color, num);
     this.group = this.parts.root;
     scene.add(this.group);
     this.pos = new THREE.Vector3(x, groundHeight(x, z), z);
@@ -47,6 +52,9 @@ export class Vehicle {
     this.action = false; this.actionT = 0;   // dump bed up / ladder up / stop arm out
     this.lastHit = 0;
     this.driven = false; this.asleep = true;
+    // jumps (only in the Monster Arena, where the ground has hills): up/down speed, in the air, how the body tilts
+    this.vy = 0; this.air = false; this.airT = 0; this.airTop = 0; this.landed = 0; this.tiltX = 0; this.tiltZ = 0; this.squash = 0;
+    this.hp = 100; this.dead = false;   // the demolition derby
     const n = Math.max(2, Math.round(this.spec.length / this.spec.width) + 1);
     const r = this.spec.width / 2;
     this.offsets = [];
@@ -83,7 +91,18 @@ export class Vehicle {
   update(dt, ctl) {
     if (!ctl && this.asleep) return;
     if (ctl) this.asleep = false;
+    if (this.dead) ctl = null;               // knocked out of the derby: it just rolls to a stop
     const S = this.spec;
+    this.px = this.pos.x; this.pz = this.pos.z;
+    if (this.air) {
+      // flying: no grip and no steering, just a little air drag
+      this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+      this.vx *= 1 - 0.05 * dt; this.vz *= 1 - 0.05 * dt;
+      this.heading += this.yaw * dt; this.yaw *= 1 - 0.5 * dt;
+      this.throttle = ctl ? ctl.throttle : 0;
+      this._vertical(dt);
+      return;
+    }
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const lx = Math.cos(this.heading), lz = -Math.sin(this.heading);
     let vF = this.vx * fx + this.vz * fz;
@@ -132,9 +151,57 @@ export class Vehicle {
     this.roll += (rollT - this.roll) * Math.min(1, dt * 6);
 
     if (this.trailer) this._pullTrailer();
+    if (inArena(this.pos.x, this.pos.z)) this._vertical(dt);
+    else if (this.vy) { this.vy = 0; this.tiltX = this.tiltZ = 0; }
     // parked and still: fall asleep (saves work with dozens of vehicles about)
     if (!ctl && Math.abs(vF) < 0.05 && Math.abs(vL) < 0.05 && Math.abs(this.yaw) < 0.01) { this.vx = this.vz = this.yaw = 0; this.speed = 0; this.asleep = true; }
   }
+
+  /** Up and down over the arena's hills: follow the ground, fly off the lips, land (with a thump). */
+  _vertical(dt) {
+    const S = this.spec, g = groundHeight(this.pos.x, this.pos.z);
+    const moved = Math.hypot(this.pos.x - this.px, this.pos.z - this.pz);
+    if (this.air) {
+      this.vy -= G * dt; this.pos.y += this.vy * dt; this.airT += dt;
+      this.airTop = Math.max(this.airTop, this.pos.y);
+      if (this.pos.y <= g) {
+        if (g - this.pos.y > 0.7 && moved > 1e-4) { this._bounceBack(); return; }     // flew into the side of a ramp
+        this.landed = Math.max(0, -this.vy);
+        this.lastHit = Math.max(this.lastHit, this.landed * 0.55);
+        this.squash = Math.min(0.55, this.landed * 0.045);
+        this.pos.y = g; this.air = false; this.vy = 0; this.gs = dirtAt(this.pos.x, this.pos.z);
+        // keep going the way you're pointing
+        const fx = Math.sin(this.heading), fz = Math.cos(this.heading), sp = this.vx * fx + this.vz * fz;
+        this.vx = fx * sp * 0.93; this.vz = fz * sp * 0.93;
+      }
+      return;
+    }
+    const rise = g - this.pos.y;
+    // too steep to drive up (a junk car or the back of a ramp, unless you're a monster truck): it's a wall
+    if (moved > 1e-3 && rise / moved > (S.climb || 1.2) && rise > 0.12) { this._bounceBack(); return; }
+    // only the smooth dirt can throw you in the air (the junk cars' sharp edges just lift you up)
+    const gs = dirtAt(this.pos.x, this.pos.z), prev = this.gs ?? gs;
+    this.gs = gs;
+    const vyG = Math.max(-25, Math.min(Math.abs(this.speed) * 0.8, (gs - prev) / Math.max(dt, 1e-4)));
+    if ((vyG < this.vy - G * dt - 0.4 && this.vy > 0.8) || rise < -0.3) {
+      // the ground drops away faster than you'd fall (off a lip, or off the end of a junk car): you're flying
+      this.air = true; this.airT = 0; this.airTop = this.pos.y; this.launchY = this.pos.y;
+      this.lip = this.vy > 0.8;           // (a real jump, not just dropping off a junk car)
+      if (!this.lip) this.vy = 0;
+      this.vy -= G * dt; this.pos.y += this.vy * dt;
+      return;
+    }
+    this.pos.y = g;
+    this.vy = vyG;
+  }
+  _bounceBack() {
+    this.pos.x = this.px; this.pos.z = this.pz;
+    const hit = Math.hypot(this.vx, this.vz);
+    this.vx *= -0.3; this.vz *= -0.3; this.speed *= -0.3;
+    this.lastHit = Math.max(this.lastHit, hit);
+  }
+  /** Monster trucks: a hop. */
+  hop() { if (!this.air && !this.dead) { this.lip = true; this.air = true; this.airT = 0; this.vy = 6.5; this.airTop = this.launchY = this.pos.y; this.pos.y += 0.05; } }
 
   _pullTrailer() {
     const t = this.trailer, h = this.hitch();
@@ -151,10 +218,27 @@ export class Vehicle {
 
   sync(dt = 0) {
     const P = this.parts;
-    const gy = groundHeight(this.pos.x, this.pos.z);
-    this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14 || 1);
+    const arena = inArena(this.pos.x, this.pos.z);
+    if (!arena && !this.remote) { const gy = groundHeight(this.pos.x, this.pos.z); this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14 || 1); }
     this.group.position.copy(this.pos);
-    this.group.rotation.y = this.heading;
+    // tilt with the ground (in the arena); in the air, nose follows the way you're flying
+    let tx = 0, tz = 0;
+    if (arena) {
+      const fx = Math.sin(this.heading), fz = Math.cos(this.heading), lx = fz, lz = -fx, hb = this.spec.wheelbase / 2, hw = this.spec.width / 2;
+      if (this.air) { tx = Math.atan2(this.vy, Math.max(4, Math.abs(this.speed))) * 0.7; tz = this.tiltZ * 0.98; }
+      else {
+        const gF = groundHeight(this.pos.x + fx * hb, this.pos.z + fz * hb), gR = groundHeight(this.pos.x - fx * hb, this.pos.z - fz * hb);
+        const gL = groundHeight(this.pos.x + lx * hw, this.pos.z + lz * hw), gRt = groundHeight(this.pos.x - lx * hw, this.pos.z - lz * hw);
+        tx = Math.atan2(gF - gR, hb * 2); tz = Math.atan2(gL - gRt, hw * 2);
+        if (this.remote) { const g = groundHeight(this.pos.x, this.pos.z); if (this.pos.y > g + 0.5) tx = this.tiltX; }
+      }
+    }
+    const k = Math.min(1, dt * (this.air ? 3 : 14) || 1);
+    this.tiltX += (tx - this.tiltX) * k; this.tiltZ += (tz - this.tiltZ) * k;
+    this.group.rotation.set(-this.tiltX, this.heading, this.tiltZ, 'YXZ');
+    // landing squash, springing back
+    this.squash *= Math.exp(-dt * 6);
+    P.body.position.y = -this.squash;
     P.body.rotation.x = -this.pitch;
     P.body.rotation.z = this.type === 'moto' ? -this.roll : this.roll;
     if (this.type === 'moto') for (const w of P.wheels) w.pivot.rotation.z = -this.roll;
@@ -176,7 +260,7 @@ export class Vehicle {
     if (P.flashers) { const on = this.actionT > 0.5, ph = Math.floor(this.flash * 3) % 2; P.flashers[0].emissiveIntensity = on && ph ? 5 : 0.1; P.flashers[1].emissiveIntensity = on && !ph ? 5 : 0.1; }
     if (this.trailer) {
       const t = this.trailer;
-      t.group.position.set(t.x, groundHeight(t.x, t.z), t.z);
+      t.group.position.set(t.x, arena ? this.pos.y : groundHeight(t.x, t.z), t.z);
       t.group.rotation.y = t.heading;
       for (const w of t.wheels) w.spin.rotation.x += (this.speed * dt) / w.R;
       t.brake.emissiveIntensity = P.brake.emissiveIntensity;
@@ -195,6 +279,7 @@ export class Vehicle {
   resetTo(x, z, heading) {
     this.pos.set(x, groundHeight(x, z), z); this.heading = heading;
     this.vx = this.vz = this.yaw = this.steer = 0; this.speed = 0;
+    this.vy = 0; this.air = false; this.tiltX = this.tiltZ = 0; this.squash = 0; this.gs = undefined;
     if (this.trailer) { const h = this.hitch(); this.trailer.heading = heading; this.trailer.x = h.x - Math.sin(heading) * this.trailer.len; this.trailer.z = h.z - Math.cos(heading) * this.trailer.len; }
   }
 }
@@ -205,7 +290,7 @@ export function collideStatic(v) {
   let tx = 0, tz = 0, hits = 0;
   const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
   for (const c of v.circles()) {
-    const [px, pz] = pushCircle(c.x, c.z, c.r, 0);
+    const [px, pz] = pushCircle(c.x, c.z, c.r, v.air ? v.pos.y : 0);
     if (!px && !pz) continue;
     if (c.trailer) {
       // the trailer got pushed: move it, and drag the cab back a little
@@ -230,17 +315,20 @@ export function collideStatic(v) {
 }
 
 const ca0 = [], cb0 = [];
+/** Called on every bump between two vehicles: (A, B, speed of the hit, where on A, where on B (+ = front)). */
+export const impacts = { hook: null };
 export function collideVehicles(list) {
   for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
     const A = list[a], B = list[b];
     if (A.asleep && B.asleep) continue;
+    if (Math.abs(A.pos.y - B.pos.y) > 2.2) continue;   // one flying over the other
     if (A.remote && B.remote) continue;          // two friends' vehicles: their own games handle it
     const reach = (A.spec.length + B.spec.length) / 2 + (A.trailer || B.trailer ? 16 : 0);
     if (Math.abs(A.pos.x - B.pos.x) > reach || Math.abs(A.pos.z - B.pos.z) > reach) continue;
     let best = null;
     for (const ca of A.circles(ca0)) for (const cb of B.circles(cb0)) {
       const dx = ca.x - cb.x, dz = ca.z - cb.z, d = Math.hypot(dx, dz), rr = ca.r + cb.r;
-      if (d < rr && d > 1e-4 && (!best || rr - d > best.p)) best = { p: rr - d, nx: dx / d, nz: dz / d };
+      if (d < rr && d > 1e-4 && (!best || rr - d > best.p)) best = { p: rr - d, nx: dx / d, nz: dz / d, oa: ca.off, ob: cb.off };
     }
     if (!best) continue;
     if (!A.remote) A.wake(); if (!B.remote) B.wake();
@@ -256,6 +344,7 @@ export function collideVehicles(list) {
       if (!A.remote) { A.vx += (j / ma) * nx; A.vz += (j / ma) * nz; }
       if (!B.remote) { B.vx -= (j / mb) * nx; B.vz -= (j / mb) * nz; }
       A.lastHit = Math.max(A.lastHit, -rv); B.lastHit = Math.max(B.lastHit, -rv);
+      if (impacts.hook) impacts.hook(A, B, -rv, best.oa, best.ob);
       B.yaw += (Math.random() - 0.5) * Math.min(2, -rv * 0.08) * (ma / (ma + mb));
       A.yaw += (Math.random() - 0.5) * Math.min(2, -rv * 0.08) * (mb / (ma + mb));
     }

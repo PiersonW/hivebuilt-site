@@ -70,7 +70,7 @@ function lightBar(group, w, y, z, colors = [0xff2020, 0x2050ff]) {
   return [a, b];
 }
 
-export function buildModel(type, color) {
+export function buildModel(type, color, num) {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const wheels = [];
@@ -293,11 +293,61 @@ export function buildModel(type, color) {
     wheels.push(rw(0.98, -0.9), rw(-0.98, -0.9));
     for (const s of [1, -1]) { const w = wheel(0.45, 0.3, s * 0.78, 1.45, true); w.spin.children.forEach((c) => { if (c.material === RIM) c.material = yel; }); wheels.push(w); }
     parts.seat = { x: 0, y: 0.78, z: -0.75, pose: 'sit' };
+  } else if (type === 'monster') {
+    // a pickup body way up high on a tube frame, four giant tires, big shocks, flames down the sides
+    const p = paintMat(color ?? 0x1d4ed8), cage = mat(0x2b2d31, { metalness: 0.6, roughness: 0.4 });
+    const flame = canvasFlames(color ?? 0x1d4ed8);
+    body.add(bx(1.4, 0.35, 4.6, cage, 0, 1.25, 0));                          // frame rails
+    body.add(bx(2.4, 0.25, 0.3, cage, 0, 1.3, 1.75)); body.add(bx(2.4, 0.25, 0.3, cage, 0, 1.3, -1.75));   // axle mounts
+    body.add(rbox(2.6, 0.9, 5.4, 0.2, p, 0, 2.35, 0));                        // lower body
+    body.add(rbox(2.4, 0.95, 2.1, 0.22, p, 0, 3.25, 0.15));                   // cab
+    body.add(rbox(2.42, 0.6, 1.9, 0.18, GLASS, 0, 3.3, 0.2));                 // windows
+    body.add(rbox(2.3, 0.1, 1.8, 0.05, p, 0, 3.75, 0.15));                    // roof
+    body.add(bx(2.0, 0.12, 0.3, cage, 0, 3.95, 0.1));                         // light bar
+    for (const s of [1, -1]) {
+      body.add(bx(0.14, 1.1, 0.14, CHROME, s * 1.2, 1.9, 1.75)); body.add(bx(0.14, 1.1, 0.14, CHROME, s * 1.2, 1.9, -1.75));   // shocks
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.4, 10), CHROME); st.position.set(s * 0.75, 3.4, -1.4); body.add(st);   // exhaust stacks
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.8), new THREE.MeshStandardMaterial({ map: flame, transparent: true, roughness: 0.4 }));
+      side.position.set(s * 1.31, 2.35, 0); side.rotation.y = s * Math.PI / 2; body.add(side);
+    }
+    body.add(bx(2.7, 0.3, 0.3, CHROME, 0, 2.0, 2.75)); body.add(bx(2.7, 0.3, 0.3, CHROME, 0, 2.0, -2.75));   // bumpers
+    const amber = new THREE.MeshStandardMaterial({ color: 0xffb000, emissive: 0xffb000, emissiveIntensity: 1 });
+    for (let k = -2; k <= 2; k++) body.add(bx(0.22, 0.16, 0.1, amber, k * 0.4, 3.96, 0.27));
+    lightsFront(body, 1.25, 2.5, 2.71, 0.4);
+    parts.brake = lightsRear(body, 1.25, 2.5, -2.71, 0.4);
+    for (const [x, z] of [[1.35, 1.75], [-1.35, 1.75], [1.35, -1.75], [-1.35, -1.75]]) wheels.push(wheel(0.98, 0.95, x, z, z > 0));
+  } else if (type === 'derby') {
+    // an old station wagon, dented, with a big number on the doors and roof
+    const p = paintMat(color ?? 0x8d99ae), dull = mat(color ?? 0x8d99ae, { roughness: 0.8, metalness: 0.1 });
+    body.add(rbox(2.0, 0.7, 5.0, 0.12, p, 0, 0.78, 0));
+    body.add(rbox(1.85, 0.6, 2.9, 0.14, dull, 0, 1.4, -0.45));
+    body.add(rbox(1.87, 0.42, 2.7, 0.12, GLASS, 0, 1.42, -0.42));
+    body.add(bx(1.95, 0.3, 0.3, BLACK, 0, 0.6, 2.5)); body.add(bx(1.95, 0.3, 0.3, BLACK, 0, 0.6, -2.5));   // bumpers
+    body.add(bx(0.5, 0.06, 0.5, BLACK, 0.5, 1.15, 1.6)); body.add(bx(0.3, 0.06, 0.7, BLACK, -0.4, 1.15, 1.2));   // dents / patches
+    const n = String(num ?? Math.floor(Math.random() * 90) + 10);
+    sideText(body, n, 1.01, 0.85, 0.1, 1.2, 0.6, '#ffffff', '#111111');
+    const roof = textPanel(n, 1.2, 0.9, '#111', '#fff'); roof.rotation.x = -Math.PI / 2; roof.position.set(0, 1.71, -0.45); body.add(roof);
+    lightsFront(body, 0.99, 0.85, 2.51, 0.34);
+    parts.brake = lightsRear(body, 0.99, 0.85, -2.51, 0.38);
+    for (const [x, z] of [[0.92, 1.5], [-0.92, 1.5], [0.92, -1.5], [-0.92, -1.5]]) wheels.push(wheel(0.4, 0.3, x, z, z > 0));
   }
   for (const w of wheels) root.add(w.pivot);
   mergeStatic(body);
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return parts;
+}
+
+/** Flames for the monster truck's sides (on clear, so the paint shows through). */
+function canvasFlames(color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 80;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 512, 0); grad.addColorStop(0, '#ffe14d'); grad.addColorStop(0.5, '#ff7b00'); grad.addColorStop(1, '#d00000');
+  g.fillStyle = grad;
+  g.beginPath(); g.moveTo(0, 10); g.lineTo(0, 70);
+  for (let k = 0; k < 7; k++) { const x = 70 + k * 62; g.quadraticCurveTo(x - 20, 74, x + 26, 46 + (k % 2) * 14); g.quadraticCurveTo(x - 6, 40, x + 30, 10 + (k % 3) * 8); g.quadraticCurveTo(x - 10, 20, x - 30, 10); }
+  g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** Fewer draw calls: merge the body's fixed pieces (direct children only) that share a material. */
