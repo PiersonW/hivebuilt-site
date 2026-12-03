@@ -67,12 +67,19 @@ export async function plazaPlayer() {
 
 // ---- Your family's party
 // Everyone who walks in from the same family plaza gets the same 10-letter party code (#awp=…), so the
-// family rides together without typing a code. (The game's own codes are 4 letters, so nobody else can
-// join it from the Join box.) Kept for this tab, so a reload goes back into the party.
+// family plays together without typing a code. (The game's own codes are 4 letters, so nobody else can
+// join it from the Join box.) Saved on this device, so the game puts you back in it every time you open
+// it, from the plaza or not, until the plaza hands over a different family.
 const PARTY = /^[A-Z]{10}$/;
 const PARTY_KEY = 'avatar-world-party:snow-game';
+const AWAY_KEY = 'avatar-world-party-away:snow-game';
 export const isFamilyParty = (code) => PARTY.test(code || '');
-/** The family party code, or null. */
+function savedParty() {
+  try { const v = localStorage.getItem(PARTY_KEY) || sessionStorage.getItem(PARTY_KEY); return v && PARTY.test(v) ? v : null; } catch { return null; }
+}
+/** This device's family party code (whether or not you're in it right now), or null. */
+export function familyPartyCode() { return savedParty(); }
+/** The family party to join on opening the game, or null (no family, or you left it in this tab). */
 export function plazaParty() {
   const h = new URLSearchParams(location.hash.slice(1));
   const v = h.get('awp');
@@ -80,12 +87,19 @@ export function plazaParty() {
     h.delete('awp');
     const rest = h.toString();
     history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
-    if (PARTY.test(v)) { try { sessionStorage.setItem(PARTY_KEY, v); } catch {} return v; }
+    if (PARTY.test(v)) {
+      try { localStorage.setItem(PARTY_KEY, v); } catch { try { sessionStorage.setItem(PARTY_KEY, v); } catch {} }
+      try { sessionStorage.removeItem(AWAY_KEY); } catch {}
+      return v;
+    }
   }
-  try { const saved = sessionStorage.getItem(PARTY_KEY); return saved && PARTY.test(saved) ? saved : null; } catch { return null; }
+  try { if (sessionStorage.getItem(AWAY_KEY)) return null; } catch {}
+  return savedParty();
 }
-/** You left the family party: don't put you back in it on a reload. */
-export function forgetPlazaParty() { try { sessionStorage.removeItem(PARTY_KEY); } catch {} }
+/** You left the family party (solo, or a room with friends): a reload in this tab doesn't put you back. */
+export function awayFromFamily() { try { sessionStorage.setItem(AWAY_KEY, '1'); } catch {} }
+/** Back in the family party. */
+export function backWithFamily() { try { sessionStorage.removeItem(AWAY_KEY); } catch {} }
 
 /** A family member's plaza character (from the look they share in the party): blob: URL of a .glb, or null. */
 export async function lookModel(look) {

@@ -11,7 +11,7 @@ import { Person } from './person.js';
 import { Input } from './input.js';
 import { Sfx } from './sfx.js';
 import { Minimap } from './minimap.js';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, forgetPlazaParty, isFamilyParty, lookModel } from './avatarworld.js';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js';
 import { Party } from './party.js';
 import { DayNight } from './daynight.js';
 import { Weather } from './weather.js';
@@ -163,6 +163,39 @@ const places = [
   ...city.farms.map((f) => ({ x: f.x, z: f.z, color: '#a8322a', icon: '', label: '' })),
 ];
 const map = new Minimap(places);
+// ---- the map pin: a beam of light shines up from it so you can see where to go from far away
+const pinBeam = (() => {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const fade = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); return c; })());
+  // (drawn through buildings, so you can always see which way it is)
+  const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, map: fade, transparent: true, opacity, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide });
+  const H = 420;
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, H, 20, 1, true).translate(0, H / 2, 0), mat(0xffb703, 0.5));
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, H, 12, 1, true).translate(0, H / 2, 0), mat(0xfff6c8, 0.9));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(4, 5.2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  ring.position.y = 0.25;
+  for (const m of [outer, core, ring]) { m.renderOrder = 5; m.frustumCulled = false; g.add(m); }
+  return { g, outer, core, ring, t: 0 };
+})();
+let lastMe = { x: 0, z: 0 };
+map.onPin = (p) => {
+  if (!p) { pinBeam.g.visible = false; flash('📍 Pin taken away', 1.5); return; }
+  pinBeam.g.position.set(p.x, groundHeight(p.x, p.z), p.z); pinBeam.g.visible = true;
+  const m = Math.hypot(p.x - lastMe.x, p.z - lastMe.z);
+  flash(`📍 Pin dropped ${m > 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m'} away. Close the map and follow the light!`, 2.2);
+  sfx.beep(880, 0.12);
+};
+function updatePin(dt, me) {
+  if (!map.pin) return;
+  const d = Math.hypot(map.pin.x - me.x, map.pin.z - me.z);
+  if (d < 14 && !map.open) { map.setPin(null); flash('📍 You made it!', 2.5); sfx.beep(660, 0.12); setTimeout(() => sfx.beep(990, 0.18), 140); return; }
+  pinBeam.t += dt;
+  const near = Math.min(1, Math.max(0.12, (d - 12) / 80));      // fades out as you get close, so it doesn't block your view
+  pinBeam.outer.material.opacity = 0.5 * near; pinBeam.core.material.opacity = 0.9 * near;
+  const k = 1 + (pinBeam.t % 1.2) / 1.2 * 0.8; pinBeam.ring.scale.set(k, 1, k); pinBeam.ring.material.opacity = 0.85 * (1 - (k - 1) / 0.8);
+  // far away it gets wider, so it's still easy to spot
+  const w = Math.max(1, d / 160); pinBeam.outer.scale.set(w, 1, w); pinBeam.core.scale.set(w, 1, w);
+}
 const racing = new Racing({ scene, sw: city.speedway, hooks: {
   flash: (t, d) => flash(t, d),
   beep: (f, d) => sfx.beep(f, d),
@@ -221,7 +254,11 @@ let started = false;
 function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); }
 $('go').addEventListener('click', begin);
 $('go').focus();
-$('mapwrap').addEventListener('pointerdown', () => map.toggle());
+function toggleMap() {
+  map.toggle();
+  if (map.open) $('maphint').textContent = key('Click a spot to drop a 📍 pin (click it again to take it away) · scroll to zoom · drag to move · M to close',
+    'Stick moves the cross · A drops a 📍 pin · RT / LT zoom · View or B to close', 'Tap a spot to drop a 📍 pin (tap it again to take it away) · pinch to zoom · drag to move');
+}
 
 let flashT = 0;
 function flash(msg, t = 1.8) { ui.prompt.textContent = msg; ui.prompt.classList.remove('hidden'); flashT = t; }
@@ -421,7 +458,8 @@ const partyEl = $('party'), partyBody = $('party-body'), partyMsg = $('party-msg
 let myName = '';
 try { myName = localStorage.getItem('carworld:name') || ''; } catch {}
 let myLook = null;
-const familyCode = fromPlaza() ? plazaParty() : null;
+const familyCode = plazaParty();
+let friendsForm = false;   // in your family party, but looking at the start/join form for a friends party
 plazaPlayer().then((p) => {
   if (!p) return;
   if (p.name && !myName) myName = p.name;
@@ -430,9 +468,11 @@ plazaPlayer().then((p) => {
   if (p.model) person.useModel(p.model);     // walk around as your plaza character
 }).catch(() => {}).then(() => { if (familyCode) joinFamilyParty(familyCode); });
 // Walked in from the family plaza: you're in your family's party straight away (no code to type).
-async function joinFamilyParty(code) {
+async function joinFamilyParty(code, back = false) {
   if (party.active) return;
   try {
+    backWithFamily();
+    if (back) flash('🏡 Back in your family party', 3);
     await party.join(code, myName || 'Player', myLook);
     await new Promise((r) => setTimeout(r, 700));
     const others = party.players.filter((p) => p.id !== party.id).map((p) => p.name);
@@ -442,27 +482,35 @@ async function joinFamilyParty(code) {
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function partyOpen() { return !partyEl.classList.contains('hidden'); }
 function openParty() { partyMsg.textContent = ''; renderParty(); partyEl.classList.remove('hidden'); setTimeout(() => partyEl.querySelector('button, input')?.focus(), 30); }
-function closeParty() { partyEl.classList.add('hidden'); document.activeElement?.blur?.(); }
+function closeParty() { friendsForm = false; partyEl.classList.add('hidden'); document.activeElement?.blur?.(); }
 function renderParty() {
-  if (!party.active) {
-    partyBody.innerHTML = `<label for="p-name">Your name</label><input id="p-name" maxlength="14" autocomplete="off" value="${esc(myName)}" placeholder="Your name">
+  const fam = familyPartyCode();
+  if (!party.active || friendsForm) {
+    const inFamily = party.active && isFamilyParty(party.code);
+    partyBody.innerHTML = `${fam ? '<div>Playing with friends this time? You get a party code to share. When you leave that party, you go back to your family party.</div>' : ''}
+      <label for="p-name">Your name</label><input id="p-name" maxlength="14" autocomplete="off" value="${esc(myName)}" placeholder="Your name">
       <button id="p-create" class="primary">Start a party</button>
       <div class="or">or join a friend's party</div>
       <label for="p-code">Party code</label><input id="p-code" maxlength="4" autocomplete="off" placeholder="ABCD">
-      <button id="p-join">Join</button><button id="p-close">Close</button>`;
+      <button id="p-join">Join</button>${fam && !inFamily ? '<button id="p-family">🏡 Back to my family party</button>' : ''}${inFamily ? '<button id="p-back">Back</button>' : '<button id="p-close">Close</button>'}`;
   } else {
     const host = party.isHost, g = party.game;
-    partyBody.innerHTML = `${isFamilyParty(party.code) ? '<div>🏡 Your family party: everyone in your family who comes in from the plaza joins it.</div>' : `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>`}
+    partyBody.innerHTML = `${isFamilyParty(party.code) ? '<div>🏡 Your family party: everyone in your family joins it when they open Car World. This device remembers it.</div>' : `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>`}
       <div class="plist">${party.players.map((p, i) => `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${i === 0 ? '⭐ ' : ''}${esc(p.name)}${p.id === party.id ? ' (you)' : ''}</div>`).join('')}</div>
       ${host ? `<button id="p-tag" class="game">🏷️ Play Tag</button><button id="p-cops" class="game">🚓 Play Cops &amp; Robbers</button><button id="p-race" class="game">🏁 Race (3 laps)</button><button id="p-drag" class="game">🚦 Drag race</button><button id="p-derby" class="game">💥 Demolition derby</button><button id="p-stunts" class="game">🔥 Monster truck stunts</button>${g ? '<button id="p-free">🚗 Stop the game (free drive)</button>' : ''}`
         : `<div class="or">${g ? 'Game on!' : `Waiting for ${esc(party.players[0]?.name || 'the host')} to pick a game…`}</div>`}
-      <button id="p-leave">Leave party</button><button id="p-close">Close</button>`;
+      ${isFamilyParty(party.code) ? '<button id="p-friends">👥 Play with friends instead</button>' : ''}<button id="p-leave">${isFamilyParty(party.code) ? 'Leave family party' : 'Leave party'}</button><button id="p-close">Close</button>`;
   }
   const on = (id, f) => { const el = partyBody.querySelector('#' + id); if (el) el.onclick = f; };
   const nameNow = () => { const n = (partyBody.querySelector('#p-name')?.value || '').trim().slice(0, 14) || 'Player'; myName = n; try { localStorage.setItem('carworld:name', n); } catch {} return n; };
   const busy = async (f) => { partyMsg.textContent = 'Connecting…'; try { await f(); partyMsg.textContent = ''; renderParty(); partyEl.querySelector('button')?.focus(); } catch (e) { partyMsg.textContent = e.message || 'Could not connect'; } };
-  on('p-create', () => busy(() => party.create(nameNow(), myLook)));
-  on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => party.join(c, nameNow(), myLook)); });
+  // a friends party replaces the family one (one party at a time)
+  const switchTo = async (f) => { if (party.active) { if (isFamilyParty(party.code)) awayFromFamily(); await party.leave(); } friendsForm = false; await f(); };
+  on('p-create', () => busy(() => switchTo(() => party.create(nameNow(), myLook))));
+  on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => switchTo(() => party.join(c, nameNow(), myLook))); });
+  on('p-family', () => busy(() => switchTo(async () => { backWithFamily(); await party.join(fam, myName || 'Player', myLook); })));
+  on('p-friends', () => { friendsForm = true; renderParty(); partyEl.querySelector('button, input')?.focus(); });
+  on('p-back', () => { friendsForm = false; renderParty(); partyEl.querySelector('button')?.focus(); });
   on('p-tag', () => { party.startGame('tag'); closeParty(); });
   on('p-cops', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players'; return; } party.startGame('cops'); closeParty(); });
   on('p-race', () => { party.startGame('race'); closeParty(); });
@@ -470,7 +518,15 @@ function renderParty() {
   on('p-derby', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players (or try the DERBY pad on your own)'; return; } party.startGame('derby'); closeParty(); });
   on('p-stunts', () => { party.startGame('stunts'); closeParty(); });
   on('p-free', () => { party.startGame(null); racing.end(true); games.end(true); renderParty(); });
-  on('p-leave', () => { forgetPlazaParty(); busy(() => party.leave()); });
+  on('p-leave', () => {
+    const wasFamily = isFamilyParty(party.code);
+    if (wasFamily) awayFromFamily();
+    busy(async () => {
+      await party.leave();
+      // a friends party is a one-off: leaving it puts you back with your family
+      if (!wasFamily && fam) { await joinFamilyParty(fam, true); }
+    });
+  });
   on('p-close', closeParty);
 }
 party.planes = planes;
@@ -666,7 +722,15 @@ function frame() {
   let v = P.vehicle;
 
   if (started) {
-    if (s.map) map.toggle();
+    if (s.map || (map.open && s.back)) toggleMap();
+    // the big map is open: the Xbox stick moves its cross; you stop (flying keeps going)
+    if (map.open) {
+      if (input.usedPad && !IS_TOUCH) map.pad(s, dt);
+      if (P.mode === 'drive' || P.mode === 'foot') { s.throttle = s.steer = s.moveX = s.moveY = 0; s.brake = 0; s.handbrake = true; s.boost = false; }
+      s.use = s.action = s.siren = false;
+    }
+    // Space boosts: the booster comes with full gas
+    if (P.mode === 'drive' && s.boost) s.throttle = 1;
     if (s.use) {
       if (P.mode === 'drive') exitVehicle();
       else if (P.mode === 'heli') leaveHeli();
@@ -875,6 +939,7 @@ function frame() {
   const friends = [...party.remotes.values()].filter((r) => r.cur).map((r) => ({ x: r.pos.x, z: r.pos.z, color: party.colorOf(r.id), it: party.game?.kind === 'tag' && party.game.it === r.id }));
   for (const f of fires.markers()) friends.push({ x: f.x, z: f.z, color: '#ff4500', it: true });
   if (chase.target) friends.push({ x: chase.target.pos.x, z: chase.target.pos.z, color: '#ff0000', it: true });
+  lastMe = me; updatePin(dt, me);
   map.draw(me, P.mode === 'plane' ? 1400 : P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, all, helisAndPlanes, friends);
 
   hud(dt, s);
@@ -942,7 +1007,7 @@ function hud(dt) {
     ui.gear.textContent = v.speed < -0.3 ? 'R' : Math.abs(v.speed) < 0.3 ? 'N' : 'D' + Math.max(1, sfx.gear);
     fuelEl.classList.remove('hidden'); fuelEl.classList.toggle('low', v.fuel < 0.15); fuelBar.style.width = Math.round(v.fuel * 100) + '%';
     boostEl.classList.remove('hidden'); boostEl.classList.toggle('on', v.boosting); boostBar.style.width = Math.round(v.boost * 100) + '%';
-    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Space skid · Shift 🚀 boost<br>E hop out · ' + (v.spec.siren ? (v.spec.siren === 'lights' ? 'Q lights · ' : 'Q siren · ') : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn (twice: a song) · N radio · M map · R back on the road',
+    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Shift skid · Space 🚀 boost<br>E hop out · ' + (v.spec.siren ? (v.spec.siren === 'lights' ? 'Q lights · ' : 'Q siren · ') : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn (twice: a song) · N radio · M map (click to drop a 📍 pin) · R back on the road',
       'RT gas · LT brake · stick steers · B skid · A 🚀 boost<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : '') + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · LS radio · View map · Menu back on the road', '');
   } else if (P.mode === 'plane') {
     const pl = P.plane, S = pl.spec, fast = pl.speed > S.vrot;
@@ -967,7 +1032,7 @@ function hud(dt) {
   } else {
     ui.tag.innerHTML = 'On foot<small>Walk up to any vehicle or helicopter</small>';
     ui.speedo.classList.add('hidden');
-    ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · M map · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
+    ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · M map (click to drop a 📍 pin) · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.prompt.classList.add('hidden'); }
   else if (P.mode === 'foot' && started) {

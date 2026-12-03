@@ -31,7 +31,7 @@ import { CHARACTERS, CHAR_BY_ID, applyLook, freeCharacter, charOf, cssColor, add
 import { Lodge } from './lodge.js';
 import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
 import { preloadModel, setLowModels, useModel } from './skinrig.js';
-import { plazaPlayer, fromPlaza, plazaChoices, plazaHomeUrl, plazaParty, forgetPlazaParty, isFamilyParty, lookModel } from './avatarworld.js';
+import { plazaPlayer, fromPlaza, plazaChoices, plazaHomeUrl, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js';
 import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
@@ -1601,6 +1601,11 @@ async function connectTo(code) {
   online.view = 'connecting'; online.code = code.split(''); renderOnline();
   try {
     const N = curNet();
+    if (online.kind === 'ride' && rideNet.code && rideNet.code !== code) {
+      if (isFamilyParty(rideNet.code)) awayFromFamily();
+      rideNet.send('bye', { id: rideNet.id }); ride.clear();
+    }
+    if (online.kind === 'ride' && isFamilyParty(code)) backWithFamily();
     await N.join(code, { name: racerName(), char: game.char, look: myLook, sport: game.sport, regular: game.regular }, online.kind);
     // wait a moment for the room list, then make sure there's space
     await new Promise(r => setTimeout(r, 700));
@@ -1615,10 +1620,14 @@ function joinOnline(kind = 'sbx') { online.kind = kind; online.code = ['A', 'A',
 async function leaveOnline(toLodge = true) {
   if (online.kind === 'ride' && game.mode === 'online') {
     // leaving a ride-together room
+    const wasFamily = isFamilyParty(rideNet.code);
     if (rideNet.code) rideNet.send('bye', { id: rideNet.id });
-    forgetPlazaParty();
+    if (wasFamily) awayFromFamily();
     await rideNet.leave(); ride.clear(); updateFriendsBtn(); onlineEl.classList.add('hidden'); online.view = 'off'; online.kind = 'sbx';
-    showMenu(); return;
+    showMenu();
+    // a room with friends is a one-off: leaving it puts you back with your family
+    if (!wasFamily && familyPartyCode()) { backWithFamily(); joinFamilyParty(familyPartyCode(), true); }
+    return;
   }
   if (net.code) net.send('left', { id: net.id });
   await net.leave(); online.view = 'off'; onlineEl.classList.add('hidden');
@@ -1647,18 +1656,22 @@ function renderOnline() {
   const N = curNet(), rideKind = online.kind === 'ride';
   onlineEl.querySelector('.panel-title').textContent = rideKind ? '👥 Ride with friends' : '🌐 Snowboard Cross · Online';
   onlineEl.querySelector('.lodge-head .muted').textContent = rideKind ? 'Up to 6 riders · see each other anywhere on the mountain' : 'Up to 6 riders · bots fill the empty gates';
-  document.getElementById('online-leave').textContent = rideKind && online.view === 'lobby' ? 'Leave room' : 'Leave';
+  document.getElementById('online-leave').textContent = rideKind && (online.view === 'choose' || online.view === 'code') && ride.active ? 'Back' : rideKind && online.view === 'lobby' ? (isFamilyParty(N.code) ? 'Leave family party' : 'Leave room') : 'Leave';
   if (online.view === 'choose') {
-    onlineBody.innerHTML = `<div class="comp-desc">Start a room and tell your friends the code, or join theirs. Everyone in the room sees each other riding, on the lifts and flying.</div>` +
-      `<div class="choose-btns"><button id="btn-ride-host" class="big">👥 Host a room ${usePad ? '(X)' : '(O)'}</button><button id="btn-ride-join" class="opt">🔑 Join with a code ${usePad ? '(Y)' : '(J)'}</button></div>`;
+    const fam = familyPartyCode() && !isFamilyParty(rideNet.code);
+    onlineBody.innerHTML = `<div class="comp-desc">Playing with friends this time? Start a room and tell them the code, or join theirs. Everyone in the room sees each other riding, on the lifts and flying.${familyPartyCode() ? ' When you leave the room, you go back to your family party.' : ''}</div>` +
+      `<div class="choose-btns"><button id="btn-ride-host" class="big">👥 Host a room ${usePad ? '(X)' : '(O)'}</button><button id="btn-ride-join" class="opt">🔑 Join with a code ${usePad ? '(Y)' : '(J)'}</button>` +
+      (fam ? `<button id="btn-ride-family" class="opt">🏡 Back to my family party</button>` : '') + `</div>`;
     document.getElementById('btn-ride-host').onclick = () => hostOnline('ride');
     document.getElementById('btn-ride-join').onclick = () => joinOnline('ride');
+    if (fam) document.getElementById('btn-ride-family').onclick = () => { online.kind = 'ride'; openOnline('connecting'); connectTo(familyPartyCode()); };
     go.classList.add('hidden'); help.innerHTML = usePad ? '🎮 <b>X</b> host · <b>Y</b> join · <b>B</b> back' : '<b>O</b> host · <b>J</b> join · <b>Esc</b> back';
     return;
   }
   if (online.view === 'lobby' && rideKind) {
     const list = N.players.slice(0, MAX_PLAYERS);
-    onlineBody.innerHTML = (isFamilyParty(N.code) ? `<div class="comp-desc">🏡 Your family party: everyone in your family who comes in from the plaza joins it.</div>`
+    onlineBody.innerHTML = (isFamilyParty(N.code) ? `<div class="comp-desc">🏡 Your family party: everyone in your family joins it when they open Snow Game. This device remembers it.</div>` +
+        `<div class="choose-btns"><button id="btn-ride-friends" class="opt">👥 Play with friends instead ${usePad ? '(Y)' : '(J)'}</button></div>`
       : `<div class="comp-desc">Room code (tell your friends):</div><div class="room-code">${N.code.split('').map(ch => `<span>${ch}</span>`).join('')}</div>`) +
       `<div class="panel-title">Riders in the room (${list.length} / ${MAX_PLAYERS})</div><div class="online-players">` +
       list.map(p => `<div class="${p.id === N.id ? 'me' : ''}">${charTag(p.id === N.id ? game.char : p.char)}${escapeHtml(p.name)}${p.id === N.id ? ' (you)' : ''}</div>`).join('') + '</div>' +
@@ -1666,6 +1679,8 @@ function renderOnline() {
       `<div class="tag-box"><b>👑 The crown</b> goes to whoever has the highest score right now, and moves to anyone who beats it.<br>` +
       `<b>🏷️ Tag</b> is a game you can start for the whole party from the Grand Lodge's competitions.` +
       (ride.tagOn ? `<br><span class="pr">A round is on: ${escapeHtml(ride._nameOf(ride.tag.it))} is IT · ${fmtSecs(ride.tag.left)} left</span>` : '') + '</div>';
+    const fb = document.getElementById('btn-ride-friends');
+    if (fb) fb.onclick = () => openOnline('choose');
     go.textContent = 'Go ride!'; go.classList.remove('hidden');
     help.innerHTML = usePad ? '🎮 <b>A</b> go ride · <b>B</b> back to the menu · <b>X</b> leave the room' : '<b>Enter</b> go ride · <b>Esc</b> back to the menu · <b>X</b> leave the room';
     return;
@@ -1709,17 +1724,17 @@ function hostStart() {
   startOnlineRace(plan);
 }
 document.getElementById('online-go').onclick = () => { if (online.view === 'code') connectTo(online.code.join('')); else if (online.view === 'lobby') { if (online.kind === 'ride') closeFriends(true); else hostStart(); } };
-document.getElementById('online-leave').onclick = () => leaveOnline(true);
+document.getElementById('online-leave').onclick = () => { if (online.kind === 'ride' && (online.view === 'choose' || online.view === 'code') && ride.active) openOnline('lobby'); else leaveOnline(true); };
 
 function updateOnline(dt, inp) {
   const pad = (...b) => b.some(i => inp.padTaps.has(i));
   const rideKind = online.kind === 'ride';
   if (inp.menuPressed || pad(BTN.B)) {
-    if (rideKind) { if (online.view === 'lobby') closeFriends(false); else if (online.view === 'code' || online.view === 'choose') { if (online.view === 'code') { online.view = 'choose'; renderOnline(); } else closeFriends(false); } return; }
+    if (rideKind) { if (online.view === 'lobby') closeFriends(false); else if (online.view === 'code' || online.view === 'choose') { if (online.view === 'code') { online.view = 'choose'; renderOnline(); } else if (ride.active) openOnline('lobby'); else closeFriends(false); } return; }
     if (online.view === 'code') { onlineEl.classList.add('hidden'); online.view = 'off'; openLodge(); } else leaveOnline(true); return;
   }
   if (rideKind && online.view === 'choose') { if (pad(BTN.X) || inp.taps.has('KeyO')) hostOnline('ride'); else if (pad(BTN.Y) || inp.taps.has('KeyJ')) joinOnline('ride'); }
-  if (rideKind && online.view === 'lobby') { if (inp.confirmPressed) { closeFriends(true); return; } if (pad(BTN.X) || inp.taps.has('KeyX')) { leaveOnline(); return; } }
+  if (rideKind && online.view === 'lobby') { if (inp.confirmPressed) { closeFriends(true); return; } if (pad(BTN.X) || inp.taps.has('KeyX')) { leaveOnline(); return; } if (isFamilyParty(rideNet.code) && (pad(BTN.Y) || inp.taps.has('KeyJ'))) { openOnline('choose'); return; } }
   if (online.view === 'code') {
     let changed = false;
     for (const t of inp.taps) {
@@ -2904,10 +2919,11 @@ const plazaReady = plazaPlayer().then((p) => {
   if (rideNet.code) rideNet.update({ look: myLook });
 });
 // Walked in from the family plaza: you're in your family's party straight away (no code to type).
-const familyCode = cameFromPlaza ? plazaParty() : null;
+const familyCode = plazaParty();
 if (familyCode) plazaReady.catch(() => {}).then(() => joinFamilyParty(familyCode));
-async function joinFamilyParty(code) {
+async function joinFamilyParty(code, back = false) {
   if (rideNet.code) return;
+  if (back) hud.popup('🏡 Back in your family party', 0);
   try {
     await rideNet.join(code, { name: racerName(), char: game.char, look: myLook, sport: game.sport, regular: game.regular }, 'ride');
     await new Promise(r => setTimeout(r, 700));
