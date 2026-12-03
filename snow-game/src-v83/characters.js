@@ -23,9 +23,15 @@ const OLD = { alpine: 'avalanche', berry: 'ember', lavender: 'aurora', teal: 'su
 export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
 
 // Your Avatar World character (avatarworld.js), added as one more rider in the picker so you can still
-// switch to the others. Its id includes your name, so a friend's plaza character (which we can't load)
-// never shows up as yours: it falls back to the first rider like any unknown id.
+// switch to the others. Its id includes your name, so a friend's plaza character never shows up as yours:
+// it's built from the look they share (addFamilyCharacter), or falls back to the first rider like any unknown id.
 export const isPlazaChar = (id) => typeof id === 'string' && id.startsWith('plaza-');
+// A family member's plaza character (built from the look they share in your party): known by its id so
+// they ride as themselves, but not added to your picker.
+export function addFamilyCharacter(id, name, model) {
+  if (!isPlazaChar(id) || CHAR_BY_ID[id]) return;
+  CHAR_BY_ID[id] = { ...CHARACTERS[0], id, name: name || 'Family', model, plaza: true };
+}
 export function addPlazaCharacter(p) {
   const id = 'plaza-' + (p.name || 'you').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16);
   if (CHAR_BY_ID[id]) return id;

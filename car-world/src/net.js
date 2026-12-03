@@ -41,7 +41,7 @@ export class Net {
     this.channel = ch;
     ch.on('presence', { event: 'sync' }, () => {
       const st = ch.presenceState(), list = [];
-      for (const id of Object.keys(st)) { const p = st[id][0]; if (p) list.push({ id, name: p.name, joinedAt: p.joinedAt, color: p.color }); }
+      for (const id of Object.keys(st)) { const p = st[id][0]; if (p) list.push({ id, name: p.name, joinedAt: p.joinedAt, color: p.color, look: p.look }); }
       list.sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
       this.players = list;
       if (this.onPlayers) this.onPlayers(list);

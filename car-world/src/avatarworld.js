@@ -29,7 +29,7 @@ export function fromPlaza() {
 /** Back through the plaza door: into the plaza's Car World building. */
 export function plazaHomeUrl() { return hubBase() + '#from=car-world'; }
 
-/** { name, model (blob: URL of a .glb), portrait (PNG data URL), hubUrl } or null. */
+/** { name, look, model (blob: URL of a .glb), portrait (PNG data URL), hubUrl } or null. */
 export async function plazaPlayer() {
   let ticket = location.hash.includes('aw=');
   try { ticket = ticket || !!sessionStorage.getItem('avatar-world-ticket:car-world'); } catch {}
@@ -38,9 +38,42 @@ export async function plazaPlayer() {
     const AW = await import(/* @vite-ignore */ sdkUrl());
     const p = await AW.getPlayer({ gameId: 'car-world' });
     if (!p) return null;
-    return { name: p.name, model: await p.avatarUrl('lowpoly'), portrait: p.portrait(96), hubUrl: AW.hubUrl };
+    return { name: p.name, look: p.look, model: await p.avatarUrl('lowpoly'), portrait: p.portrait(96), hubUrl: AW.hubUrl };
   } catch (e) {
     console.warn('Avatar World: riding as a regular character', e);
+    return null;
+  }
+}
+
+// ---- Your family's party
+// Everyone who walks in from the same family plaza gets the same 10-letter party code (#awp=…), so the
+// family drives together without typing a code. (The game's own codes are 4 letters, so nobody else can
+// join it from the Join box.) Kept for this tab, so a reload goes back into the party.
+const PARTY = /^[A-Z]{10}$/;
+const PARTY_KEY = 'avatar-world-party:car-world';
+export const isFamilyParty = (code) => PARTY.test(code || '');
+/** The family party code, or null. */
+export function plazaParty() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const v = h.get('awp');
+  if (v !== null) {
+    h.delete('awp');
+    const rest = h.toString();
+    history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+    if (PARTY.test(v)) { try { sessionStorage.setItem(PARTY_KEY, v); } catch {} return v; }
+  }
+  try { const saved = sessionStorage.getItem(PARTY_KEY); return saved && PARTY.test(saved) ? saved : null; } catch { return null; }
+}
+/** You left the family party: don't put you back in it on a reload. */
+export function forgetPlazaParty() { try { sessionStorage.removeItem(PARTY_KEY); } catch {} }
+
+/** A family member's plaza character (from the look they share in the party): blob: URL of a .glb, or null. */
+export async function lookModel(look) {
+  try {
+    const AW = await import(/* @vite-ignore */ sdkUrl());
+    return AW.avatarUrlForLook ? await AW.avatarUrlForLook(look) : null;
+  } catch (e) {
+    console.warn('Avatar World: could not build a family character', e);
     return null;
   }
 }

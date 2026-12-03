@@ -11,7 +11,7 @@ import { Person } from './person.js';
 import { Input } from './input.js';
 import { Sfx } from './sfx.js';
 import { Minimap } from './minimap.js';
-import { fromPlaza, plazaHomeUrl, plazaPlayer } from './avatarworld.js';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, forgetPlazaParty, isFamilyParty, lookModel } from './avatarworld.js';
 import { Party } from './party.js';
 import { DayNight } from './daynight.js';
 import { Weather } from './weather.js';
@@ -200,6 +200,7 @@ let all = vehicles;          // the shared vehicles and any computer racers / de
 let lastAiKey = '';
 const party = new Party({ scene, vehicles, helis, hooks: {
   flash: (t) => flash(t, 3.5),
+  lookModel: (look) => lookModel(look),
   onGameStart: (g, role, idx) => gameStart(g, role, idx),
   onCaught: () => caught(),
   onKicked: () => { if (P.mode === 'drive') { forceOut(); flash('Your friend got in first!'); } },
@@ -419,11 +420,25 @@ function caught() {
 const partyEl = $('party'), partyBody = $('party-body'), partyMsg = $('party-msg');
 let myName = '';
 try { myName = localStorage.getItem('carworld:name') || ''; } catch {}
+let myLook = null;
+const familyCode = fromPlaza() ? plazaParty() : null;
 plazaPlayer().then((p) => {
   if (!p) return;
   if (p.name && !myName) myName = p.name;
+  myLook = p.look || null;
+  if (party.active) party.net.update({ look: myLook });
   if (p.model) person.useModel(p.model);     // walk around as your plaza character
-}).catch(() => {});
+}).catch(() => {}).then(() => { if (familyCode) joinFamilyParty(familyCode); });
+// Walked in from the family plaza: you're in your family's party straight away (no code to type).
+async function joinFamilyParty(code) {
+  if (party.active) return;
+  try {
+    await party.join(code, myName || 'Player', myLook);
+    await new Promise((r) => setTimeout(r, 700));
+    const others = party.players.filter((p) => p.id !== party.id).map((p) => p.name);
+    if (others.length) flash(`🏡 Driving with your family: ${others.join(', ')}`, 4);
+  } catch (e) { console.warn('Family party: could not connect', e); }
+}
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function partyOpen() { return !partyEl.classList.contains('hidden'); }
 function openParty() { partyMsg.textContent = ''; renderParty(); partyEl.classList.remove('hidden'); setTimeout(() => partyEl.querySelector('button, input')?.focus(), 30); }
@@ -437,7 +452,7 @@ function renderParty() {
       <button id="p-join">Join</button><button id="p-close">Close</button>`;
   } else {
     const host = party.isHost, g = party.game;
-    partyBody.innerHTML = `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+    partyBody.innerHTML = `${isFamilyParty(party.code) ? '<div>🏡 Your family party: everyone in your family who comes in from the plaza joins it.</div>' : `<div>Party code (tell your friends):</div><div class="room-code">${party.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>`}
       <div class="plist">${party.players.map((p, i) => `<div><span class="dot" style="background:${party.colorOf(p.id)}"></span>${i === 0 ? '⭐ ' : ''}${esc(p.name)}${p.id === party.id ? ' (you)' : ''}</div>`).join('')}</div>
       ${host ? `<button id="p-tag" class="game">🏷️ Play Tag</button><button id="p-cops" class="game">🚓 Play Cops &amp; Robbers</button><button id="p-race" class="game">🏁 Race (3 laps)</button><button id="p-drag" class="game">🚦 Drag race</button><button id="p-derby" class="game">💥 Demolition derby</button><button id="p-stunts" class="game">🔥 Monster truck stunts</button>${g ? '<button id="p-free">🚗 Stop the game (free drive)</button>' : ''}`
         : `<div class="or">${g ? 'Game on!' : `Waiting for ${esc(party.players[0]?.name || 'the host')} to pick a game…`}</div>`}
@@ -446,8 +461,8 @@ function renderParty() {
   const on = (id, f) => { const el = partyBody.querySelector('#' + id); if (el) el.onclick = f; };
   const nameNow = () => { const n = (partyBody.querySelector('#p-name')?.value || '').trim().slice(0, 14) || 'Player'; myName = n; try { localStorage.setItem('carworld:name', n); } catch {} return n; };
   const busy = async (f) => { partyMsg.textContent = 'Connecting…'; try { await f(); partyMsg.textContent = ''; renderParty(); partyEl.querySelector('button')?.focus(); } catch (e) { partyMsg.textContent = e.message || 'Could not connect'; } };
-  on('p-create', () => busy(() => party.create(nameNow())));
-  on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => party.join(c, nameNow())); });
+  on('p-create', () => busy(() => party.create(nameNow(), myLook)));
+  on('p-join', () => { const c = (partyBody.querySelector('#p-code').value || '').trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { partyMsg.textContent = 'The code is 4 letters'; return; } busy(() => party.join(c, nameNow(), myLook)); });
   on('p-tag', () => { party.startGame('tag'); closeParty(); });
   on('p-cops', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players'; return; } party.startGame('cops'); closeParty(); });
   on('p-race', () => { party.startGame('race'); closeParty(); });
@@ -455,7 +470,7 @@ function renderParty() {
   on('p-derby', () => { if (party.players.length < 2) { partyMsg.textContent = 'You need at least 2 players (or try the DERBY pad on your own)'; return; } party.startGame('derby'); closeParty(); });
   on('p-stunts', () => { party.startGame('stunts'); closeParty(); });
   on('p-free', () => { party.startGame(null); racing.end(true); games.end(true); renderParty(); });
-  on('p-leave', () => busy(() => party.leave()));
+  on('p-leave', () => { forgetPlazaParty(); busy(() => party.leave()); });
   on('p-close', closeParty);
 }
 party.planes = planes;
@@ -904,7 +919,7 @@ function hud(dt) {
   rosterEl.classList.toggle('hidden', !party.active);
   if (party.active) {
     const g = party.game;
-    rosterEl.innerHTML = `<div style="opacity:.7;font-size:11px">PARTY ${party.code}</div>` + party.players.map((p) => {
+    rosterEl.innerHTML = `<div style="opacity:.7;font-size:11px">${isFamilyParty(party.code) ? 'FAMILY PARTY' : `PARTY ${party.code}`}</div>` + party.players.map((p) => {
       let extra = '';
       if (g && g.kind === 'tag') extra = (g.it === p.id ? ' 🏷️' : '') + ` <span style="opacity:.7">${Math.round(g.itTime?.[p.id] || 0)}s</span>`;
       if (g && g.kind === 'cops') extra = g.roles[p.id] === 'cop' ? ' 🚓' : g.caught[p.id] ? ' 🔒' : ' 💰';

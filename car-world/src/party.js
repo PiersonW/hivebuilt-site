@@ -62,9 +62,10 @@ export class Party {
   colorOf(id) { const i = this.net.players.findIndex((p) => p.id === id); return PLAYER_COLORS[(i < 0 ? 0 : i) % PLAYER_COLORS.length]; }
   nameOf(id) { return this.net.players.find((p) => p.id === id)?.name || 'Friend'; }
 
-  async create(name) { await this.join(newCode(), name); }
-  async join(code, name) {
-    await this.net.join(code.toUpperCase(), { name });
+  async create(name, look = null) { await this.join(newCode(), name, look); }
+  /** look: your plaza character's look (shared so family see you as yourself), or null. */
+  async join(code, name, look = null) {
+    await this.net.join(code.toUpperCase(), { name, look });
     if (this.net.players.length > MAX_PLAYERS) { await this.leave(); throw new Error('That party is full'); }
     this.onChange?.(this);
   }
@@ -126,6 +127,7 @@ export class Party {
     }
     this.knownIds = ids;
     for (const r of [...this.remotes.values()]) if (!ids.has(r.id)) this._drop(r);
+    for (const r of this.remotes.values()) this._dressRemote(r);
     if (this.isHost && this.game) this._fixGame(list);
     this.onChange?.(this);
   }
@@ -136,7 +138,17 @@ export class Party {
     r.person.show(false);
     this.scene.add(r.tag);
     this.remotes.set(id, r);
+    this._dressRemote(r);
     return r;
+  }
+
+  /** A friend from your family plaza walks around as their own plaza character (built from the look they share). */
+  _dressRemote(r) {
+    if (r.looked || !this.hooks.lookModel) return;
+    const look = this.net.players.find((p) => p.id === r.id)?.look;
+    if (!look) return;
+    r.looked = true;
+    this.hooks.lookModel(look).then((url) => { if (url && this.remotes.get(r.id) === r) r.person.useModel(url); });
   }
 
   _drop(r) {

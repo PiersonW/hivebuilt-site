@@ -27,11 +27,11 @@ import { Net, newCode, LETTERS, MAX_PLAYERS, dayClock } from './net.js';
 import { RideTogether } from './ride.js';
 import { Sfx } from './sfx.js';
 import { IS_TOUCH, TouchControls } from './touch.js';
-import { CHARACTERS, applyLook, freeCharacter, charOf, cssColor, addPlazaCharacter, isPlazaChar } from './characters.js';
+import { CHARACTERS, CHAR_BY_ID, applyLook, freeCharacter, charOf, cssColor, addPlazaCharacter, addFamilyCharacter, isPlazaChar } from './characters.js';
 import { Lodge } from './lodge.js';
 import { Wardrobe, wearGear, SLOTS, ITEM as ITEM_BY_ID, gearModelsReady } from './gear.js';
 import { preloadModel, setLowModels, useModel } from './skinrig.js';
-import { plazaPlayer, fromPlaza, plazaChoices, plazaHomeUrl } from './avatarworld.js';
+import { plazaPlayer, fromPlaza, plazaChoices, plazaHomeUrl, plazaParty, forgetPlazaParty, isFamilyParty, lookModel } from './avatarworld.js';
 import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
@@ -1559,9 +1559,27 @@ const onlineEl = document.getElementById('online-panel'), onlineBody = document.
 const online = { view: 'off', code: ['A', 'A', 'A', 'A'], cur: 0, msg: '', kind: 'sbx' };
 const rideBadge = document.getElementById('ride-badge');
 const curNet = () => online.kind === 'ride' ? rideNet : net;
-ride.onChange = () => { resolveChar(rideNet); if (game.mode === 'online' && online.kind === 'ride') renderOnline(); updateFriendsBtn(); };
+ride.onChange = (list) => { familyLooks(list || rideNet.players); resolveChar(rideNet); if (game.mode === 'online' && online.kind === 'ride') renderOnline(); updateFriendsBtn(); };
+// your party's name: the family party (from the plaza) has no code to share
+const roomLabel = () => isFamilyParty(rideNet.code) ? 'Family' : rideNet.code;
+// family members from the plaza ride as their own plaza characters: built from the look each one shares
+let myLook = null;
+const lookPending = new Set();
+function familyLooks(list) {
+  for (const p of list) {
+    if (p.id === rideNet.id || !isPlazaChar(p.char) || !p.look || CHAR_BY_ID[p.char] || lookPending.has(p.char)) continue;
+    lookPending.add(p.char);
+    lookModel(p.look).then((url) => {
+      if (!url) return;
+      addFamilyCharacter(p.char, p.name, url);
+      const f = ride.friends.get(p.id);
+      if (f) ride._dress(f, p.char, p.name);
+      updateFriendsBtn();
+    });
+  }
+}
 function updateFriendsBtn() {
-  document.getElementById('friends-label').textContent = ride.active ? `Your party · room ${rideNet.code}` : 'Ride with friends';
+  document.getElementById('friends-label').textContent = ride.active ? (isFamilyParty(rideNet.code) ? 'Your family party' : `Your party · room ${rideNet.code}`) : 'Ride with friends';
   document.getElementById('friends-sub').textContent = ride.active ? `${ride.count} rider${ride.count === 1 ? '' : 's'} · invite or leave` : 'Start a party or join one with a code';
   renderParty();
 }
@@ -1583,7 +1601,7 @@ async function connectTo(code) {
   online.view = 'connecting'; online.code = code.split(''); renderOnline();
   try {
     const N = curNet();
-    await N.join(code, { name: racerName(), char: game.char, sport: game.sport, regular: game.regular }, online.kind);
+    await N.join(code, { name: racerName(), char: game.char, look: myLook, sport: game.sport, regular: game.regular }, online.kind);
     // wait a moment for the room list, then make sure there's space
     await new Promise(r => setTimeout(r, 700));
     if (N.players.length > MAX_PLAYERS && !N.players.slice(0, MAX_PLAYERS).some(p => p.id === N.id)) { await N.leave(); online.view = 'code'; online.msg = `Room ${code} is full (6 riders).`; }
@@ -1598,6 +1616,7 @@ async function leaveOnline(toLodge = true) {
   if (online.kind === 'ride' && game.mode === 'online') {
     // leaving a ride-together room
     if (rideNet.code) rideNet.send('bye', { id: rideNet.id });
+    forgetPlazaParty();
     await rideNet.leave(); ride.clear(); updateFriendsBtn(); onlineEl.classList.add('hidden'); online.view = 'off'; online.kind = 'sbx';
     showMenu(); return;
   }
@@ -1639,7 +1658,8 @@ function renderOnline() {
   }
   if (online.view === 'lobby' && rideKind) {
     const list = N.players.slice(0, MAX_PLAYERS);
-    onlineBody.innerHTML = `<div class="comp-desc">Room code (tell your friends):</div><div class="room-code">${N.code.split('').map(ch => `<span>${ch}</span>`).join('')}</div>` +
+    onlineBody.innerHTML = (isFamilyParty(N.code) ? `<div class="comp-desc">🏡 Your family party: everyone in your family who comes in from the plaza joins it.</div>`
+      : `<div class="comp-desc">Room code (tell your friends):</div><div class="room-code">${N.code.split('').map(ch => `<span>${ch}</span>`).join('')}</div>`) +
       `<div class="panel-title">Riders in the room (${list.length} / ${MAX_PLAYERS})</div><div class="online-players">` +
       list.map(p => `<div class="${p.id === N.id ? 'me' : ''}">${charTag(p.id === N.id ? game.char : p.char)}${escapeHtml(p.name)}${p.id === N.id ? ' (you)' : ''}</div>`).join('') + '</div>' +
       `<div class="muted">Go ride: helicopter, summit, lifts or competitions. You'll see each other with name tags (and on the lift's trail map). You stay in the room until you leave it. ${usePad ? 'X' : 'A / S / D / F'} (a grab button) on the snow shoves whoever's beside you.</div>` +
@@ -2183,7 +2203,7 @@ function rideEvents(dt) {
 }
 const fmtSecs = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
 function rideBadgeHtml() {
-  let h = `👥 Room ${rideNet.code} · ${ride.count} rider${ride.count === 1 ? '' : 's'}`;
+  let h = `👥 ${isFamilyParty(rideNet.code) ? 'Family' : `Room ${rideNet.code}`} · ${ride.count} rider${ride.count === 1 ? '' : 's'}`;
   if (ride.crownId) h += `<div class="crown-line">👑 ${ride.crownId === rideNet.id ? 'You have the crown' : `${escapeHtml(ride.crownName)} has the crown`} · ${ride.scoreOf(ride.crownId).toLocaleString()}</div>`;
   else if (ride.count > 1) h += `<div class="crown-line muted">👑 Score the most to wear the crown</div>`;
   if (crownNews) h += `<div class="tag-news">${crownNews.html}</div>`;
@@ -2353,13 +2373,13 @@ function renderParty() {
       `<button class="lb-party-btn" id="party-go">👥 Start or join a party</button><div class="lb-party-note">Friends join from their own computer, phone or Xbox with a 4-letter code. Up to 6.</div>`;
   } else {
     const list = rideNet.players.slice(0, MAX_PLAYERS);
-    h = `<div class="lb-party-title">Party <span class="lb-code">${rideNet.code}</span></div>` +
+    h = `<div class="lb-party-title">${isFamilyParty(rideNet.code) ? 'Family party' : `Party <span class="lb-code">${rideNet.code}</span>`}</div>` +
       list.map(p => {
         const me = p.id === rideNet.id, f = !me && ride.friends.get(p.id);
         const st = me ? 'you' : !f || f.off || !f.snaps.length ? 'in the lobby' : (STATUS[f.rider.state] || 'riding').toLowerCase();
         return slotHtml(me ? game.char : p.char, p.name, st, me);
       }).join('') +
-      (list.length < MAX_PLAYERS ? `<div class="lb-slot empty">+ Invite friends with code <b>&nbsp;${rideNet.code}</b></div>` : '') +
+      (list.length < MAX_PLAYERS ? (isFamilyParty(rideNet.code) ? `<div class="lb-slot empty">+ Family who come in from the plaza</div>` : `<div class="lb-slot empty">+ Invite friends with code <b>&nbsp;${rideNet.code}</b></div>`) : '') +
       (ride.tagOn ? `<div class="lb-party-note">🏷️ Tag is on · ${escapeHtml(ride._nameOf(ride.tag.it))} is IT</div>` : '') +
       `<button class="lb-party-btn" id="party-go">Party options (invite, leave)</button>`;
   }
@@ -2880,7 +2900,23 @@ const plazaReady = plazaPlayer().then((p) => {
   if (!choices || choices.char === 'plaza') setChar(id, false);
   else renderCharPicks();
   if (!nameEl.value.trim()) nameEl.value = p.name;
+  myLook = p.look || null;
+  if (rideNet.code) rideNet.update({ look: myLook });
 });
+// Walked in from the family plaza: you're in your family's party straight away (no code to type).
+const familyCode = cameFromPlaza ? plazaParty() : null;
+if (familyCode) plazaReady.catch(() => {}).then(() => joinFamilyParty(familyCode));
+async function joinFamilyParty(code) {
+  if (rideNet.code) return;
+  try {
+    await rideNet.join(code, { name: racerName(), char: game.char, look: myLook, sport: game.sport, regular: game.regular }, 'ride');
+    await new Promise(r => setTimeout(r, 700));
+    if (rideNet.players.length > MAX_PLAYERS && !rideNet.players.slice(0, MAX_PLAYERS).some(p => p.id === rideNet.id)) {
+      await rideNet.leave(); ride.clear(); hud.popup(`Your family party is full (${MAX_PLAYERS} riders)`, 0, true);
+    } else if (rideNet.players.length > 1) hud.popup(`🏡 Riding with your family: ${rideNet.players.filter(p => p.id !== rideNet.id).map(p => escapeHtml(p.name)).join(', ')}`, 0);
+    updateFriendsBtn();
+  } catch (e) { console.warn('Family party: could not connect', e); }
+}
 // From the plaza: the screen stays black (index.html) until you're in the lodge as the right rider —
 // your plaza character loaded and on, not a built-in rider first — then it fades in. (Gives up after
 // 12 seconds and fades in anyway.)
