@@ -15839,7 +15839,7 @@ async function tf(e) {
 	if (!n || typeof n.name != "string") return null;
 	let r = n.name, i = Dd(n.look), a = Gd(i);
 	try {
-		let e = await nf(await Md(new URL("../models/people/", Xd).href), i);
+		let e = await af(await Md(new URL("../models/people/", Xd).href), i);
 		e.animate(.4, 0), a = Wd(e.root.children[0]) ?? a;
 	} catch (e) {
 		console.warn("Avatar World: portrait fallback", e);
@@ -15847,7 +15847,7 @@ async function tf(e) {
 	let o = /* @__PURE__ */ new Map(), s = (e = "lowpoly") => {
 		if (!Yd.includes(e)) return Promise.reject(/* @__PURE__ */ Error(`Avatar World: no "${e}" style yet`));
 		let t = o.get(e);
-		return t || (t = af(i), o.set(e, t)), t;
+		return t || (t = sf(i), o.set(e, t)), t;
 	}, c = /* @__PURE__ */ new Map();
 	return {
 		name: r,
@@ -15863,11 +15863,16 @@ async function tf(e) {
 		}
 	};
 }
-async function nf(e, t) {
+var nf = /* @__PURE__ */ new Map();
+function rf(e) {
+	let t = Dd(e), n = JSON.stringify(t), r = nf.get(n);
+	return r || (r = sf(t).then((e) => URL.createObjectURL(new Blob([e], { type: "model/gltf-binary" }))), nf.set(n, r)), r;
+}
+async function af(e, t) {
 	let n = Hd(e, t);
 	return await n.ready(), n;
 }
-var rf = {
+var of = {
 	Hips: "Hips",
 	Abdomen: "Spine",
 	Torso: "Spine1",
@@ -15875,7 +15880,7 @@ var rf = {
 	Neck: "Neck",
 	Head: "Head"
 };
-for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(rf, {
+for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(of, {
 	[`Shoulder${e}`]: `${t}Shoulder`,
 	[`UpperArm${e}`]: `${t}Arm`,
 	[`LowerArm${e}`]: `${t}ForeArm`,
@@ -15885,8 +15890,8 @@ for (let [e, t] of [["L", "Left"], ["R", "Right"]]) Object.assign(rf, {
 	[`Foot${e}`]: `${t}Foot`,
 	[`Foot${e}_end`]: `${t}ToeBase`
 });
-async function af(e) {
-	let t = await Md(new URL("../models/people/", Xd).href), n = (await nf(t, e)).root.children[0];
+async function sf(e) {
+	let t = await Md(new URL("../models/people/", Xd).href), n = (await af(t, e)).root.children[0];
 	n.updateMatrixWorld(!0);
 	let i = new J().copy(n.matrixWorld).invert(), a = [];
 	if (n.traverse((e) => {
@@ -15970,7 +15975,7 @@ async function af(e) {
 	k.bind(new Hr(w));
 	let j = /* @__PURE__ */ new Map();
 	for (let e of w) {
-		let t = rf[e.name];
+		let t = of[e.name];
 		t && (j.set(e.name, t), e.name = t);
 	}
 	let M = new Set(w.map((e) => e.name)), P = new H(), ee = [
@@ -15995,4 +16000,4 @@ async function af(e) {
 		animations: ee
 	});
 }
-export { Yd as STYLES, Jd as VERSION, tf as getPlayer, Zd as hubUrl };
+export { Yd as STYLES, Jd as VERSION, rf as avatarUrlForLook, tf as getPlayer, Zd as hubUrl };
