@@ -481,7 +481,7 @@ export class Lodge {
   sit(seat) { this.sitting = seat; this.v = 0; this.pos.copy(seat.pos); this.yaw = seat.yaw; this.snapCam = false; }
   stand() { const s = this.sitting; if (!s) return; this.sitting = null; this.pos.copy(s.front); this.v = 0; }
 
-  // inp: { turn (-1..1, + = right), move (-1..1, + = forward) }. Returns 'exit' when you walk out the door,
+  // inp: { turn (-1..1, + = right), move (-1..1, + = forward), run (sprint, plaza characters) }. Returns 'exit' when you walk out the door,
   // 'alarm' the moment the door alarm goes off.
   update(dt, inp) {
     const t = performance.now() / 1000;
@@ -497,8 +497,11 @@ export class Lodge {
       else { this._place(dt); return null; }
     }
     this.yaw += turn * 2.4 * dt * (move < -0.1 ? -1 : 1) * (Math.abs(move) > 0.1 ? 0.85 : 1);
-    const want = move > 0 ? move * WALK_SPEED : move * 1.4;
-    this.v += (want - this.v) * Math.min(1, dt * 8);
+    // your plaza character moves as in the plaza: a jog, and Shift (LT, or the stick pushed all the way) to sprint
+    const plaza = this.rider && this.rider.rig && this.rider.rig.hasPlazaMoves();
+    const want = plaza ? (move > 0 ? move * (inp.run ? PLAZA_RUN : PLAZA_JOG) : move * 0.5 * PLAZA_JOG)
+      : move > 0 ? move * WALK_SPEED : move * 1.4;
+    this.v += (want - this.v) * Math.min(1, dt * (plaza ? 12 : 8));
     let out = null;
     if (Math.abs(this.v) > 0.01) {
       const F = V(Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -587,6 +590,8 @@ function sitPose() {
 // standing (phase / amount 0) or walking: joints in the body's own frame (+z forward, +x = the body's left)
 // Walking pace in the lodge (m/s) and the length of one full stride (two steps): long, easy steps.
 const WALK_SPEED = 2.0, STRIDE = 1.5;
+// Your plaza character's jog and sprint, the same as in the plaza (avatar-world main.ts WALK / RUN)
+const PLAZA_JOG = 5.3, PLAZA_RUN = 8.2;
 function standPose(ph, a) {
   // each foot swings forward lifted, then plants and slides back under you (about the step length)
   const feet = [0, 1].map(i => { const s = ph + i * Math.PI; return V(i ? -0.11 : 0.11, 0.06 + 0.13 * a * Math.max(0, Math.cos(s)), 0.38 * a * Math.sin(s)); });

@@ -1449,7 +1449,7 @@ function updateShop(dt, inp) {
   }
   if (inp.menuPressed) { showMenu(); return; }
   const move = inp.up ? 1 : inp.down ? -1 : Math.abs(inp.stickY || 0) > 0.25 ? -inp.stickY : 0;
-  const res = lodge.update(dt, { turn: inp.steer || 0, move });
+  const res = lodge.update(dt, { turn: inp.steer || 0, move, run: inp.brake || Math.abs(inp.stickY || 0) > 0.95 });
   if (res === 'exit') { walkOut(); return; }
   if (res === 'plaza') { goToPlaza(); return; }
   if (res === 'alarm') {

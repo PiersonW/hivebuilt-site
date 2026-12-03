@@ -487,28 +487,35 @@ class SkinRig {
     }
   }
 
-  // Walking about on foot (the lodge): if the model brought its own Idle and Walk animations (your
-  // plaza character does), play those, the same walk as in the plaza, instead of the posed stepping.
-  // Call after the pose for the frame; returns false when the model has no such clips.
+  // Walking about on foot (the lodge): if the model brought its own Idle, Walk and Run animations (your
+  // plaza character does), play those exactly as the plaza does (avatar-world character.ts animate()),
+  // instead of the posed stepping. Call after the pose for the frame; returns false when the model has no such clips.
+  hasPlazaMoves() { return ['Idle', 'Walk', 'Run'].every(n => this.clips.some(c => c.name === n)); }
   walkClip(dt, speed) {
     const find = (n) => this.clips.find(c => c.name === n);
     if (!this.mixer) {
-      const walk = find('Walk'), idle = find('Idle');
+      const walk = find('Walk'), idle = find('Idle'), run = find('Run');
       if (!walk || !idle) { this.mixer = false; return false; }
       this.mixer = new THREE.AnimationMixer(this.obj);
       this.acts = { idle: this.mixer.clipAction(idle), walk: this.mixer.clipAction(walk) };
+      if (run) this.acts.run = this.mixer.clipAction(run);
       for (const a of Object.values(this.acts)) { a.play(); a.setEffectiveWeight(0); }
-      this.walkW = 0;
+      this.w = { idle: 1, walk: 0, run: 0 };
     }
     if (this.mixer === false) return false;
     // back to the rest pose (the clips only turn bones; fingers keep their grip)
     for (const bone of this.bones) { const bd = this.bind.get(bone); bone.quaternion.copy(bd.lq); bone.position.copy(bd.lp); }
-    const want = speed > 0.25 ? 1 : 0;
-    this.walkW += (want - this.walkW) * Math.min(1, dt * 6);
-    this.acts.walk.setEffectiveWeight(this.walkW);
-    this.acts.idle.setEffectiveWeight(1 - this.walkW);
-    // the clip looks right at about 1.6 m/s; faster walking plays it faster (not slower: no moon-walking)
-    this.acts.walk.timeScale = Math.min(1.6, Math.max(0.9, speed / 1.6));
+    // the plaza's numbers: idle under 0.25 m/s, walk under 2.6, else run; 0.2 s cross-fades
+    const want = speed < 0.25 ? 'idle' : (speed < 2.6 || !this.acts.run) ? 'walk' : 'run';
+    const step = dt / 0.2;
+    for (const k of Object.keys(this.acts)) {
+      this.w[k] = k === want ? Math.min(1, this.w[k] + step) : Math.max(0, this.w[k] - step);
+      this.acts[k].setEffectiveWeight(this.w[k]);
+    }
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    // each clip looks right at its own ground speed (walk 1.6, run 5.6 m/s); never slower than that (no moon-walking)
+    this.acts.walk.timeScale = clamp(speed / 1.6, 0.8, 1.6);
+    if (this.acts.run) this.acts.run.timeScale = clamp(speed / 5.6, 1, 1.5);
     this.mixer.update(dt);
     return true;
   }
