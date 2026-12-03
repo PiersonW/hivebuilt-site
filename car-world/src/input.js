@@ -51,7 +51,7 @@ export class Input {
       this.touch.x = x; this.touch.y = y;
       knob.style.transform = `translate(${x * 45}px, ${y * 45}px)`;
     };
-    stick.addEventListener('pointerdown', (e) => { id = e.pointerId; stick.setPointerCapture(id); move(e); });
+    stick.addEventListener('pointerdown', (e) => { id = e.pointerId; try { stick.setPointerCapture(id); } catch { /* (it still works without) */ } move(e); });
     stick.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
     const up = (e) => { if (e.pointerId !== id) return; id = null; this.touch.x = this.touch.y = 0; knob.style.transform = ''; };
     stick.addEventListener('pointerup', up); stick.addEventListener('pointercancel', up);
@@ -61,9 +61,9 @@ export class Input {
       const off = () => { this.touch[key] = false; el.classList.remove('on'); };
       el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
     };
-    hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn'); hold('t-boost', 'boost');
+    hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn'); hold('t-boost', 'boost'); hold('t-skid', 'skid');
     const tap = (elId, name) => document.getElementById(elId).addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch.taps.add(name); });
-    tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map');
+    tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map'); tap('t-reset', 'reset'); tap('t-radio', 'radio');
   }
 
   _k(name) { return KEYS[name].some((k) => this.keys.has(k) || this.tapped.has(k)); }
@@ -133,6 +133,9 @@ export class Input {
     if (t.gas) { s.throttle = 1; s.climb = 1; }
     if (t.brake) { s.brake = 1; s.sink = 1; }
     if (t.horn) s.horn = true;
+    if (t.skid) s.handbrake = true;
+    if (t.taps.has('reset')) s.reset = true;
+    if (t.taps.has('radio')) s.radio = true;
     if (t.boost) { s.boost = true; s.throttle = 1; }
     if (t.taps.has('use')) s.use = true;
     if (t.taps.has('siren')) s.siren = true;

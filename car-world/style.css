@@ -35,9 +35,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .tb.on { background: rgba(255,210,63,.6); }
 #t-gas { right: 20px; bottom: 36px; }
 #t-brake { right: 20px; bottom: 148px; width: 84px; height: 84px; }
-#t-use { right: 24px; top: 70px; }
-#t-siren { right: 110px; top: 70px; font-size: 24px; }
-#t-horn { right: 196px; top: 70px; font-size: 24px; }
+/* the small buttons, in one bar (landscape: a row along the top right; portrait: a grid above the stick) */
+#tbar { position: absolute; top: 70px; right: 20px; display: flex; flex-direction: row-reverse; gap: 8px; pointer-events: none; }
+#tbar .tb { position: static; font-size: 22px; width: 62px; height: 52px; }
+#t-use { font-size: 13px !important; width: 76px !important; }
+#t-skid { font-size: 13px !important; }
+.keys-touch { display: none; font-size: 14px; opacity: .85; line-height: 1.7; max-width: 520px; }
+.touch-mode #start .keys { display: none; }
+.touch-mode .keys-touch { display: block; }
 .touch-mode #speedo { bottom: auto; top: 140px; right: 24px; width: 96px; height: 96px; }
 .touch-mode #spd { font-size: 32px; }
 .touch-mode #help { display: none; }
@@ -46,8 +51,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #mapwrap { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 #bigmap { width: min(92vw, 86vh); height: min(92vw, 86vh); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
 .maphint { font-size: 13px; opacity: .8; }
-#t-act { right: 282px; top: 70px; font-size: 24px; }
-#t-boost { right: 368px; top: 70px; font-size: 24px; }
+
 #boost { width: 56px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 4px; overflow: hidden; position: relative; }
 #boost::before { content: '🚀'; position: absolute; left: -16px; top: -5px; font-size: 11px; }
 #boost i { display: block; height: 100%; width: 100%; background: #ff9f1c; border-radius: 4px; }
@@ -107,3 +111,49 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .touch-mode #roster { top: 380px; }
 /* messages above the minimap; menus above everything */
 #hud { z-index: 2; } #mapwrap { z-index: 1; } #paint, #party, #start { z-index: 5; }
+
+/* phones held upright: compact top bar, small buttons in a grid above the stick, map and speedo on the right */
+@media (max-aspect-ratio: 1/1) {
+  .touch-mode #tbar { top: auto; right: auto; left: 10px; bottom: 206px; flex-direction: row; flex-wrap: wrap-reverse; width: 116px; gap: 6px; }
+  .touch-mode #tbar .tb { width: 54px; height: 46px; font-size: 19px; border-radius: 13px; }
+  .touch-mode #t-use { width: 54px !important; font-size: 10px !important; }
+  .touch-mode #t-skid { font-size: 11px !important; }
+  .touch-mode #clock-btn, .touch-mode #wx-btn { top: 10px; }
+  .touch-mode #stick { left: 18px; bottom: 26px; width: 160px; height: 160px; }
+  .touch-mode .hud-btn { top: 10px; padding: 5px 9px; font-size: 13px; }
+  .touch-mode #party-btn { right: 10px; } .touch-mode #party-btn .lbl { display: none; }
+  .touch-mode #clock-btn { right: 62px; } .touch-mode #wx-btn { right: 164px; }
+  .touch-mode #veh-tag { top: 48px; left: 12px; font-size: 17px; max-width: 60vw; }
+  .touch-mode #veh-tag small { display: none; }
+  .touch-mode #speedo { top: 52px; right: 10px; width: 84px; height: 84px; }
+  .touch-mode #spd { font-size: 26px; }
+  .touch-mode #minimap { top: 146px; right: 10px; width: 112px; height: 112px; }
+  .touch-mode #banner { top: 84px; max-width: calc(100vw - 120px); left: 12px; transform: none; text-align: left; }
+  .touch-mode #banner-title { font-size: 15px; } .touch-mode #banner-sub { font-size: 11px; }
+  .touch-mode #lights { top: 150px; }
+  .touch-mode #prompt { bottom: 360px; font-size: 15px; }
+  .touch-mode #roster { top: 270px; right: 10px; font-size: 11px; }
+}
+/* the booster sits by the GAS button (your right thumb) */
+.touch-mode #tbar #t-boost { position: fixed; right: 128px; bottom: 40px; width: 66px; height: 66px; border-radius: 50%; font-size: 26px; }
+/* phones held sideways (short screens): speedo and map top left, the buttons in a row along the top */
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .touch-mode #tbar { top: 50px; right: 10px; gap: 6px; }
+  .touch-mode #tbar .tb { width: 52px; height: 44px; font-size: 18px; }
+  .touch-mode #t-use { width: 66px !important; font-size: 11px !important; }
+  .touch-mode .hud-btn { top: 8px; padding: 4px 9px; font-size: 13px; }
+  .touch-mode #party-btn { right: 10px; } .touch-mode #clock-btn { right: 112px; } .touch-mode #wx-btn { right: 214px; }
+  .touch-mode #veh-tag { top: 8px; left: 12px; font-size: 16px; }
+  .touch-mode #veh-tag small { display: none; }
+  .touch-mode #speedo { top: 40px; left: 10px; right: auto; width: 78px; height: 78px; }
+  .touch-mode #spd { font-size: 24px; }
+  .touch-mode #minimap { top: 40px; left: 96px; right: auto; width: 96px; height: 96px; }
+  .touch-mode #stick { left: 18px; bottom: 18px; width: 140px; height: 140px; }
+  .touch-mode #t-brake { bottom: 128px; width: 76px; height: 76px; }
+  .touch-mode #t-gas { bottom: 22px; }
+  .touch-mode #banner { top: 104px; }
+  .touch-mode #banner-title { font-size: 15px; } .touch-mode #banner-sub { font-size: 11px; }
+  .touch-mode #lights { top: 150px; }
+  .touch-mode #prompt { bottom: 40%; font-size: 15px; }
+  .touch-mode #roster { top: 104px; right: 10px; font-size: 11px; }
+}

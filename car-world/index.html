@@ -25,7 +25,7 @@
   <div id="help"></div>
   <canvas id="minimap" width="170" height="170"></canvas>
   <a id="home" class="hidden" href="#">← Plaza</a>
-  <button id="party-btn" class="hud-btn">👥 Friends</button>
+  <button id="party-btn" class="hud-btn">👥<span class="lbl"> Friends</span></button>
   <button id="clock-btn" class="hud-btn" title="Skip ahead 3 hours (T)">☀️ 8:00 AM</button>
   <button id="wx-btn" class="hud-btn" title="Rain on / off (Y)">☀️ Dry</button>
   <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-sub"></div></div>
@@ -37,11 +37,16 @@
   <div id="stick"><div id="knob"></div></div>
   <button id="t-gas" class="tb big">GAS</button>
   <button id="t-brake" class="tb big">BRAKE</button>
-  <button id="t-use" class="tb">IN / OUT</button>
-  <button id="t-siren" class="tb">🚨</button>
-  <button id="t-horn" class="tb">📯</button>
-  <button id="t-act" class="tb hidden">⚙️</button>
-  <button id="t-boost" class="tb hidden">🚀</button>
+  <div id="tbar">
+    <button id="t-use" class="tb">IN / OUT</button>
+    <button id="t-boost" class="tb hidden">🚀</button>
+    <button id="t-act" class="tb hidden">⚙️</button>
+    <button id="t-siren" class="tb">🚨</button>
+    <button id="t-horn" class="tb">📯</button>
+    <button id="t-skid" class="tb hidden">SKID</button>
+    <button id="t-radio" class="tb hidden">📻</button>
+    <button id="t-reset" class="tb" title="Back on the road">↺</button>
+  </div>
 </div>
 
 <div id="paint" class="hidden">
@@ -75,6 +80,7 @@
     <b>Plane:</b> hold ↑ down the runway to take off · ↑ ↓ climb / dive · ← → turn · Space / Shift throttle · E jump out<br>
     <b>Xbox:</b> RT gas / up · LT brake / down · stick steers · Y in / out · X siren · LB horn · RB action · B skid · LS radio · d-pad ↑ time, ↓ rain · View map · Menu friends
   </div>
+  <div class="keys-touch">Stick: steer and walk · <b>GAS</b> / <b>BRAKE</b> · <b>IN / OUT</b> hops in and out<br>🚀 boost · ⚙️ the vehicle's special trick · 🚨 siren · 📯 horn · ↺ back on the road<br>Drag the screen to look around · tap the map to make it big</div>
 </div>
 
 <script type="module" src="src/main.js"></script>

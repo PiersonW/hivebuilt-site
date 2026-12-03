@@ -866,7 +866,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 
-const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost');
+const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost'), tSkid = $('t-skid'), tRadio = $('t-radio'), tReset = $('t-reset'), tHorn = $('t-horn');
 let lightsKey = '';
 /** The race start lights at the top of the screen (five reds, or the drag strip's tree). */
 function lightsHud() {
@@ -915,6 +915,9 @@ function hud(dt) {
   ui.siren.classList.toggle('hidden', !(v && v.spec.siren));
   ui.act.classList.toggle('hidden', !(v && v.spec.action));
   tBoost.classList.toggle('hidden', !v);
+  tSkid.classList.toggle('hidden', !v); tRadio.classList.toggle('hidden', !v);
+  tHorn.classList.toggle('hidden', !v);
+  tReset.classList.toggle('hidden', P.mode === 'fly' || P.mode === 'heli');
   if (P.mode !== 'drive') boostEl.classList.add('hidden');
   const alt = (y) => Math.max(0, Math.round(y * 3.28084));
   if (P.mode === 'drive') {
