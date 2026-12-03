@@ -334,6 +334,49 @@ export function buildModel(type, color, num) {
     lightsFront(body, 0.99, 0.85, 2.51, 0.34);
     parts.brake = lightsRear(body, 0.99, 0.85, -2.51, 0.38);
     for (const [x, z] of [[0.92, 1.5], [-0.92, 1.5], [0.92, -1.5], [-0.92, -1.5]]) wheels.push(wheel(0.4, 0.3, x, z, z > 0));
+  } else if (type === 'tank') {
+    // a tank: wide hull on two tracks, a turret on top that turns, a long gun
+    const ol = mat(color ?? 0x4b5320, { roughness: 0.8, metalness: 0.2 }), dark = mat(0x22251c, { roughness: 0.9 });
+    for (const s of [1, -1]) body.add(rbox(0.85, 1.0, 7.2, 0.3, dark, s * 1.35, 0.55, 0));          // tracks
+    body.add(rbox(2.9, 0.9, 6.8, 0.15, ol, 0, 1.35, 0));                                           // hull
+    body.add(bx(2.6, 0.3, 1.4, ol, 0, 1.35, 3.2));                                                  // sloped front
+    const turret = new THREE.Group(); turret.position.set(0, 1.8, -0.3); body.add(turret); parts.turret = turret;
+    turret.add(rbox(2.3, 0.8, 3.0, 0.25, ol, 0, 0.4, 0));
+    turret.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.2, 12), dark).translateY(0.9).translateZ(-0.6));   // hatch
+    const barrel = new THREE.Group(); barrel.position.set(0, 0.45, 1.4); turret.add(barrel); parts.barrel = barrel;
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 4.4, 10), dark); gun.rotation.x = Math.PI / 2; gun.position.z = 2.2; gun.castShadow = true; barrel.add(gun);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.5, 10), dark); tip.rotation.x = Math.PI / 2; tip.position.z = 4.3; barrel.add(tip);
+    const star = textPanel('★', 0.8, 0.8, '#ffffff', null); star.position.set(1.16, 0.4, 0); star.rotation.y = Math.PI / 2; turret.add(star);
+    const star2 = textPanel('★', 0.8, 0.8, '#ffffff', null); star2.position.set(-1.16, 0.4, 0); star2.rotation.y = -Math.PI / 2; turret.add(star2);
+    lightsFront(body, 1.15, 1.5, 3.42, 0.2);
+    parts.brake = lightsRear(body, 1.2, 1.4, -3.42, 0.2);
+    for (const s of [1, -1]) for (let k = 0; k < 5; k++) wheels.push(wheel(0.42, 0.5, s * 1.35, -2.6 + k * 1.3, false));
+  } else if (type === 'jeep') {
+    // army jeep: boxy, open top with a roll bar, spare tyre on the back, a star on the hood
+    const ol = paintMat(color ?? 0x556b2f), dark = mat(0x2b2d31);
+    body.add(rbox(2.1, 0.8, 4.6, 0.1, ol, 0, 1.1, 0));
+    body.add(rbox(2.0, 0.35, 1.6, 0.08, ol, 0, 1.6, 1.4));                                          // hood
+    body.add(bx(1.9, 0.6, 0.08, GLASS, 0, 1.85, 0.55));                                             // windscreen
+    for (const s of [1, -1]) body.add(bx(0.08, 1.0, 0.08, dark, s * 0.9, 2.0, -0.6));
+    body.add(bx(1.9, 0.08, 0.08, dark, 0, 2.5, -0.6));                                               // roll bar
+    for (const s of [1, -1]) body.add(bx(0.5, 0.15, 1.0, dark, s * 0.45, 1.55, -0.4));               // seats
+    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 14), TIRE); spare.rotation.x = Math.PI / 2; spare.position.set(0, 1.3, -2.45); body.add(spare);
+    const star = textPanel('★', 0.7, 0.7, '#ffffff', null); star.rotation.x = -Math.PI / 2 + 0.1; star.position.set(0, 1.79, 1.4); body.add(star);
+    lightsFront(body, 0.95, 1.25, 2.31, 0.26);
+    parts.brake = lightsRear(body, 0.95, 1.15, -2.31, 0.24);
+    for (const [x, z] of [[1.0, 1.5], [-1.0, 1.5], [1.0, -1.45], [-1.0, -1.45]]) wheels.push(wheel(0.5, 0.42, x, z, z > 0));
+  } else if (type === 'armytruck') {
+    // army truck: green cab, canvas-covered bed, six wheels
+    const ol = paintMat(color ?? 0x4b5320), canvas = mat(0x6b6b47, { roughness: 1 }), dark = mat(0x2b2d31);
+    body.add(rbox(2.5, 0.7, 8.4, 0.12, dark, 0, 1.05, 0));
+    body.add(rbox(2.4, 1.9, 2.1, 0.18, ol, 0, 2.15, 3.0));
+    body.add(rbox(2.42, 0.75, 1.9, 0.14, GLASS, 0, 2.5, 3.1));
+    body.add(bx(2.5, 0.8, 5.6, ol, 0, 1.75, -1.3));
+    body.add(rbox(2.45, 2.1, 5.5, 0.6, canvas, 0, 3.05, -1.3));                                      // canvas cover
+    const star = textPanel('★', 0.9, 0.9, '#ffffff', null); star.position.set(1.22, 2.2, 3.0); star.rotation.y = Math.PI / 2; body.add(star);
+    lightsFront(body, 1.05, 1.6, 4.07, 0.3);
+    parts.brake = lightsRear(body, 1.1, 1.3, -4.21, 0.3);
+    for (const [x, z] of [[1.08, 3.0], [-1.08, 3.0], [1.05, -1.9], [-1.05, -1.9], [1.05, -3.2], [-1.05, -3.2]]) wheels.push(wheel(0.58, 0.48, x, z, z > 2));
   } else if (type === 'excavator') {
     // tracks, a cab that turns on top, and the arm: boom, stick, bucket (all move: dig.js)
     const y = mat(color ?? 0xf6b40e, { roughness: 0.5, metalness: 0.3 }), dark = mat(0x2b2d31, { roughness: 0.8 });

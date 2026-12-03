@@ -32,6 +32,9 @@ export const SPECS = {
   bus: { name: 'School Bus', note: 'Q flashing lights · F stop sign. Long! Turn late and wide.', siren: 'lights', max: 60 * MPH, accel: 2.3, brake: 6, rev: 4, grip: 6, lat: 4.5, steerMax: 0.62, wheelbase: 6.4, mass: 12000, length: 11.2, width: 2.5, cam: { dist: 18, height: 6 }, engine: E(600, 2400, 6, 6, 'diesel'), horn: 'truck', beeper: true, air: true, action: 'Stop sign' },
   monster: { name: 'Monster Truck', note: 'Giant tires! Jump the ramps and crush cars. F hops.', max: 72 * MPH, accel: 8.5, brake: 11, rev: 8, grip: 6.5, lat: 8.5, steerMax: 0.6, wheelbase: 3.5, mass: 5500, length: 5.6, width: 3.4, cam: { dist: 12.5, height: 4.6 }, engine: E(650, 5000, 4, 8, 'truck'), horn: 'air', action: 'Hop', climb: 3 },
   derby: { name: 'Derby Car', note: 'Bash the others! Hit them with your back end to save your engine.', max: 92 * MPH, accel: 7, brake: 12, rev: 9, grip: 7, lat: 10, steerMax: 0.62, wheelbase: 2.9, mass: 1700, length: 5.0, width: 2.0, cam: { dist: 8, height: 2.7 }, engine: E(750, 5800, 5, 8, 'sedan'), horn: 'car' },
+  tank: { name: 'Tank', note: 'Drag (or the right stick) to aim the turret · F fires · go to the range and knock the targets down!', max: 38 * MPH, accel: 3.2, brake: 8, rev: 4, grip: 10, lat: 5, steerMax: 0.95, wheelbase: 2.4, mass: 50000, length: 7.2, width: 3.4, cam: { dist: 15, height: 6 }, engine: E(500, 2200, 5, 12, 'diesel'), horn: 'air', action: 'Fire' },
+  jeep: { name: 'Army Jeep', note: 'Tough and quick, great on the dirt.', max: 85 * MPH, accel: 7, brake: 12, rev: 9, grip: 8, lat: 10, steerMax: 0.62, wheelbase: 2.95, mass: 2000, length: 4.6, width: 2.1, cam: { dist: 8.5, height: 3 }, engine: E(750, 5200, 5, 6, 'truck'), horn: 'car' },
+  armytruck: { name: 'Army Truck', note: 'Big, slow and strong.', max: 60 * MPH, accel: 2.8, brake: 6.5, rev: 4.5, grip: 6, lat: 5, steerMax: 0.58, wheelbase: 5.2, mass: 12000, length: 8.4, width: 2.5, cam: { dist: 14, height: 5.2 }, engine: E(600, 2300, 6, 6, 'diesel'), horn: 'air', beeper: true, air: true },
   excavator: { name: 'Excavator', note: 'F digs from a dirt or rock pile, then F again drops it into a dump truck (or on the ground).', max: 8 * MPH, accel: 2, brake: 6, rev: 3, grip: 10, lat: 4, steerMax: 0.95, wheelbase: 1.8, mass: 20000, length: 4.4, width: 3.3, cam: { dist: 13, height: 6 }, engine: E(600, 2000, 3, 6, 'diesel'), horn: 'air', beeper: true, action: 'Dig / drop' },
   forklift: { name: 'Forklift', note: 'F lifts the forks up or down. Slide them under a pallet and lift!', max: 12 * MPH, accel: 3.5, brake: 9, rev: 4, grip: 9, lat: 6, steerMax: 0.8, wheelbase: 1.45, mass: 3000, length: 2.6, width: 1.3, cam: { dist: 6.5, height: 3.2 }, engine: E(900, 3500, 2, 4, 'sedan'), horn: 'car', beeper: true, action: 'Forks' },
   tow: { name: 'Tow Truck', note: 'Back up to a car and press F to hook it · F again lets go · Q lights.', max: 90 * MPH, accel: 6, brake: 11, rev: 9, grip: 7, lat: 8.5, steerMax: 0.58, wheelbase: 3.9, mass: 4000, length: 6.6, width: 2.2, cam: { dist: 10, height: 3.4 }, engine: E(700, 5000, 6, 8, 'truck'), horn: 'truck', siren: 'lights', beeper: true, action: 'Hook' },
@@ -64,6 +67,7 @@ export class Vehicle {
     this.flipX = 0; this.spun = 0;
     this.hp = 100; this.dead = false;   // the demolition derby
     this.fuel = 1; this.dirt = 0; this.dentT = 0;
+    this.boost = 1; this.boosting = false;      // the booster: a tank that burns in ~3 s and refills in ~8 s
     const n = Math.max(2, Math.round(this.spec.length / this.spec.width) + 1);
     const r = this.spec.width / 2;
     this.offsets = [];
@@ -133,9 +137,14 @@ export class Vehicle {
     const before = vF;
     const heavy = this.trailer ? 0.75 : 1;     // the trailer makes the semi slower to start and stop
 
-    if (th > 0) {
-      if (vF < -0.5) vF = Math.min(0, vF + S.brake * th * dt);
-      else { const k = Math.max(0, 1 - (vF / S.max) ** 2); vF += S.accel * heavy * th * k * dt; }
+    // the booster: a big shove and a higher top speed while it lasts
+    this.boosting = !!(ctl && ctl.boost && this.boost > 0.02 && vF > -0.5 && !this.dead);
+    if (this.boosting) { this.boost = Math.max(0, this.boost - dt / 3); }
+    else this.boost = Math.min(1, this.boost + dt / 8);
+    const bth = this.boosting ? 1 : th, bmax = this.boosting ? S.max * 1.6 : S.max;
+    if (bth > 0) {
+      if (vF < -0.5) vF = Math.min(0, vF + S.brake * bth * dt);
+      else { const k = Math.max(0, 1 - (vF / bmax) ** 2); vF += (S.accel * heavy + (this.boosting ? 12 : 0)) * bth * k * dt; }
     }
     if (br > 0) {
       if (vF > 0.5) vF = Math.max(0, vF - S.brake * heavy * br * dt);

@@ -47,6 +47,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #bigmap { width: min(92vw, 86vh); height: min(92vw, 86vh); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
 .maphint { font-size: 13px; opacity: .8; }
 #t-act { right: 282px; top: 70px; font-size: 24px; }
+#t-boost { right: 368px; top: 70px; font-size: 24px; }
+#boost { width: 56px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 4px; overflow: hidden; position: relative; }
+#boost::before { content: '🚀'; position: absolute; left: -16px; top: -5px; font-size: 11px; }
+#boost i { display: block; height: 100%; width: 100%; background: #ff9f1c; border-radius: 4px; }
+#boost.on i { background: #ff4d00; box-shadow: 0 0 8px #ff4d00; }
+#boost.hidden { display: none; }
 #alt { font-size: 12px; font-weight: 700; opacity: .85; }
 .touch-mode #minimap { left: auto; right: 24px; bottom: auto; top: 250px; width: 120px; height: 120px; }
 

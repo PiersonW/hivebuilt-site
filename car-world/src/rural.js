@@ -34,6 +34,8 @@ export function buildCountry(group, R, { low }) {
   const arCell = FIELDS.find((f) => f.x1 < -570 && f.z0 > 570);
   // the airport: the square north-west of town (airport.js)
   const apCell = FIELDS.find((f) => f.x1 < -570 && f.z1 < -570);
+  // the army base: the square north-east of town (military.js, built by main.js)
+  info.armyCell = FIELDS.find((f) => f.x0 > 570 && f.z1 < -570);
   // the junkyard: the strip of pasture south of town (main.js builds it, so it can talk to the game)
   info.junkCell = FIELDS.find((f) => f.x0 > -40 && f.x1 < 40 && f.z0 > 570);
 
@@ -41,6 +43,7 @@ export function buildCountry(group, R, { low }) {
     if (f === swCell) { info.speedway = buildSpeedway(group); continue; }
     if (f === arCell) { info.arena = buildArena(group, f); continue; }
     if (f === apCell) { info.airport = buildAirport(group, f); continue; }
+    if (f === info.armyCell) continue;
     const w = f.x1 - f.x0, d = f.z1 - f.z0;
     const m = 8;
     if (f === info.junkCell) {

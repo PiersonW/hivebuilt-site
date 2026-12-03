@@ -11,7 +11,7 @@ const px = (v) => (v + EDGE) * K;
 
 const COLORS = {
   sports: '#ffc300', pickup: '#2f6db5', police: '#3a86ff', fire: '#e63946', ambulance: '#ffffff', semi: '#1d4e89',
-  dump: '#f39c12', van: '#dddddd', suv: '#2d6a4f', moto: '#111111', bus: '#f6b40e', tractor: '#2e7d32', monster: '#1d4ed8', derby: '#8d99ae', tow: '#f77f00', garbage: '#2d6a4f', mixer: '#d62828', race: '#e5383b', icecream: '#ff8fab', excavator: '#f6b40e', forklift: '#f6b40e',
+  dump: '#f39c12', van: '#dddddd', suv: '#2d6a4f', moto: '#111111', bus: '#f6b40e', tractor: '#2e7d32', monster: '#1d4ed8', derby: '#8d99ae', tow: '#f77f00', garbage: '#2d6a4f', mixer: '#d62828', race: '#e5383b', icecream: '#ff8fab', excavator: '#f6b40e', tank: '#4b5320', jeep: '#556b2f', armytruck: '#4b5320', forklift: '#f6b40e',
 };
 
 export class Minimap {

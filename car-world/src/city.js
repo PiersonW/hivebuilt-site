@@ -133,18 +133,35 @@ export function buildCity(scene, { low = false } = {}) {
       : kind === 'fire'
         ? new THREE.MeshStandardMaterial({ map: facade({ wall: '#a63a2b', glass: '#2b3440', frame: '#efe6d6', winW: 0.45, winH: 0.55, seed: 22 }), roughness: 0.85 })
         : new THREE.MeshStandardMaterial({ map: facade({ wall: '#eef1f4', glass: '#3e6f93', frame: '#c9d3dc', winW: 0.8, winH: 0.45, seed: 23 }), roughness: 0.5 });
-    const g = new Geo(); g.box(x0, CURB, z0, x1, CURB + H, bz1, 14, { top: false });
+    const g = new Geo();
     roofGeo.box(x0, CURB + H - 0.6, z0, x1, CURB + H + 0.6, bz1, 14);
+    if (kind === 'fire') {
+      // two real garage bays (13 m deep) you can drive into, behind roll-up doors (main.js opens them)
+      const BW = 3.6, BD = 13, BH = 6, bays = [cx - 8, cx + 8];
+      const chunk = (ax0, az0, ax1, az1, y0 = CURB, y1 = CURB + H, top = CURB + H + 0.6) => { g.box(ax0, y0, az0, ax1, y1, az1, 14, { top: false }); addBox(ax0, az0, ax1, az1, top, kind); };
+      chunk(x0, z0, bays[0] - BW, bz1); chunk(bays[0] + BW, z0, bays[1] - BW, bz1); chunk(bays[1] + BW, z0, x1, bz1);
+      chunk(bays[0] - BW, z0, bays[1] + BW, bz1 - BD);
+      g.box(bays[0] - BW, CURB + BH, bz1 - BD, bays[1] + BW, CURB + H, bz1, 14, { top: false });       // over the doors
+      const inside = new Geo();
+      for (const bx of bays) { inside.flat(bx - BW, bz1 - BD, bx + BW, bz1, CURB + 0.03, 4); inside.quad([bx - BW, CURB + BH, bz1], [bx + BW, CURB + BH, bz1], [bx + BW, CURB + BH, bz1 - BD], [bx - BW, CURB + BH, bz1 - BD], [0, -1, 0], 2, 3); }
+      group.add(inside.mesh(new THREE.MeshStandardMaterial({ color: 0x6c757d, roughness: 0.8, side: THREE.DoubleSide }), { cast: false }));
+      info.fireBays = bays.map((bx) => ({ x: bx, z: bz1 - BD / 2, door: { x: bx, z: bz1 }, w: BW * 2 - 0.4, h: BH }));
+    } else {
+      g.box(x0, CURB, z0, x1, CURB + H, bz1, 14, { top: false });
+      addBox(x0, z0, x1, bz1, CURB + H + 0.6, kind);
+    }
     group.add(g.mesh(mat));
-    addBox(x0, z0, x1, bz1, CURB + H + 0.6, kind);
     lotGeo.flat(x0, bz1, x1, z1, CURB + 0.02, 6);
     const label = { police: ['POLICE', '#1d3557'], fire: ['FIRE STATION 1', '#7a1d14'], hospital: ['HOSPITAL', '#c1121f'] }[kind];
     const sign = signMesh(label[0], { w: 14, h: 2.2, bg: label[1] });
     sign.position.set(cx, CURB + (kind === 'hospital' ? 24 : 9.6), bz1 + 0.06); group.add(sign);
     if (kind === 'fire') {
-      for (const dx of [-8, 8]) {
-        const door = new THREE.Mesh(new THREE.PlaneGeometry(6, 5.6), new THREE.MeshStandardMaterial({ map: canvasTex(64, 128, (gg, W, Hh) => { gg.fillStyle = '#d8d8d8'; gg.fillRect(0, 0, W, Hh); gg.fillStyle = '#9aa0a6'; for (let y = 0; y < Hh; y += 10) gg.fillRect(0, y, W, 2); gg.fillStyle = '#5e7a96'; gg.fillRect(6, 30, W - 12, 18); }, { repeat: false }), roughness: 0.5, metalness: 0.3 }));
-        door.position.set(cx + dx, CURB + 2.8, bz1 + 0.05); group.add(door);
+      const doorMat = new THREE.MeshStandardMaterial({ map: canvasTex(64, 128, (gg, W, Hh) => { gg.fillStyle = '#d8d8d8'; gg.fillRect(0, 0, W, Hh); gg.fillStyle = '#9aa0a6'; for (let y = 0; y < Hh; y += 10) gg.fillRect(0, y, W, 2); gg.fillStyle = '#5e7a96'; gg.fillRect(6, 30, W - 12, 18); }, { repeat: false }), roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+      for (const bay of info.fireBays) {
+        const door = new THREE.Mesh(new THREE.PlaneGeometry(bay.w, bay.h), doorMat);
+        door.position.set(bay.x, CURB + bay.h / 2, bz1 + 0.05); group.add(door);
+        bay.mesh = door; bay.open = 0; bay.y0 = CURB;
+        bay.box = addBox(bay.x - bay.w / 2, bz1 - 0.2, bay.x + bay.w / 2, bz1 + 0.2, CURB + bay.h, 'firedoor');
       }
     } else {
       const door = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), new THREE.MeshStandardMaterial({ color: 0x24384f, roughness: 0.2, metalness: 0.5 }));

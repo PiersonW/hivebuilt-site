@@ -106,6 +106,32 @@ export function buildSpeedway(group) {
     tm.castShadow = tm.receiveShadow = true; group.add(tm, band);
   }
 
+  // ---- guardrails on both sides (no cutting across the grass), with a gap on the corner by the paddock
+  //      so you can drive on and off the track
+  {
+    const segs = [];
+    const gap = (p, side) => side > 0 && p.x < 735 && p.z < 715;
+    for (const side of [1, -1]) for (let i = 0; i < N; i++) {
+      const p = CIRCUIT[i], q = CIRCUIT[(i + 1) % N];
+      if (gap(p, side) || gap(q, side)) continue;
+      const d = side * (W2 + 5);
+      const ax = p.x + p.nx * d, az = p.z + p.nz * d, bx = q.x + q.nx * d, bz = q.z + q.nz * d;
+      segs.push([ax, az, bx, bz]);
+      addCircle(ax, az, 0.45, 1.1);
+    }
+    const rail = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.42, 1), new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.7, roughness: 0.35 }), segs.length);
+    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.75, 0.15), new THREE.MeshStandardMaterial({ color: 0x5c636a, metalness: 0.5, roughness: 0.5 }), segs.length);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    segs.forEach(([ax, az, bx, bz], k) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      q4.setFromAxisAngle(up, Math.atan2(bx - ax, bz - az));
+      sc.set(1, 1, len + 0.05); m4.compose(new THREE.Vector3((ax + bx) / 2, 0.62, (az + bz) / 2), q4, sc); rail.setMatrixAt(k, m4);
+      rail.setColorAt(k, c.set(Math.floor(k / 4) % 2 ? 0xd62828 : 0xf4f4f4));
+      m4.makeTranslation(ax, 0.38, az); post.setMatrixAt(k, m4);
+    });
+    rail.castShadow = true; group.add(rail, post);
+  }
+
   // ---- pit building north of the start straight
   {
     const x0 = 760, x1 = 930, z0 = 598, z1 = 618;

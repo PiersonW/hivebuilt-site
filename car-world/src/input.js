@@ -4,7 +4,7 @@
 
 const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
-  handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'],
+  handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'], boost: ['ShiftLeft', 'ShiftRight', 'KeyB'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
   action: ['KeyF'], map: ['KeyM'], time: ['KeyT'], weather: ['KeyY'], radio: ['KeyN'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
   navUp: ['ArrowUp'], navDown: ['ArrowDown'], back: ['Escape'],
@@ -61,7 +61,7 @@ export class Input {
       const off = () => { this.touch[key] = false; el.classList.remove('on'); };
       el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
     };
-    hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn');
+    hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn'); hold('t-boost', 'boost');
     const tap = (elId, name) => document.getElementById(elId).addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch.taps.add(name); });
     tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map');
   }
@@ -81,7 +81,7 @@ export class Input {
       steer: (this._k('left') ? 1 : 0) - (this._k('right') ? 1 : 0),
       moveX: (this._k('right') ? 1 : 0) - (this._k('left') ? 1 : 0),
       moveY: (this._k('up') ? 1 : 0) - (this._k('down') ? 1 : 0),
-      handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'),
+      handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'), boost: this._k('boost'),
       use: this._t('use'), siren: this._t('siren'), camera: this._t('camera'), reset: this._t('reset'),
       action: this._t('action'), map: this._t('map'), party: this._t('party'), time: this._t('time'), weather: this._t('weather'), radio: this._t('radio'),
       navUp: this._t('navUp'), navDown: this._t('navDown'), ok: false, back: this._t('back'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
@@ -98,6 +98,7 @@ export class Input {
       const lx = dead(p.axes[0] || 0), ly = dead(p.axes[1] || 0);
       const rx = dead(p.axes[2] || 0), ry = dead(p.axes[3] || 0);
       s.throttle = Math.max(s.throttle, v(BTN.RT), b(BTN.A) ? 1 : 0);
+      if (b(BTN.A)) s.boost = true;                                              // A: the booster (with full gas)
       s.brake = Math.max(s.brake, v(BTN.LT));
       s.climb = Math.max(s.climb, v(BTN.RT), b(BTN.A) ? 1 : 0); s.sink = Math.max(s.sink, v(BTN.LT));
       if (Math.abs(lx) > Math.abs(s.steer)) s.steer = -lx;
@@ -132,6 +133,7 @@ export class Input {
     if (t.gas) { s.throttle = 1; s.climb = 1; }
     if (t.brake) { s.brake = 1; s.sink = 1; }
     if (t.horn) s.horn = true;
+    if (t.boost) { s.boost = true; s.throttle = 1; }
     if (t.taps.has('use')) s.use = true;
     if (t.taps.has('siren')) s.siren = true;
     if (t.taps.has('action')) s.action = true;

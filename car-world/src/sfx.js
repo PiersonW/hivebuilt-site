@@ -35,6 +35,7 @@ export class Sfx {
     this.rattle = loop(this.brown, 'bandpass', 140, 2);    // diesel clatter
     this.steps = loop(this.white, 'bandpass', 900, 1.5);   // footsteps (pulsed)
     this.rainL = loop(this.white, 'highpass', 1400, 0.4);  // rain
+    this.jet = loop(this.brown, 'lowpass', 900, 0.7);       // the booster's roar
 
     // engine: saw + square an octave down + a buzzy upper saw, through a lowpass that opens with throttle
     this.eng = ctx.createGain(); this.eng.gain.value = 0;
@@ -49,10 +50,12 @@ export class Sfx {
     this.g1.gain.value = 0.5; this.g2.gain.value = 0.35; this.g3.gain.value = 0.12;
     this.o1.connect(this.g1); this.o2.connect(this.g2); this.o3.connect(this.g3);
     for (const g of [this.g1, this.g2, this.g3]) g.connect(shaper);
-    shaper.connect(this.engF); this.engF.connect(this.eng); this.eng.connect(this.master);
-    // a little wobble (cylinders not quite even)
-    this.lfo = ctx.createOscillator(); this.lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 0.12;
-    this.lfo.connect(lg); lg.connect(this.eng.gain);
+    // a little wobble (cylinders not quite even): on its own gain stage AFTER the engine's volume, so with
+    // the engine off it's silent (it used to wobble the volume itself, so a buzz played while you walked)
+    const trem = ctx.createGain(); trem.gain.value = 1;
+    shaper.connect(this.engF); this.engF.connect(this.eng); this.eng.connect(trem); trem.connect(this.master);
+    this.lfo = ctx.createOscillator(); this.lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 0.35;
+    this.lfo.connect(lg); lg.connect(trem.gain);
     for (const o of [this.o1, this.o2, this.o3, this.lfo]) o.start();
 
     // siren voice
@@ -252,6 +255,8 @@ export class Sfx {
   chute() { if (this.live) { this._burst(this.brown, 'lowpass', 500, 0.8, 0.8, 0.5); this._thump(90, 50, 0.5, 0.3); } }
 
   click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
+  /** The booster roaring (0..1). */
+  booster(k) { if (this.live) this.jet.g.gain.setTargetAtTime(k * 0.7, this.ctx.currentTime, 0.06); }
   /** Rain (0..1) and a clap of thunder (0..1, once). */
   weather(rain, thunder = 0) {
     if (!this.live) return;
