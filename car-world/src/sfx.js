@@ -34,6 +34,7 @@ export class Sfx {
     this.wind = loop(this.white, 'bandpass', 600, 0.4);
     this.rattle = loop(this.brown, 'bandpass', 140, 2);    // diesel clatter
     this.steps = loop(this.white, 'bandpass', 900, 1.5);   // footsteps (pulsed)
+    this.rainL = loop(this.white, 'highpass', 1400, 0.4);  // rain
 
     // engine: saw + square an octave down + a buzzy upper saw, through a lowpass that opens with throttle
     this.eng = ctx.createGain(); this.eng.gain.value = 0;
@@ -251,6 +252,17 @@ export class Sfx {
   chute() { if (this.live) { this._burst(this.brown, 'lowpass', 500, 0.8, 0.8, 0.5); this._thump(90, 50, 0.5, 0.3); } }
 
   click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
+  /** Rain (0..1) and a clap of thunder (0..1, once). */
+  weather(rain, thunder = 0) {
+    if (!this.live) return;
+    const T = this.ctx.currentTime;
+    this.rainL.g.gain.setTargetAtTime(rain * 0.09, T, 0.5);
+    if (thunder > 0) {
+      const d = 0.4 + Math.random() * 1.2;      // the sound comes a moment after the flash
+      this._burst(this.brown, 'lowpass', 180, 0.7, 0.9 * thunder, 2.6, d);
+      this._thump(70, 35, 0.5 * thunder, 1.8, d);
+    }
+  }
   /** A start-light beep (race lights, the drag strip's tree). */
   beep(f = 660, dur = 0.22) {
     if (!this.live) return;

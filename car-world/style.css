@@ -6,12 +6,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #veh-tag { position: absolute; top: 16px; left: 16px; font-weight: 800; font-size: 20px; letter-spacing: .04em; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
 #veh-tag small { display: block; font-weight: 600; font-size: 12px; opacity: .8; letter-spacing: .02em; }
-#prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); background: rgba(10,18,30,.72); border: 2px solid rgba(255,255,255,.35); padding: 10px 18px; border-radius: 14px; font-weight: 700; font-size: 18px; white-space: nowrap; }
+#prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); background: rgba(10,18,30,.72); border: 2px solid rgba(255,255,255,.35); padding: 10px 18px; border-radius: 14px; font-weight: 700; font-size: 18px; max-width: min(92vw, 620px); width: max-content; text-align: center; }
 #prompt kbd { background: #ffd23f; color: #222; border-radius: 6px; padding: 1px 8px; margin-right: 6px; font-family: inherit; }
 #speedo { position: absolute; right: 24px; bottom: 24px; width: 132px; height: 132px; border-radius: 50%; background: rgba(10,18,30,.6); border: 3px solid rgba(255,255,255,.4); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 #spd { font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 #speedo small { font-size: 12px; opacity: .8; font-weight: 700; }
 #gear { font-size: 13px; font-weight: 700; color: #ffd23f; margin-top: 2px; }
+#fuel { width: 56px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 5px; overflow: hidden; position: relative; }
+#fuel::before { content: '⛽'; position: absolute; left: -16px; top: -5px; font-size: 11px; }
+#fuel i { display: block; height: 100%; width: 100%; background: #2ec4b6; border-radius: 4px; }
+#fuel.low i { background: #e5383b; }
+#fuel.hidden { display: none; }
 #help { position: absolute; left: 16px; bottom: 16px; font-size: 12px; opacity: .75; text-shadow: 0 1px 3px rgba(0,0,0,.8); line-height: 1.5; }
 #home { position: absolute; top: 16px; right: 16px; pointer-events: auto; color: #fff; text-decoration: none; background: rgba(10,18,30,.6); padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; }
 
@@ -76,6 +81,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #party button.primary { background: #e5383b; }
 #party button.game { background: #1d4ed8; }
 #party button:focus, #party input:focus { outline: 4px solid #ffd23f; outline-offset: 1px; }
+#paint { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 16px; pointer-events: none; }
+#paint .panel { pointer-events: auto; background: #14202f; border: 2px solid rgba(255,255,255,.25); border-radius: 18px; padding: 16px 18px; width: min(520px, 100%); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+#paint .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 10px 0; }
+#paint .swatches button { aspect-ratio: 1; border-radius: 12px; border: 3px solid rgba(255,255,255,.4); cursor: pointer; }
+#paint button { font: inherit; font-weight: 800; }
+#paint > .panel > button { display: block; width: 100%; margin-top: 8px; font-size: 16px; padding: 10px; border-radius: 12px; border: 0; background: #2b3a4f; color: #fff; cursor: pointer; }
+#paint button:focus { outline: 4px solid #ffd23f; outline-offset: 2px; }
 #party .or { text-align: center; opacity: .6; margin: 12px 0 0; font-size: 13px; }
 .room-code { display: flex; gap: 8px; justify-content: center; margin: 6px 0 12px; }
 .room-code span { background: #ffd23f; color: #14202f; font-size: 34px; font-weight: 900; width: 52px; text-align: center; border-radius: 10px; padding: 4px 0; }
@@ -83,4 +95,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .plist .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
 #party-msg { margin-top: 10px; font-size: 14px; color: #ffd23f; min-height: 1em; }
 .touch-mode .hud-btn { top: 16px; right: 110px; }
+#clock-btn { right: 136px; } #wx-btn { right: 262px; }
+.touch-mode #clock-btn { right: 232px; } .touch-mode #wx-btn { right: 352px; }
+@media (max-width: 600px) { #clock-btn, #wx-btn { top: 96px; } #clock-btn { right: 16px; } #wx-btn { right: 140px; } }
 .touch-mode #roster { top: 380px; }
+/* messages above the minimap; menus above everything */
+#hud { z-index: 2; } #mapwrap { z-index: 1; } #paint, #party, #start { z-index: 5; }

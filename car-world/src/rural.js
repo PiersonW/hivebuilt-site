@@ -7,6 +7,7 @@ import { FIELDS } from './layout.js';
 import { addBox, addCircle } from './collide.js';
 import { buildSpeedway } from './speedway.js';
 import { buildArena } from './arena.js';
+import { buildAirport } from './airport.js';
 import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js';
 
 export function buildCountry(group, R, { low }) {
@@ -31,12 +32,23 @@ export function buildCountry(group, R, { low }) {
   const swCell = FIELDS.find((f) => f.x0 > 570 && f.z0 > 570);
   // the Monster Arena: the square south-west of town (see arenamap.js)
   const arCell = FIELDS.find((f) => f.x1 < -570 && f.z0 > 570);
+  // the airport: the square north-west of town (airport.js)
+  const apCell = FIELDS.find((f) => f.x1 < -570 && f.z1 < -570);
+  // the junkyard: the strip of pasture south of town (main.js builds it, so it can talk to the game)
+  info.junkCell = FIELDS.find((f) => f.x0 > -40 && f.x1 < 40 && f.z0 > 570);
 
   for (const f of FIELDS) {
     if (f === swCell) { info.speedway = buildSpeedway(group); continue; }
     if (f === arCell) { info.arena = buildArena(group, f); continue; }
+    if (f === apCell) { info.airport = buildAirport(group, f); continue; }
     const w = f.x1 - f.x0, d = f.z1 - f.z0;
     const m = 8;
+    if (f === info.junkCell) {
+      // pasture, with the junkyard (main.js) on the first 180 m; trees down the middle after that
+      cropGeo[4].flat(f.x0 + 4, f.z0 + 184, f.x1 - 4, f.z1 - 4, 0.02, 8);
+      for (let s = 190; s < d - 10; s += 16) props.trees.push([(f.x0 + f.x1) / 2 + (R() - 0.5) * 8, f.z0 + s, 1 + R() * 0.5]);
+      continue;
+    }
     if (Math.min(w, d) < 100) {
       // narrow strip between the two main roads: pasture with a line of trees down the middle
       cropGeo[4].flat(f.x0 + 4, f.z0 + 4, f.x1 - 4, f.z1 - 4, 0.02, 8);
@@ -175,7 +187,7 @@ function truckStop(group, x0, z0, x1, z1, info) {
   const sign = signMesh('TRUCK STOP · DINER', { w: 14, h: 1.8, bg: '#e5383b' }); sign.position.set((dx0 + dx1) / 2, 6, dz1 + 0.06); group.add(sign);
   addBox(dx0, dz0, dx1, dz1, 5, 'diner');
   // big parking spaces for the semis (facing the exit to the main road, east)
-  info.truckstop = { semis: [{ x: x0 + 30, z: z1 - 30, facing: Math.PI / 2 }, { x: x0 + 30, z: z1 - 14, facing: Math.PI / 2 }], x: cx, z: cz + 20 };
+  info.truckstop = { pumps: [-12, 0, 12].map((dx) => ({ x: cx + dx, z: cz + 1.2 })), semis: [{ x: x0 + 30, z: z1 - 30, facing: Math.PI / 2 }, { x: x0 + 30, z: z1 - 14, facing: Math.PI / 2 }], x: cx, z: cz + 20 };
 }
 
 function heliport(group, x0, z0, x1, z1, info) {

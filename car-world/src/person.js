@@ -72,6 +72,7 @@ export class Person {
   unseat() { this.scene.add(this.group); this.mode = 'walk'; this.setPose('walk'); }
 
   setPose(p) {
+    if (this.model) { const mine = p === 'walk'; this.model.visible = mine; this.body.visible = !mine; }
     this.pose = p;
     const [l0, l1] = this.legs, [a0, a1] = this.arms;
     for (const o of [l0, l1, a0, a1]) o.rotation.set(0, 0, 0);
@@ -88,7 +89,8 @@ export class Person {
   /** moveX / moveY from the stick (up = away from the camera); camYaw turns them into a world direction. */
   update(dt, moveX, moveY, run, camYaw) {
     const len = Math.min(1, Math.hypot(moveX, moveY));
-    const want = len > 0.05 ? (run ? 6.5 : 3.4) * len : 0;
+    // as quick as the plaza characters: a run all the time (8.2 m/s), a sprint with Shift
+    const want = len > 0.05 ? (run ? 10 : 8.2) * len : 0;
     this.speed += (want - this.speed) * Math.min(1, dt * 8);
     if (len > 0.05) {
       const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -108,11 +110,47 @@ export class Person {
     this.sync(dt);
   }
 
+  // ---------------- your plaza character
+  /** Walk around as your own Avatar World character (a .glb with Idle / Walk / Run clips). The built-in
+   *  figure still sits on motorcycles and tractors and flies the wingsuit (those poses need their own shapes). */
+  async useModel(url) {
+    try {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const g = await new GLTFLoader().loadAsync(url);
+      const find = (n) => g.animations.find((a) => a.name.toLowerCase() === n) || g.animations.find((a) => a.name.toLowerCase().includes(n));
+      if (!find('walk')) throw new Error('no walk animation');
+      const model = g.scene;
+      const box = new THREE.Box3().setFromObject(model), h = box.max.y - box.min.y || 1.8;
+      const k = 1.8 / h; model.scale.setScalar(k); model.position.y = -box.min.y * k;
+      model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const mixer = new THREE.AnimationMixer(model);
+      const act = (n) => { const c = find(n); if (!c) return null; const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); return a; };
+      this.moves = { idle: act('idle'), walk: act('walk'), run: act('run') };
+      this.weights = { idle: 1, walk: 0, run: 0 };
+      this.mixer = mixer; this.model = model;
+      this.group.add(model);
+      this.setPose(this.pose);
+    } catch (e) { console.warn('Plaza character: using the built-in figure', e); }
+  }
+
   sync(dt) {
     if (this.mode === 'ride') return;
     this.group.position.copy(this.pos);
     if (this.mode === 'fly') return;
     this.group.rotation.set(0, this.facing, 0);
+    if (this.model && this.pose === 'walk') {
+      // blend idle / walk / run by speed, like the plaza
+      const want = this.speed < 0.25 ? 'idle' : this.speed < 6 ? 'walk' : 'run';
+      for (const k of ['idle', 'walk', 'run']) {
+        const a = this.moves[k]; if (!a) continue;
+        this.weights[k] = k === want ? Math.min(1, this.weights[k] + dt * 5) : Math.max(0, this.weights[k] - dt * 5);
+        a.setEffectiveWeight(this.weights[k]);
+      }
+      if (this.moves.walk) this.moves.walk.timeScale = Math.min(1.6, Math.max(0.8, this.speed / 5.3));
+      if (this.moves.run) this.moves.run.timeScale = Math.min(1.5, Math.max(1, this.speed / 8.2));
+      this.mixer.update(dt);
+      return;
+    }
     this.phase += dt * (2 + this.speed * 1.7);
     const swing = Math.min(0.9, this.speed * 0.17) * Math.sin(this.phase);
     this.legs[0].rotation.x = swing; this.legs[1].rotation.x = -swing;

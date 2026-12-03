@@ -5,7 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { buildCity } from './city.js';
 import { groundHeight, nearestRoad, EDGE } from './layout.js';
-import { Vehicle, SPECS, collideStatic, collideVehicles } from './vehicles.js';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js';
 import { Helicopter } from './heli.js';
 import { Person } from './person.js';
 import { Input } from './input.js';
@@ -13,6 +13,19 @@ import { Sfx } from './sfx.js';
 import { Minimap } from './minimap.js';
 import { fromPlaza, plazaHomeUrl, plazaPlayer } from './avatarworld.js';
 import { Party } from './party.js';
+import { DayNight } from './daynight.js';
+import { Weather } from './weather.js';
+import { Effects } from './effects.js';
+import { spinBrushes } from './carcare.js';
+import { Traffic } from './traffic.js';
+import { Chase } from './chase.js';
+import { Fires } from './fires.js';
+import { Radio } from './radio.js';
+import { Digging } from './dig.js';
+import { Store } from './store.js';
+import { Junkyard } from './junkyard.js';
+import { Plane } from './planes.js';
+import { onRoad } from './layout.js';
 import { Racing } from './race.js';
 import { GRID, DRAG, PADS, START } from './track.js';
 import { ArenaGames } from './stunts.js';
@@ -53,13 +66,14 @@ const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.de
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
     scene.environmentIntensity = 1.0;
-    scene.background = hdr; scene.backgroundIntensity = 0.9;
+    scene.background = hdr; scene.backgroundIntensity = 0.9; scene.userData.skyPhoto = hdr;
     scene.backgroundRotation.set(0, rot, 0); scene.environmentRotation.set(0, rot, 0);
     sky.visible = false;
   });
 }
 scene.fog = new THREE.FogExp2(0xb4c8de, 0.00038);
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x6a6458, 0.45));
+const hemi = new THREE.HemisphereLight(0xdfeaff, 0x6a6458, 0.45);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0dc, 3.4);
 sun.castShadow = !LOW;
 sun.shadow.mapSize.set(2048, 2048);
@@ -70,7 +84,13 @@ scene.add(sun, sun.target);
 // ---------- the world
 const city = buildCity(scene, { low: LOW });
 const vehicles = [];
-const add = (type, spot, color) => { const v = new Vehicle(type, scene, { x: spot.x, z: spot.z, heading: spot.facing ?? 0, color }); vehicles.push(v); return v; };
+const add = (type, spot, color) => { const v = new Vehicle(type, scene, { x: spot.x, z: spot.z, heading: spot.facing ?? 0, color }); v.home = { x: spot.x, z: spot.z, heading: spot.facing ?? 0 }; vehicles.push(v); return v; };
+// the hardware store (forklifts and pallets) and the junkyard (the car crusher)
+const store = new Store(scene, { flash: (t, d) => flash(t, d) });
+const junkyard = new Junkyard(scene, city.junkCell, {
+  flash: (t, d) => flash(t, d), crunch: () => { sfx.crash(14); setTimeout(() => sfx.crash(9), 120); },
+  bits: (x, y, z) => fx.bits(x, y, z, 0x6b705c, 14), parked: (v) => party.parked(vehicles.indexOf(v), v),
+});
 const L = city.lot.spaces;
 [['sports', 0xffc300], ['police'], ['pickup', 0x2f6db5], ['fire'], ['sports', 0xd62828], ['moto', 0x1f1f1f],
   ['suv', 0x2d6a4f], ['van'], ['ambulance'], ['moto', 0xc1121f], ['pickup', 0xf1f1f1], ['suv', 0x22252a]].forEach(([t, c], i) => add(t, L[i], c));
@@ -84,13 +104,34 @@ for (const b of city.school.buses) add('bus', b);
 for (const t of city.construction.trucks) add('dump', t);
 for (const s of city.truckstop.semis) add('semi', s, s === city.truckstop.semis[0] ? 0x1d4e89 : 0xc1121f);
 city.farms.forEach((f, i) => { add('tractor', f.tractor, i % 3 === 2 ? 0xc1121f : undefined); if (i % 2 === 0) add('pickup', f.pickup, [0x8c2f39, 0x5c6b73, 0xb08d57][i % 3]); });
-for (const p of city.parked) add(p.type, p, p.type === 'van' ? [0xf4f5f7, 0x3a86ff, 0x6c757d][Math.floor(Math.abs(p.x) % 3)] : [0x22252a, 0x8d99ae, 0x7f1d1d, 0x2d6a4f][Math.floor(Math.abs(p.z) % 4)]);
+const PARK_COLORS = [0x22252a, 0x8d99ae, 0x7f1d1d, 0x2d6a4f, 0xf4f5f7, 0x3a86ff, 0xe5383b, 0xffbe0b, 0x6c757d, 0x1d3557, 0xfb8500, 0x8338ec];
+city.parked.forEach((p, k) => add(p.type, p, PARK_COLORS[(k * 7) % PARK_COLORS.length]));
+// new rides from his wishlist: a tow truck and an ice cream truck at Car Care Corner, a cement mixer at the
+// construction site, two open-wheel race cars in the Speedway paddock (garbage trucks and another ice cream
+// truck are parked at curbs in the suburbs)
+add('tow', { x: -242, z: 4, facing: Math.PI / 2 });
+add('icecream', { x: -250, z: -10, facing: Math.PI / 2 });
+add('mixer', city.construction.mixer);
+add('excavator', city.construction.excavator);
+for (const s of store.spots.forklifts) add('forklift', s);
+add('race', { x: 606, z: 600, facing: 0 }, 0xe5383b); add('race', { x: 618, z: 600, facing: 0 }, 0x3a86ff);
 // the Speedway's race cars, lined up on the pit apron (friends race in these)
 const raceCars = [0xe5383b, 0x3a86ff, 0xffbe0b, 0x2ec4b6, 0x8338ec, 0xfb5607, 0x06d6a0, 0xff006e].map((c, k) => add('sports', { x: 772 + k * 19, z: 622.5, facing: Math.PI / 2 }, c));
 // the Monster Arena's pits: monster trucks and derby cars
 const monsters = [0x1d4ed8, 0x16a34a, 0xdc2626, 0x9333ea, 0xf59e0b, 0x111111].map((c, k) => add('monster', { x: ARENA.x - 64 + (k % 3) * 14 + (k >= 3 ? 86 : 0), z: 700, facing: 0 }, c));
 const derbyCars = [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x8d99ae, 0x6d597a, 0x588157].map((c, k) => { const v = new Vehicle('derby', scene, { x: ARENA.x - 62 + (k % 3) * 10 + (k >= 3 ? 90 : 0), z: 640, heading: 0, color: c, num: [7, 13, 21, 42, 69, 88][k] }); vehicles.push(v); return v; });
 const helis = [new Helicopter(scene, city.hospital.pad, 0), new Helicopter(scene, city.heliport.pad, 0)];
+// planes at the airport
+const planes = city.airport.planes.map((s) => new Plane(scene, s.kind, s, s.color));
+const helisAndPlanes = [...helis, ...planes];
+const planeSound = { spec: { engine: null, max: 1, air: false, beeper: false }, speed: 0, throttle: 0, braking: false, slip: 0 };
+
+// day and night (24-minute days, starting at 8 AM) and rain
+const dayNight = new DayNight(scene, renderer, { sun, hemi, sunDir: SUN_DIR, low: LOW });
+const weather = new Weather(scene, { low: LOW, roadMats: city.roadMats });
+const clockBtn = document.getElementById('clock-btn'), wxBtn = document.getElementById('wx-btn');
+clockBtn.addEventListener('click', () => { dayNight.skip(3); clockBtn.textContent = dayNight.label(); });
+wxBtn.addEventListener('click', () => { weather.toggle(); wxBtn.textContent = weather.label(); });
 
 const person = new Person(scene);
 person.place(city.lot.start.x, city.lot.start.z, city.lot.start.facing);
@@ -98,10 +139,12 @@ person.place(city.lot.start.x, city.lot.start.z, city.lot.start.facing);
 const input = new Input();
 if (IS_TOUCH) input.enableTouch();
 const sfx = new Sfx();
+const radio = new Radio(sfx);
 
 // places on the map
 const places = [
   { x: city.lot.start.x, z: city.lot.start.z, color: '#e5383b', icon: '🚗', label: 'Car Lot' },
+  { x: city.plazaDoor.x, z: city.plazaDoor.z, color: '#6d4bd8', icon: '🏠', label: 'Plaza' },
   { x: city.police.x, z: city.police.z, color: '#1d3557', icon: 'P', label: 'Police' },
   { x: city.fire.x, z: city.fire.z, color: '#c1121f', icon: 'F', label: 'Fire Station' },
   { x: city.hospital.pad.x, z: city.hospital.pad.z, color: '#d62828', icon: 'H', label: 'Hospital' },
@@ -112,6 +155,7 @@ const places = [
   { x: START.x, z: START.z + 30, color: '#111111', icon: '🏁', label: 'Speedway' },
   { x: DRAG.lanes[0] + 7, z: DRAG.start + 100, color: '#ffbe0b', icon: 'D', label: 'Drag Strip' },
   { x: ARENA.x, z: ARENA.z, color: '#ff7b00', icon: '🔥', label: 'Monster Arena' },
+  ...city.carcare.places, store.place, junkyard.place,
   ...city.farms.map((f) => ({ x: f.x, z: f.z, color: '#a8322a', icon: '', label: '' })),
 ];
 const map = new Minimap(places);
@@ -120,7 +164,26 @@ const racing = new Racing({ scene, sw: city.speedway, hooks: {
   beep: (f, d) => sfx.beep(f, d),
   board: (lines) => city.speedway.board(lines),
 } });
-const games = new ArenaGames({ scene, arena: city.arena, hooks: {
+const fx = new Effects(scene, { low: LOW });
+// crunch: crashes dent the bodywork (and throw bits about when they're big)
+impacts.hooks.push((a, b, hit, oa, ob, cx, cz) => {
+  if (hit < 5) return;
+  const amt = Math.min(0.3, (hit - 4) * 0.025);
+  a.dent(cx, cz, amt); b.dent(cx, cz, amt);
+  if (hit > 8 && Math.hypot(cx - camera.position.x, cz - camera.position.z) < 120) fx.bits(cx, (a.pos.y + b.pos.y) / 2 + 0.8, cz, a.paints()[0]?.color.getHex() ?? 0x555555, Math.min(14, Math.round(hit)));
+});
+impacts.wall.push((v, x, z, hit) => {
+  v.dent(x, z, Math.min(0.3, (hit - 4) * 0.025));
+  if (hit > 8 && Math.hypot(x - camera.position.x, z - camera.position.z) < 120) fx.bits(x, v.pos.y + 0.8, z, v.paints()[0]?.color.getHex() ?? 0x555555, Math.min(12, Math.round(hit)));
+});
+// digging: the construction site's piles, the excavator and the dump trucks
+const digging = new Digging(scene, fx, { flash: (t, d) => flash(t, d), clunk: () => sfx.crash(4), pour: () => sfx.crash(3) });
+for (const p of city.construction.piles) digging.addPile(p.x, p.z, p.amount, p.kind);
+// traffic in the city, police chases, house fires
+const traffic = new Traffic(scene, { low: LOW });
+const chase = new Chase(scene, { flash: (t, d) => flash(t, d), beep: (f, d) => sfx.beep(f, d) });
+const fires = new Fires(scene, fx, { flash: (t, d) => flash(t, d), alarm: () => { for (let k = 0; k < 6; k++) setTimeout(() => sfx.beep(k % 2 ? 620 : 880, 0.22), k * 260); } });
+const games = new ArenaGames({ scene, arena: city.arena, fx, hooks: {
   flash: (t, d) => flash(t, d),
   beep: (f, d) => sfx.beep(f, d),
   crunch: (k) => sfx.crash(k),
@@ -138,6 +201,7 @@ const party = new Party({ scene, vehicles, helis, hooks: {
   onKicked: () => { if (P.mode === 'drive') { forceOut(); flash('Your friend got in first!'); } },
   onGame: (g) => partyRace(g),
   score: () => games.score,
+  dayClock: (off) => { if (Math.abs(off - dayNight.offset) > 5) dayNight.setOffset(off); },
   hp: () => (P.vehicle && P.vehicle.derby ? P.vehicle.hp : 0),
 } });
 
@@ -165,6 +229,11 @@ function nearest() {
     if (d < bd && !v.remote && Math.abs(v.pos.y - person.pos.y) < 2) { bd = d; best = v; }
   }
   if (bd > 2.6) best = null;
+  for (const p of planes) {
+    if (p.state !== 'parked' || p.remote) continue;
+    const d = Math.hypot(p.pos.x - person.pos.x, p.pos.z - person.pos.z) - p.spec.span / 2 + 1;
+    if (d < 3 && d < bd) { best = p; bd = d; }
+  }
   for (const h of helis) {
     if (!h.landed || h.state === 'auto' || h.remote) continue;
     const d = Math.hypot(h.pos.x - person.pos.x, h.pos.z - person.pos.z);
@@ -174,6 +243,13 @@ function nearest() {
 }
 
 function enter(v) {
+  if (v instanceof Plane) {
+    P.mode = 'plane'; P.plane = v; v.board(); person.show(false);
+    sfx.door(); planeSound.spec.engine = v.spec.engine; planeSound.spec.max = v.spec.max; sfx.setEngine(planeSound.spec); sfx.starter(planeSound.spec);
+    P.camYaw = v.heading; P.lookYaw = 0;
+    flash('✈️ Hold ↑ to roll down the runway. Fast enough and it takes off!', 3.5);
+    return;
+  }
   if (v instanceof Helicopter) {
     P.mode = 'heli'; P.heli = v; v.board(); person.show(false);
     sfx.door(); P.camYaw = v.heading; P.lookYaw = 0;
@@ -202,6 +278,23 @@ function exitVehicle() {
   P.camYaw = Math.atan2(person.pos.x - v.pos.x, person.pos.z - v.pos.z) + Math.PI;
 }
 
+function leavePlane() {
+  const p = P.plane;
+  if (p.landed) {
+    if (p.speed > 3) { flash('Slow down to get out (↓ brakes)'); return; }
+    const d = p.doorPoint(); person.place(d.x, d.z, p.heading + Math.PI / 2); person.show(true);
+    p.release(); P.plane = null; P.mode = 'foot'; sfx.door();
+    return;
+  }
+  // jump out: the wingsuit; the plane flies home by itself
+  const d = p.pos.clone(); d.y -= 2;
+  person.show(true);
+  person.startFlying(d, p.heading + 0.3, Math.min(35, p.speed));
+  p.release(); P.plane = null; P.mode = 'fly'; P.pullReady = false;
+  P.camYaw = person.flyYaw;
+  flash('🪂 ↓ dive · ↑ flare · ← → turn · ' + key('E', 'Y', 'IN / OUT') + ' opens the parachute');
+}
+
 function leaveHeli() {
   const h = P.heli;
   if (h.landed) {
@@ -223,6 +316,7 @@ function leaveHeli() {
 
 /** R: back on the nearest road (driving), or down on the street (on foot, e.g. stuck on a roof). */
 function reset() {
+  if (P.mode === 'plane') { if (P.plane.landed) { P.plane._reset(); P.plane.board(); P.camYaw = P.plane.heading; } return; }
   if (P.mode === 'drive' && racing.reset(P.vehicle)) { P.camYaw = P.vehicle.heading; return; }
   if (P.mode === 'drive' && inArena(P.vehicle.pos.x, P.vehicle.pos.z) && onFloor(P.vehicle.pos.x - ARENA.x, P.vehicle.pos.z - ARENA.z, -2)) {
     // stuck in the arena: back on your wheels at the nearest spot round the floor
@@ -245,6 +339,7 @@ function reset() {
 function forceOut() {
   if (P.mode === 'drive') { const v = P.vehicle; v.vx = v.vz = 0; v.speed = 0; exitVehicle(); }
   else if (P.mode === 'heli') { P.heli.release(); P.heli = null; P.mode = 'foot'; person.show(true); }
+  else if (P.mode === 'plane') { const p = P.plane; p.release(); P.plane = null; P.mode = 'foot'; const d = p.doorPoint(); person.place(d.x, d.z, 0); person.show(true); }
   else if (P.mode === 'fly') { person.mode = 'walk'; person.chute = false; person.setPose('walk'); P.mode = 'foot'; }
 }
 function gameStart(g, role, idx) {
@@ -318,7 +413,11 @@ function caught() {
 const partyEl = $('party'), partyBody = $('party-body'), partyMsg = $('party-msg');
 let myName = '';
 try { myName = localStorage.getItem('carworld:name') || ''; } catch {}
-plazaPlayer().then((p) => { if (p && p.name && !myName) myName = p.name; }).catch(() => {});
+plazaPlayer().then((p) => {
+  if (!p) return;
+  if (p.name && !myName) myName = p.name;
+  if (p.model) person.useModel(p.model);     // walk around as your plaza character
+}).catch(() => {});
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function partyOpen() { return !partyEl.classList.contains('hidden'); }
 function openParty() { partyMsg.textContent = ''; renderParty(); partyEl.classList.remove('hidden'); setTimeout(() => partyEl.querySelector('button, input')?.focus(), 30); }
@@ -353,6 +452,7 @@ function renderParty() {
   on('p-leave', () => busy(() => party.leave()));
   on('p-close', closeParty);
 }
+party.planes = planes;
 party.onChange = () => { if (partyOpen() && document.activeElement?.tagName !== 'INPUT') { const f = document.activeElement?.id; renderParty(); if (f) partyBody.querySelector('#' + f)?.focus(); } };
 $('party-btn').addEventListener('click', () => { begin(); openParty(); });
 $('go-friends').addEventListener('click', () => { begin(); openParty(); });
@@ -370,13 +470,17 @@ function snapshot() {
   const m = P.mode;
   const me = { m, v: P.vehicle ? vehicles.indexOf(P.vehicle) : -1, h: P.heli ? helis.indexOf(P.heli) : -1 };
   if (m === 'drive') { const v = P.vehicle; Object.assign(me, { x: v.pos.x, y: v.pos.y, z: v.pos.z, hd: v.heading, sp: v.speed, si: v.siren, a: v.action ? 1 : 0, br: v.braking ? 1 : 0, rl: v.type === 'moto' ? +v.roll.toFixed(2) : undefined, th: v.trailer ? +v.trailer.heading.toFixed(3) : undefined }); }
+  else if (m === 'plane') { const p = P.plane; Object.assign(me, { pl: planes.indexOf(p), x: p.pos.x, y: p.pos.y, z: p.pos.z, hd: p.heading, sp: p.speed, pt: +p.pitch.toFixed(3), b: +p.bank.toFixed(3), ld: p.landed ? 1 : 0 }); }
   else if (m === 'heli') { const h = P.heli; Object.assign(me, { x: h.pos.x, y: h.pos.y, z: h.pos.z, hd: h.heading, sp: h.speed, rpm: +h.rpm.toFixed(2), ld: h.landed ? 1 : 0, b: +h.bank.toFixed(2) }); }
   else if (m === 'fly') Object.assign(me, { x: person.pos.x, y: person.pos.y, z: person.pos.z, hd: person.flyYaw, sp: Math.hypot(person.vel.x, person.vel.z), ch: person.chute ? 1 : 0, g: +person.flyGamma.toFixed(2), b: +person.flyBank.toFixed(2) });
   else Object.assign(me, { x: person.pos.x, y: person.pos.y, z: person.pos.z, hd: person.facing, sp: person.speed });
   for (const k of ['x', 'y', 'z']) me[k] = +me[k].toFixed(2);
   me.hd = +me.hd.toFixed(3); me.sp = +(me.sp || 0).toFixed(2);
   if (racing.progress != null) me.rp = +racing.progress.toFixed(1);
+  if (party.isHost) me.dn = Math.round(dayNight.offset);        // (everyone follows the host's time of day)
   if (P.vehicle && P.vehicle.derby) me.hp = Math.round(P.vehicle.hp);
+  if (P.vehicle && P.vehicle.paintHex !== undefined) me.pc = P.vehicle.paintHex;
+  if (P.vehicle && P.vehicle.towing) { me.tw = vehicles.indexOf(P.vehicle.towing); me.tr = P.vehicle.towing.towRear ? 1 : 0; }      // (friends see your paint job)
   if (party.game?.kind === 'stunts') me.fs = games.score;
   return me;
 }
@@ -385,8 +489,124 @@ function snapshot() {
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
 camera.position.set(person.pos.x, 3, person.pos.z + 6);
-let hornOn = false, actMoving = false;
+let hornOn = false, actMoving = false, clockT = 0, lastHornT = 0;
 let fps = 60;
+
+// ---------- the tow truck's hook, the garbage truck's cans, the cement mixer
+function towHook(v) {
+  if (v.towing) {
+    const t = v.towing; v.towing = null; t.towedBy = null; t.vx = t.vz = 0; t.speed = 0; t.asleep = true;
+    party.parked(vehicles.indexOf(t), t);
+    flash(`🪝 Let go of the ${t.spec.name}`, 1.5); return;
+  }
+  const fx = Math.sin(v.heading), fz = Math.cos(v.heading), hx = v.pos.x - fx * (v.spec.length / 2 + 0.5), hz = v.pos.z - fz * (v.spec.length / 2 + 0.5);
+  let best = null, bd = 4.5, rear = false;
+  for (const o of vehicles) {
+    if (o === v || o.driven || o.remote || o.towedBy || o.type === 'semi' || o.spec.mass > 9000) continue;
+    const ox = Math.sin(o.heading), oz = Math.cos(o.heading), L = o.spec.length / 2;
+    const dF = Math.hypot(o.pos.x + ox * L - hx, o.pos.z + oz * L - hz), dB = Math.hypot(o.pos.x - ox * L - hx, o.pos.z - oz * L - hz);
+    if (Math.min(dF, dB) < bd) { bd = Math.min(dF, dB); best = o; rear = dB < dF; }
+  }
+  if (!best) { flash('🪝 Back up close to a car, then press F', 2); return; }
+  v.towing = best; best.towedBy = v; best.towRear = rear; best.wake();
+  sfx.hydraulic(true); setTimeout(() => sfx.hydraulic(false), 500);
+  flash(`🪝 Hooked the ${best.spec.name}! F lets it go`, 2);
+}
+let cansGot = 0;
+function grabCan(v) {
+  const C = city.cans; if (!C || v.action) return;
+  const can = C.list.find((c) => !c.gone && Math.hypot(c.x - v.pos.x, c.z - v.pos.z) < 5.5);
+  if (!can) { flash('🗑️ Stop right beside a green trash can', 2); return; }
+  v.action = true; sfx.hydraulic(true);
+  setTimeout(() => {
+    can.gone = 120; const k = C.list.indexOf(can), m4 = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const im of C.meshes) { im.setMatrixAt(k, m4); im.instanceMatrix.needsUpdate = true; }
+    cansGot++; flash(`🗑️ Got it! ${cansGot} can${cansGot === 1 ? '' : 's'} picked up`, 1.8);
+    fx.bits(can.x, 2.5, can.z, 0x6b705c, 6);
+  }, 600);
+  setTimeout(() => { v.action = false; sfx.hydraulic(false); }, 1300);
+}
+function cansBack(dt) {
+  const C = city.cans; if (!C) return;
+  C.list.forEach((c, k) => {
+    if (!c.gone) return;
+    c.gone -= dt;
+    if (c.gone <= 0) { c.gone = 0; const m4 = new THREE.Matrix4().makeTranslation(c.x, 0.15, c.z); for (const im of C.meshes) { im.setMatrixAt(k, m4); im.instanceMatrix.needsUpdate = true; } }
+  });
+}
+
+// ---------- Car Care Corner: gas, the car wash, the paint shop; mud from the dirt
+const CC = city.carcare, PUMPS = [...CC.pumps, ...city.truckstop.pumps];
+let fillMsgT = 0, washFlash = false, gasWarn = 1, padLock = false;
+function carCare(dt, v) {
+  const W = CC.wash;
+  let busy = false;
+  if (v) {
+    // mud: the arena floor and the fields
+    const offRoad = Math.abs(v.pos.x) > 580 || Math.abs(v.pos.z) > 580 ? !onRoad(v.pos.x, v.pos.z) : false;
+    if ((offRoad || inArena(v.pos.x, v.pos.z)) && Math.abs(v.speed) > 2 && v.dirt < 1) { v.dirt = Math.min(1, v.dirt + dt * Math.min(1, Math.abs(v.speed) / 12) * 0.05); if (Math.abs(v.dirt - (v.shownDirt || 0)) > 0.03) { v.shownDirt = v.dirt; v.showDirt(); } }
+    // gas: stop next to a pump
+    const pump = Math.abs(v.speed) < 1 && PUMPS.find((p) => Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < 4.5);
+    if (pump && v.fuel < 1) {
+      v.fuel = Math.min(1, v.fuel + dt * 0.3);
+      fillMsgT -= dt; if (fillMsgT <= 0) { fillMsgT = 0.4; flash(v.fuel >= 1 ? '⛽ Full tank!' : `⛽ Filling up… ${Math.round(v.fuel * 100)}%`, v.fuel >= 1 ? 2 : 0.6); }
+    }
+    if (v.fuel < 0.15 && gasWarn >= 0.15) flash('⛽ Low on gas! Find a gas station (⛽ on the map)', 3.5);
+    if (v.fuel <= 0 && gasWarn > 0) flash('⛽ Out of gas! You can only crawl now. Find a gas station', 4);
+    gasWarn = v.fuel;
+    // the car wash
+    if (v.pos.x > W.x0 && v.pos.x < W.x1 && v.pos.z > W.z0 && v.pos.z < W.z1) {
+      busy = true;
+      if (v.dirt > 0) { v.dirt = Math.max(0, v.dirt - dt * 0.5); v.showDirt(); v.shownDirt = v.dirt; }
+      washFlash = true;
+      if (Math.random() < dt * 30) fx.bubbles(v.pos.x, W.y + 1 + v.spec.length * 0.1, v.pos.z);
+      if (Math.random() < dt * 30) { const s = Math.random() < 0.5 ? 1 : -1; fx.water(v.pos.x + (Math.random() - 0.5) * 3, W.y + 4.4, s * 3.6, 0, -2, -s * 3); }
+    } else if (washFlash) { washFlash = false; flash('✨ Squeaky clean!', 2); }
+    // the paint shop
+    const onPad = Math.hypot(v.pos.x - CC.pad.x, v.pos.z - CC.pad.z) < CC.pad.r;
+    if (!onPad) padLock = false;
+    else if (!padLock && !paintOpen() && Math.abs(v.speed) < 0.6) openPaint(v);
+  }
+  spinBrushes(CC, dt, busy);
+}
+const PAINTS = [0xe5383b, 0xfb5607, 0xffbe0b, 0x8ac926, 0x2ec4b6, 0x3a86ff, 0x1d3557, 0x8338ec, 0xff006e, 0xf4f4f4, 0x6c757d, 0x111111];
+const paintEl = $('paint'), swEl = $('paint-swatches');
+function paintOpen() { return !paintEl.classList.contains('hidden'); }
+function openPaint(v) {
+  swEl.innerHTML = PAINTS.map((c) => `<button data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="colour"></button>`).join('');
+  swEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { const c = +b.dataset.c; v.setPaint(c); v.repair(); sfx.hydraulic(true); setTimeout(() => sfx.hydraulic(false), 400); for (let k = 0; k < 40; k++) setTimeout(() => fx.smoke(v.pos.x + (Math.random() - 0.5) * 3, v.pos.y + 1, v.pos.z + (Math.random() - 0.5) * 3, false, 0.6), k * 15); flash('🎨 Looking sharp!', 1.5); }; });
+  $('paint-fix').onclick = () => { v.repair(); flash('🔧 Good as new!', 1.5); };
+  $('paint-done').onclick = closePaint;
+  paintEl.classList.remove('hidden');
+  setTimeout(() => swEl.querySelector('button')?.focus(), 30);
+}
+function closePaint() { paintEl.classList.add('hidden'); padLock = true; document.activeElement?.blur?.(); }
+let lastSteer = 0;
+function paintNav(s) {
+  const els = [...paintEl.querySelectorAll('button')];
+  let i = els.indexOf(document.activeElement); if (i < 0) i = 0;
+  const st = s.steer || 0, tapL = st > 0.5 && lastSteer <= 0.5, tapR = st < -0.5 && lastSteer >= -0.5; lastSteer = st;
+  const n = PAINTS.length;
+  if (tapR) i = Math.min(els.length - 1, i + 1);
+  if (tapL) i = Math.max(0, i - 1);
+  if (s.navDown) i = i < n - 6 ? i + 6 : i < n ? n : Math.min(els.length - 1, i + 1);
+  if (s.navUp) i = i >= n ? (i === n ? n - 6 : i - 1) : Math.max(0, i - 6);
+  if (tapL || tapR || s.navUp || s.navDown) els[i]?.focus();
+  if (s.ok && document.activeElement?.tagName === 'BUTTON') document.activeElement.click();
+  if (s.back) closePaint();
+}
+
+// the Plaza door at the car lot: walk through it to go back to the family plaza
+let leaving = false;
+function goToPlaza() {
+  if (leaving) return;
+  leaving = true;
+  const f = document.createElement('div');
+  f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:9999';
+  document.body.appendChild(f); requestAnimationFrame(() => { f.style.opacity = '1'; });
+  if (party.active) party.leave();
+  setTimeout(() => { location.href = plazaHomeUrl(); }, 500);
+}
 
 function frame() {
   requestAnimationFrame(frame);
@@ -394,7 +614,8 @@ function frame() {
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const s = input.poll();
   if (!started && s.any && !partyOpen()) begin();
-  if (partyOpen()) { partyNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = s.climb = s.sink = 0; s.handbrake = false; }
+  if (paintOpen()) { paintNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = 0; s.handbrake = true; }
+  else if (partyOpen()) { partyNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = s.climb = s.sink = 0; s.handbrake = false; }
   else if (s.party && started) openParty();
   // games: the cops (or whoever is IT) wait while the others get a head start
   const G = party.game;
@@ -408,14 +629,24 @@ function frame() {
     if (s.use) {
       if (P.mode === 'drive') exitVehicle();
       else if (P.mode === 'heli') leaveHeli();
+      else if (P.mode === 'plane') leavePlane();
       else if (P.mode === 'foot') { const n = nearest(); if (n) enter(n); }
     }
-    if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }
+    if (v && s.siren && v.spec.siren === 'lights') { v.siren = v.siren ? 0 : 1; sfx.click(); }      // (the school bus: flashing lights, no siren)
+    else if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }
     if (v && s.action && v.type === 'monster') v.hop();
+    else if (v && s.action && v.type === 'tow') towHook(v);
+    else if (v && s.action && v.type === 'excavator') digging.action(v, all);
+    else if (v && s.action && v.type === 'garbage') grabCan(v);
+    else if (v && s.action && v.type === 'icecream') { v.action = !v.action; radio.iceCream(v.action); flash(v.action ? '🍦 Ding-a-ling! Ice cream!' : '🍦 Music off', 1.5); }
     else if (v && s.action && v.spec.action) { v.action = !v.action; }
     if (s.reset) reset();
     if (s.camera) P.far = !P.far;
+    if (s.time) { dayNight.skip(3); flash(dayNight.label(), 1.5); }
+    if (s.weather) { flash(weather.toggle() ? '🌧️ Here comes the rain!' : '☀️ The rain is stopping', 2); }
     v = P.vehicle;      // (may have just got in or out)
+    if (s.radio) { const n = radio.next(); flash(n ? '📻 ' + n : '📻 Radio off', 1.5); }
+    if (v && s.horn && !hornOn) { const now = performance.now(); if (now - lastHornT < 350) flash('🎺 ' + radio.hornSong(v.spec.horn), 2); lastHornT = now; }
     const wantHorn = !!(v && s.horn);
     if (wantHorn !== hornOn) { hornOn = wantHorn; sfx.horn(hornOn, v ? v.spec.horn : 'car'); }
     const moving = v && Math.abs(v.actionT - (v.action ? 1 : 0)) > 0.03 && v.spec.action && v.type !== 'bus';
@@ -435,8 +666,14 @@ function frame() {
   }
   games.update(dt, P.mode === 'drive' ? P.vehicle : null, all);
   racing.update(dt, P.mode === 'drive' ? P.vehicle : null);
-  const aiKey = racing.ais.length + ':' + (racing.ais[0]?.group.id || 0) + ':' + games.aiVer;
-  if (aiKey !== lastAiKey) { lastAiKey = aiKey; all = racing.ais.length || games.ais.length ? vehicles.concat(racing.ais, games.ais) : vehicles; }
+  // traffic, the getaway car, fires
+  const here = P.mode === 'drive' ? P.vehicle.pos : P.mode === 'heli' ? P.heli.pos : P.mode === 'plane' ? P.plane.pos : person.pos;
+  traffic.on = !(party.game && !party.game.over && (racing.active || games.active));
+  traffic.update(dt, here, all, P.mode === 'foot' ? person : null);
+  chase.update(dt, P.mode === 'drive' ? P.vehicle : null, all);
+  fires.update(dt, here, all, started);
+  const aiKey = racing.ais.length + ':' + (racing.ais[0]?.group.id || 0) + ':' + games.aiVer + ':' + traffic.ver + ':' + chase.ver;
+  if (aiKey !== lastAiKey) { lastAiKey = aiKey; const extra = [...racing.ais, ...games.ais, ...traffic.vehicles, ...chase.ais]; all = extra.length ? vehicles.concat(extra) : vehicles; }
 
   // ---- vehicles: physics in small steps so fast ones don't pass through poles
   const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
@@ -450,7 +687,7 @@ function frame() {
   for (const veh of all) {
     // far away and parked: skip drawing it
     const d = Math.hypot(veh.pos.x - camera.position.x, veh.pos.z - camera.position.z);
-    veh.group.visible = d < (LOW ? 220 : 340) || !!veh.remote;
+    veh.group.visible = d < (veh.asleep ? (LOW ? 170 : 270) : (LOW ? 220 : 340)) || !!veh.remote;
     if (veh.trailer) veh.trailer.group.visible = veh.group.visible;
     if (!veh.asleep || veh.group.visible) veh.sync(dt);
     if (veh.lastHit > 3.5 && (veh === P.vehicle || d < 60)) sfx.crash(veh.lastHit / (1 + d / 30));
@@ -464,6 +701,16 @@ function frame() {
   }
   for (const hh of helis) { if (hh.remote) hh.sync(dt); else hh.update(dt); }
 
+  // ---- planes
+  if (P.mode === 'plane') { const c = P.plane.ctl; c.pitch = started ? s.moveY : 0; c.turn = started ? s.steer : 0; c.up = started ? s.climb : 0; c.down = started ? s.sink : 0; }
+  for (const pl of planes) {
+    if (pl.remote) continue;
+    const ev = pl.update(dt);
+    if (pl !== P.plane) continue;
+    if (ev === 'crash') { const at = pl.crashedAt; fx.bits(at.x, at.y + 1, at.z, 0x555555, 16); for (let k = 0; k < 10; k++) fx.smoke(at.x, at.y + 1, at.z, true, 2); sfx.crash(16); flash('💥 Crash! The plane was towed back to the airport', 3); P.camYaw = pl.heading; }
+    else if (ev === 'landed') flash('🛬 Nice landing!', 2);
+  }
+
   // ---- you
   if (P.mode === 'foot') person.update(dt, started ? s.moveX : 0, started ? s.moveY : 0, s.run, P.camYaw);
   else if (P.mode === 'fly') {
@@ -475,6 +722,27 @@ function frame() {
     if (ev === 'land') { P.mode = 'foot'; flash(`Landed! Flew ${Math.round(person.flyDist * 3.28084)} ft`); }
   }
 
+  carCare(dt, P.mode === 'drive' ? P.vehicle : null);
+  cansBack(dt);
+  digging.update(dt, all, P.mode === 'drive' ? P.vehicle : null);
+  store.update(dt, all, P.mode === 'drive' ? P.vehicle : null);
+  junkyard.update(dt, vehicles, P.mode === 'drive' ? P.vehicle : null);
+  // the cement mixer pouring
+  for (const veh of all) if (veh.type === 'mixer' && veh.action && veh.group.visible && Math.random() < dt * 25) {
+    const fx_ = Math.sin(veh.heading), fz_ = Math.cos(veh.heading), c = veh.parts.chute;
+    fx.bits(veh.pos.x + fx_ * c.z, veh.pos.y + c.y, veh.pos.z + fz_ * c.z, 0x9a9a9a, 2);
+  }
+  // leaving a vehicle: the ice cream song and the radio stop
+  if (P.mode !== 'drive') { if (radio.ice) radio.iceCream(false); if (radio.station >= 0) radio.off(); }
+  fx.update(dt);
+
+  // the Plaza door (glows and gently pulses)
+  {
+    const D = city.plazaDoor;
+    D.mat.emissiveIntensity = 1.1 + Math.sin(performance.now() / 400) * 0.4;
+    if (P.mode === 'foot' && started && Math.hypot(person.pos.x - D.x, person.pos.z - D.z) < 1.3) goToPlaza();
+  }
+
   // ---- friends
   if (party.active) {
     party.tick(dt, snapshot());
@@ -484,8 +752,9 @@ function frame() {
 
   // ---- camera: behind whatever you're in; drag / right stick looks around, then it springs back
   let focus, followYaw, C, moving;
-  if (P.mode === 'drive') { focus = v.pos; followYaw = v.heading; C = v.spec.cam; moving = Math.abs(v.speed) > 1; }
+  if (P.mode === 'drive') { focus = v.pos; followYaw = v.heading; C = v.towing ? { dist: v.spec.cam.dist + v.towing.spec.length + 3, height: v.spec.cam.height + 2 } : v.spec.cam; moving = Math.abs(v.speed) > 1; }
   else if (P.mode === 'heli') { focus = P.heli.pos; followYaw = P.heli.heading; C = { dist: 20, height: 7 }; moving = !P.heli.landed; }
+  else if (P.mode === 'plane') { focus = P.plane.pos; followYaw = P.plane.heading; C = P.plane.spec.cam; moving = P.plane.speed > 1; }
   else if (P.mode === 'fly') { focus = person.pos; followYaw = person.flyYaw; C = person.chute ? { dist: 12, height: 5 } : { dist: 8, height: 3 }; moving = true; }
   else { focus = person.pos; followYaw = person.facing; C = { dist: 5.2, height: 2 }; moving = person.speed > 0.3; }
   if (s.lookX || s.lookY) { P.lookYaw -= s.lookX; P.camPitch = THREE.MathUtils.clamp(P.camPitch + s.lookY, -0.1, 1.1); P.lookT = 1.5; }
@@ -495,7 +764,7 @@ function frame() {
   if (moving || P.mode === 'foot') P.camYaw += dy * Math.min(1, dt * (P.mode === 'foot' ? 2.2 : 4));
   const yaw = P.camYaw + P.lookYaw;
   const portrait = camera.aspect < 1 ? 1.35 : 1;
-  const spd = P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : 0;
+  const spd = P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : P.mode === 'plane' ? Math.min(40, P.plane.speed) : 0;
   const dist = C.dist * portrait * (P.far ? 1.6 : 1) + Math.min(3, spd * 0.04);
   camTarget.set(focus.x, focus.y + (P.mode === 'foot' ? 1.5 : C.height * 0.45), focus.z);
   camPos.set(focus.x - Math.sin(yaw) * dist * Math.cos(P.camPitch), focus.y + C.height * 0.5 + Math.sin(P.camPitch) * dist, focus.z - Math.cos(yaw) * dist * Math.cos(P.camPitch));
@@ -509,6 +778,9 @@ function frame() {
   camera.position.lerp(camPos, Math.min(1, dt * 10));
   camera.lookAt(camTarget);
   if (window.CW && CW.view) { camera.position.copy(CW.view.pos); camera.lookAt(CW.view.look); }   // (testing: a fixed view)
+  // up in the air: a farther near plane keeps the ground layers from fighting (flickering) far away
+  const nearWant = P.mode === 'heli' || P.mode === 'fly' || P.mode === 'plane' ? Math.min(2, Math.max(0.1, (focus.y - groundHeight(focus.x, focus.z)) * 0.03)) : 0.1;
+  if (Math.abs(camera.near - nearWant) > 0.02) { camera.near = nearWant; camera.updateProjectionMatrix(); }
   const fov = (camera.aspect < 1 ? 72 : 62) + Math.min(14, spd * 0.22) + (P.mode === 'fly' && !person.chute ? Math.min(12, person.flySpeed * 0.25) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
@@ -516,25 +788,36 @@ function frame() {
   sun.position.copy(focus).addScaledVector(SUN_DIR, 300);
   sun.target.position.copy(focus);
 
+  // ---- day, night and rain
+  dayNight.update(dt, camera, P.mode === 'drive' ? P.vehicle : null, all);
+  const thunder = weather.update(dt, camera, all, dayNight);
+  city.airport.lights.emissiveIntensity = 0.3 + dayNight.n * 4;
+  renderer.toneMappingExposure = dayNight.exposure + weather.flash * 1.4;
+  sfx.weather(weather.k, thunder);
+  if ((clockT -= dt) <= 0) { clockT = 1; clockBtn.textContent = dayNight.label(); wxBtn.textContent = weather.label(); }
+
   // ---- sound
   let sirenFrom = null, sd = Infinity;
   for (const veh of vehicles) if (veh.siren >= 2) { const d = veh === v ? 0 : veh.pos.distanceTo(camera.position); if (d < sd) { sd = d; sirenFrom = veh; } }
   let loudHeli = null, hd = Infinity;
   for (const hh of helis) if (hh.on) { const d = hh === P.heli ? 0 : hh.pos.distanceTo(camera.position); if (d < hd) { hd = d; loudHeli = hh; } }
   const wind = P.mode === 'fly' ? (person.chute ? 0.12 : Math.min(0.5, person.flySpeed / 70)) : 0;
-  sfx.update(dt, started && P.mode === 'drive' ? v : null, { walk: P.mode === 'foot' ? person.speed / 6.5 : 0, sirenFrom, sirenDist: sd, heli: loudHeli, heliDist: hd, wind });
+  if (P.mode === 'plane') { const pl = P.plane; planeSound.throttle = pl.throttle; planeSound.speed = (0.25 + pl.throttle * 0.75) * pl.spec.max * 0.9; }
+  sfx.update(dt, started && P.mode === 'drive' ? v : started && P.mode === 'plane' ? planeSound : null, { walk: P.mode === 'foot' ? person.speed / 6.5 : 0, sirenFrom, sirenDist: sd, heli: loudHeli, heliDist: hd, wind });
 
   // ---- map
-  const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
+  const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : P.mode === 'plane' ? { x: P.plane.pos.x, z: P.plane.pos.z, heading: P.plane.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
   me.heading = yaw;   // the map turns with the camera
   const friends = [...party.remotes.values()].filter((r) => r.cur).map((r) => ({ x: r.pos.x, z: r.pos.z, color: party.colorOf(r.id), it: party.game?.kind === 'tag' && party.game.it === r.id }));
-  map.draw(me, P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, all, helis, friends);
+  for (const f of fires.markers()) friends.push({ x: f.x, z: f.z, color: '#ff4500', it: true });
+  if (chase.target) friends.push({ x: chase.target.pos.x, z: chase.target.pos.z, color: '#ff0000', it: true });
+  map.draw(me, P.mode === 'plane' ? 1400 : P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, all, helisAndPlanes, friends);
 
   hud(dt, s);
   renderer.render(scene, camera);
 }
 
-const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights');
+const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild;
 let lightsKey = '';
 /** The race start lights at the top of the screen (five reds, or the drag strip's tree). */
 function lightsHud() {
@@ -562,7 +845,7 @@ function lightsHud() {
 }
 function hud(dt) {
   const v = P.vehicle;
-  const own = racing.status(v) || games.status(v), ps = party.status();
+  const own = racing.status(v) || games.status(v) || chase.status(v) || fires.status(v), ps = party.status();
   const st = ps && !(party.game && !party.game.over && (racing.active || games.active)) ? ps : own || ps;
   bannerEl.classList.toggle('hidden', !st);
   if (st) {
@@ -586,21 +869,30 @@ function hud(dt) {
   if (P.mode === 'drive') {
     ui.tag.innerHTML = `${v.spec.name}<small>${v.spec.note}</small>`;
     ui.speedo.classList.remove('hidden');
-    ui.spd.textContent = Math.round(Math.abs(v.speed) / MPH);
+    ui.spd.textContent = Math.round(Math.abs(v.speed) / MPH); ui.spd.style.color = '';
     ui.gear.textContent = v.speed < -0.3 ? 'R' : Math.abs(v.speed) < 0.3 ? 'N' : 'D' + Math.max(1, sfx.gear);
-    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Space skid<br>E hop out · ' + (v.spec.siren ? 'Q siren · ' : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn · M map · R back on the road',
-      'RT gas · LT brake · stick steers · B skid<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : '') + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · View map · Menu back on the road', '');
+    fuelEl.classList.remove('hidden'); fuelEl.classList.toggle('low', v.fuel < 0.15); fuelBar.style.width = Math.round(v.fuel * 100) + '%';
+    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Space skid<br>E hop out · ' + (v.spec.siren ? (v.spec.siren === 'lights' ? 'Q lights · ' : 'Q siren · ') : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn (twice: a song) · N radio · M map · R back on the road',
+      'RT gas · LT brake · stick steers · B skid<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : '') + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · LS radio · View map · Menu back on the road', '');
+  } else if (P.mode === 'plane') {
+    const pl = P.plane, S = pl.spec, fast = pl.speed > S.vrot;
+    ui.tag.innerHTML = `${S.name}<small>${pl.landed ? (fast ? 'Fast enough: lift off!' : pl.speed > 1 ? 'Rolling…' : 'On the ground') : 'Flying'} · ${alt(pl.pos.y - groundHeight(pl.pos.x, pl.pos.z))} ft up</small>`;
+    ui.speedo.classList.remove('hidden'); fuelEl.classList.add('hidden');
+    ui.spd.textContent = Math.round(pl.speed / MPH); ui.spd.style.color = pl.landed && fast ? '#5cff8a' : '';
+    ui.gear.textContent = `✈️ ${Math.round(pl.throttle * 100)}%`;
+    ui.help.innerHTML = key(pl.landed ? 'Hold ↑ throttle (takes off when fast) · ↓ brake · ← → steer<br>E get out · M map · R back to the airport' : '↑ climb · ↓ dive · ← → turn · Space / Shift throttle<br>E jump out · M map',
+      pl.landed ? 'Stick up: throttle (takes off when fast) · down: brake<br>Y get out · View map' : 'Stick flies · RT / LT throttle<br>Y jump out · View map', '');
   } else if (P.mode === 'heli') {
     const hh = P.heli;
     ui.tag.innerHTML = `Helicopter<small>${hh.landed ? 'Landed' : 'Flying'} · ${alt(hh.pos.y - hh.floor() - 1.81)} ft up</small>`;
     ui.speedo.classList.remove('hidden');
-    ui.spd.textContent = Math.round(Math.abs(hh.speed) / MPH); ui.gear.textContent = '🚁';
+    ui.spd.textContent = Math.round(Math.abs(hh.speed) / MPH); ui.gear.textContent = '🚁'; fuelEl.classList.add('hidden');
     ui.help.innerHTML = key('↑ ↓ fly forward / back · ← → turn · Space up · Shift down<br>E ' + (hh.landed ? 'step out' : 'jump out in the wingsuit') + ' · M map',
       'Stick flies · RT up · LT down<br>Y ' + (hh.landed ? 'step out' : 'jump out') + ' · View map', '');
   } else if (P.mode === 'fly') {
     ui.tag.innerHTML = `${person.chute ? 'Parachute' : 'Wingsuit'}<small>${alt(person.pos.y - groundHeight(person.pos.x, person.pos.z))} ft up</small>`;
     ui.speedo.classList.remove('hidden');
-    ui.spd.textContent = Math.round(Math.hypot(person.vel.x, person.vel.z) / MPH); ui.gear.textContent = person.chute ? '🪂' : '🦅';
+    ui.spd.textContent = Math.round(Math.hypot(person.vel.x, person.vel.z) / MPH); ui.gear.textContent = person.chute ? '🪂' : '🦅'; fuelEl.classList.add('hidden');
     ui.help.innerHTML = key(person.chute ? '← → steer the parachute' : '↓ dive · ↑ flare · ← → turn · E opens the parachute', person.chute ? 'Stick steers' : 'Stick: down dives, up flares · Y parachute', '');
   } else {
     ui.tag.innerHTML = 'On foot<small>Walk up to any vehicle or helicopter</small>';
@@ -610,11 +902,11 @@ function hud(dt) {
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.prompt.classList.add('hidden'); }
   else if (P.mode === 'foot' && started) {
     const n = nearest();
-    if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
+    if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Plane ? 'Fly the ' + n.spec.name : n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
     else ui.prompt.classList.add('hidden');
   } else ui.prompt.classList.add('hidden');
 }
 frame();
 
 // for testing from the console
-window.CW = { games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };
+window.CW = { planes, store, junkyard, digging, radio, traffic, chase, fires, fx, closePaint, dayNight, weather, games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };

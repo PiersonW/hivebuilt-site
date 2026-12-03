@@ -75,7 +75,18 @@ export function canvasTex(w, h, draw, { repeat = true, srgb = true } = {}) {
 /** A grid of windows (cols × rows per texture tile). */
 export function facade({ wall, glass, frame, cols = 4, rows = 4, winW = 0.62, winH = 0.55, mullion = false, seed = 1 }) {
   const r = rng(seed);
-  return canvasTex(256, 256, (g, W, H) => {
+  // the same windows, some lit (for night: daynight.js uses it as the glow map)
+  const lit = rng(seed + 100);
+  const glow = canvasTex(256, 256, (g, W, H) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    const cw = W / cols, ch = H / rows;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (lit() > 0.55) continue;
+      const ww = cw * winW, wh = ch * winH, x0 = x * cw + (cw - ww) / 2, y0 = y * ch + (ch - wh) / 2;
+      const b = 0.6 + lit() * 0.4; g.fillStyle = `rgb(${255 * b},${235 * b},${190 * b})`; g.fillRect(x0, y0, ww, wh);
+    }
+  });
+  const tex = canvasTex(256, 256, (g, W, H) => {
     g.fillStyle = wall; g.fillRect(0, 0, W, H);
     const cw = W / cols, ch = H / rows;
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
@@ -90,6 +101,8 @@ export function facade({ wall, glass, frame, cols = 4, rows = 4, winW = 0.62, wi
       if (mullion) { g.fillStyle = frame || wall; g.fillRect(x0 + ww / 2 - 1, y0, 2, wh); }
     }
   });
+  tex.userData.glow = glow;
+  return tex;
 }
 
 export function noiseTex(base, spread, size = 256, seed = 7) {
@@ -179,6 +192,7 @@ export function addLamps(group) {
   const head = new THREE.BoxGeometry(0.45, 0.18, 0.8); head.translate(0, 6.85, 1.9);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.5, metalness: 0.6 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff1c4, emissiveIntensity: 0.3 });
+  props.lampHeadMat = headMat;        // (daynight.js turns them up at night)
   const meshes = [[pole, poleMat], [arm, poleMat], [head, headMat]].map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, lamps.length); im.castShadow = true; group.add(im); return im; });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   lamps.forEach(([x, z, a], i) => {

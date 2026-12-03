@@ -6,7 +6,7 @@ const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
   handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
-  action: ['KeyF'], map: ['KeyM'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
+  action: ['KeyF'], map: ['KeyM'], time: ['KeyT'], weather: ['KeyY'], radio: ['KeyN'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
   navUp: ['ArrowUp'], navDown: ['ArrowDown'], back: ['Escape'],
 };
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -83,7 +83,7 @@ export class Input {
       moveY: (this._k('up') ? 1 : 0) - (this._k('down') ? 1 : 0),
       handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'),
       use: this._t('use'), siren: this._t('siren'), camera: this._t('camera'), reset: this._t('reset'),
-      action: this._t('action'), map: this._t('map'), party: this._t('party'),
+      action: this._t('action'), map: this._t('map'), party: this._t('party'), time: this._t('time'), weather: this._t('weather'), radio: this._t('radio'),
       navUp: this._t('navUp'), navDown: this._t('navDown'), ok: false, back: this._t('back'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
       lookX: this.mdx * 0.005, lookY: this.mdy * 0.005, padLook: false, any: this.tapped.size > 0,
     };
@@ -101,6 +101,7 @@ export class Input {
       s.brake = Math.max(s.brake, v(BTN.LT));
       s.climb = Math.max(s.climb, v(BTN.RT), b(BTN.A) ? 1 : 0); s.sink = Math.max(s.sink, v(BTN.LT));
       if (Math.abs(lx) > Math.abs(s.steer)) s.steer = -lx;
+      if (Math.hypot(lx, ly) > 0.95) s.run = true;
       if (b(BTN.LEFT)) s.steer = 1; if (b(BTN.RIGHT)) s.steer = -1;
       if (lx || ly) { s.moveX = lx; s.moveY = -ly; }
       if (b(BTN.UP)) s.moveY = 1; if (b(BTN.DOWN)) s.moveY = -1;
@@ -113,6 +114,8 @@ export class Input {
       s.map = s.map || tap(BTN.VIEW);
       s.party = s.party || tap(BTN.MENU);
       s.reset = s.reset || tap(11);
+      s.time = s.time || tap(BTN.UP); s.weather = s.weather || tap(BTN.DOWN);
+      s.radio = s.radio || tap(10);                                                // left stick click: the radio      // d-pad: skip ahead in time, rain on/off
       // menus: d-pad / stick flick up and down, A presses, B goes back
       const flickUp = ly < -0.6 && !(this.prevLy < -0.6), flickDown = ly > 0.6 && !(this.prevLy > 0.6);
       this.prevLy = ly;

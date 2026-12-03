@@ -16,7 +16,7 @@ export function buildSpeedway(group) {
 
   // ---- grass over the whole place
   const grass = new Geo(); grass.flat(S.x0, S.z0, S.x1, S.z1, 0.02, 10);
-  group.add(grass.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#6fa64a', 0.18, 128, 91), roughness: 1 }), { cast: false }));
+  group.add(grass.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#6fa64a', 0.18, 128, 91), roughness: 1, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 }), { cast: false }));
 
   // ---- the circuit: one ribbon, textured across (white edge lines) and along
   const roadTex = canvasTex(128, 256, (g, w, h) => {

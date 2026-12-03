@@ -5,7 +5,7 @@ import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js';
 import { addBox, addCircle } from './collide.js';
 import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js';
 
-export const SUB_SPECIAL = { school: [6, 10], construction: [10, 3] };
+export const SUB_SPECIAL = { school: [6, 10], construction: [10, 3], carcare: [3, 6], store: [9, 6] };      // (carcare.js builds that one)
 const SW = 3;   // sidewalk width in the suburbs
 
 const WALLS = [0xf2e8d5, 0xd9e4ec, 0xe8d3c0, 0xc9dbc5, 0xf0f0ea, 0xe6c9a8, 0xb9c7d8, 0xf4d8a6, 0xdcc6e0];
@@ -30,6 +30,7 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, vertexColors: true, roughness: 0.85 });
   const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, vertexColors: true, roughness: 0.9 });
   const info = { parked: [] };
+  const driveSpots = [], canSpots = [];
 
   for (const b of BLOCKS) {
     if (b.downtown) continue;
@@ -73,6 +74,12 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
         // driveway from the street to the house / garage
         const [dx0, dz0, dx1, dz1] = toXZ(driveU - 1.7, driveU + 1.7, edge - into * SW, v0 + into * (garage ? 1.5 : 0));
         drives.flat(dx0, dz0, dx1, dz1, CURB + 0.025, 4);
+        // a spot to park a car on the driveway, nose toward the house (some get one, below)
+        { const pv = edge + into * 3.2, facing = alongX ? (into > 0 ? 0 : Math.PI) : (into > 0 ? Math.PI / 2 : -Math.PI / 2);
+          driveSpots.push(alongX ? { x: driveU, z: pv, facing } : { x: pv, z: driveU, facing });
+          // a trash can at the curb beside the driveway
+          const cu = driveU + 2.6, cv = edge - into * 0.9;
+          canSpots.push(alongX ? { x: cu, z: cv } : { x: cv, z: cu }); }
         // a tree in the back yard and sometimes one out front
         const bt = v1 + into * (4 + R() * 6), bu = mid + (R() - 0.5) * lot * 0.6;
         if (R() < 0.8) props.trees.push(alongX ? [bu, bt, 0.8 + R() * 0.5] : [bt, bu, 0.8 + R() * 0.5]);
@@ -108,12 +115,8 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
     const x0 = b.x0 + SW, z0 = b.z0 + SW, x1 = b.x1 - SW, z1 = b.z1 - SW, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const dirt = new Geo(); dirt.flat(x0, z0, x1, z1, CURB + 0.02, 8);
     group.add(dirt.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#8a6a48', 0.35, 128, 41), roughness: 1 }), { cast: false }));
-    const pileMat = new THREE.MeshStandardMaterial({ color: 0xb59a74, roughness: 1, flatShading: true });
-    const gravelMat = new THREE.MeshStandardMaterial({ color: 0x8d8f91, roughness: 1, flatShading: true });
-    for (const [px, pz, r, h, m] of [[x0 + 10, z1 - 12, 6, 3.2, pileMat], [x0 + 24, z1 - 10, 5, 2.6, gravelMat], [x1 - 10, z1 - 14, 5.5, 3, pileMat]]) {
-      const pile = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), m); pile.position.set(px, CURB + h / 2, pz); pile.castShadow = pile.receiveShadow = true; group.add(pile);
-      addCircle(px, pz, r * 0.7, CURB + h);
-    }
+    // dirt and rock piles to dig (dig.js makes them)
+    const piles = [{ x: x0 + 10, z: z1 - 12, amount: 15, kind: 'dirt' }, { x: x0 + 26, z: z1 - 10, amount: 12, kind: 'rock' }, { x: x1 - 12, z: z1 - 13, amount: 15, kind: 'dirt' }];
     // steel frame (3 storeys) on the north half
     const steel = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6, metalness: 0.5 });
     const fg = new Geo();
@@ -139,11 +142,30 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
     const bar = new THREE.MeshStandardMaterial({ color: 0xff7f11, roughness: 0.6 });
     for (let x = x0 + 2; x < x1 - 2; x += 3) { if (Math.abs(x - cx) < 8) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.4), bar); m.position.set(x, CURB + 0.5, z1 - 0.5); group.add(m); addBox(x - 1.1, z1 - 0.7, x + 1.1, z1 - 0.3, CURB + 1, 'barrier'); }
     const sign = signMesh('CONSTRUCTION SITE', { w: 9, h: 1.4, bg: '#ff7f11', fg: '#111111' }); sign.position.set(cx, CURB + 2.4, z1 - 0.3); group.add(sign);
-    info.construction = { trucks: [{ x: cx - 6, z: cz + 8, facing: 0 }, { x: cx + 6, z: cz + 8, facing: 0 }], x: cx, z: cz + 8 };
+    info.construction = { trucks: [{ x: cx - 6, z: cz + 8, facing: 0 }, { x: cx + 6, z: cz + 8, facing: 0 }], mixer: { x: cx - 18, z: cz + 8, facing: 0 }, excavator: { x: cx + 16, z: cz + 8, facing: 0 }, piles, x: cx, z: cz + 8 };
   }
 
-  // vans and SUVs parked at the curb on a few streets
+  // cars in about 70 of the driveways, spread all round the suburbs
+  {
+    const types = ['suv', 'pickup', 'van', 'sports', 'suv', 'pickup', 'moto', 'van'];
+    const pick = driveSpots.map((s) => [R(), s]).sort((a, b) => a[0] - b[0]).slice(0, 70).map(([, s]) => s);
+    for (const s of pick) info.parked.push({ ...s, type: types[Math.floor(R() * types.length)] });
+  }
+  // green trash cans at about 70 curbs (the garbage truck picks them up)
+  {
+    const pick = canSpots.map((s) => [R(), s]).sort((a, b) => a[0] - b[0]).slice(0, 70).map(([, s]) => s);
+    const geo = new THREE.CylinderGeometry(0.33, 0.28, 1.05, 10).translate(0, 0.52, 0);
+    const lid = new THREE.CylinderGeometry(0.36, 0.36, 0.08, 10).translate(0, 1.07, 0);
+    const body = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.6 }), pick.length);
+    const top = new THREE.InstancedMesh(lid, new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.6 }), pick.length);
+    const m4 = new THREE.Matrix4();
+    pick.forEach((s, k) => { m4.makeTranslation(s.x, CURB, s.z); body.setMatrixAt(k, m4); top.setMatrixAt(k, m4); });
+    body.castShadow = top.castShadow = true; group.add(body, top);
+    info.cans = { list: pick.map((s) => ({ ...s, gone: 0 })), meshes: [body, top] };
+  }
+  // vans and SUVs parked at the curb on a few streets (and a couple of garbage trucks and an ice cream truck)
   const small = CITY_LINES.filter((L) => L.w < 16);
+  let curbN = 0;
   for (let k = 0; k < 14; k++) {
     const L = small[Math.floor(R() * small.length)], other = CITY_LINES[Math.floor(R() * (CITY_LINES.length - 1))];
     const along = other.c + other.w / 2 + 12 + R() * 50;
@@ -152,7 +174,8 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
     const facing = axis === 'x' ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0);
     const spot = axis === 'x' ? { x: along, z: L.c + off, facing } : { x: L.c + off, z: along, facing };
     if (Math.abs(spot.x) < 236 && Math.abs(spot.z) < 236) continue;   // not downtown
-    info.parked.push({ ...spot, type: R() < 0.5 ? 'van' : 'suv' });
+    const cn = curbN++;
+    info.parked.push({ ...spot, type: cn === 0 || cn === 4 ? 'garbage' : cn === 7 ? 'icecream' : R() < 0.5 ? 'van' : 'suv' });
   }
 
   group.add(lawns.mesh(new THREE.MeshStandardMaterial({ map: (() => { const t = noiseTex('#6fa24c', 0.22, 128, 17); return t; })(), roughness: 1 }), { cast: false }));

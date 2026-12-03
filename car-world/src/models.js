@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- models
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25, ...o });
-const paintMat = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 });
+const paintMat = (color) => { const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 }); m.userData.paint = true; return m; };
 const GLASS = new THREE.MeshPhysicalMaterial({ color: 0x1b2633, roughness: 0.05, metalness: 0.4, clearcoat: 1 });
 const BLACK = mat(0x17191c, { roughness: 0.7, metalness: 0.1 });
 const CHROME = mat(0xd9dde2, { roughness: 0.15, metalness: 0.95 });
@@ -50,8 +50,10 @@ function wheel(R, W, x, z, front) {
   return { pivot, spin, R, front };
 }
 
+let lastHead = null;      // the headlights' material of the model being built (parts.head)
 function lightsFront(group, halfW, y, z, size = 0.32) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d6, emissiveIntensity: 1.2 });
+  lastHead = m;
   for (const s of [1, -1]) group.add(bx(size, size * 0.55, 0.08, m, s * (halfW - size * 0.9), y, z));
   return m;
 }
@@ -75,6 +77,7 @@ export function buildModel(type, color, num) {
   const body = new THREE.Group(); root.add(body);
   const wheels = [];
   const parts = { root, body, wheels, bar: null, brake: null };
+  lastHead = null;
 
   if (type === 'sports') {
     const p = paintMat(color ?? 0xffc300);
@@ -214,7 +217,8 @@ export function buildModel(type, color, num) {
     bed.add(bx(2.5, 0.12, 1.0, p, 0, 1.7, 5.9));                               // cab shield
     bed.add(bx(2.4, 1.2, 0.1, bm, 0, 0.7, 0.05));                              // tailgate
     // a load of gravel
-    const load = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 5.0), mat(0x8d8f91, { roughness: 1, flatShading: true })); load.position.set(0, 0.6, 2.8); bed.add(load);
+    // the load (empty to start: the excavator fills it; dig.js shows how much)
+    const load = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 5.0).translate(0, 0.5, 0), mat(0x8d8f91, { roughness: 1, flatShading: true })); load.position.set(0, 0.08, 2.8); load.visible = false; bed.add(load); parts.load = load;
     lightsFront(body, 1.05, 1.6, 3.74, 0.3);
     parts.brake = lightsRear(body, 1.1, 0.95, -4.05, 0.25);
     for (const [x, z] of [[1.08, 2.6], [-1.08, 2.6]]) wheels.push(wheel(0.58, 0.42, x, z, true));
@@ -330,8 +334,122 @@ export function buildModel(type, color, num) {
     lightsFront(body, 0.99, 0.85, 2.51, 0.34);
     parts.brake = lightsRear(body, 0.99, 0.85, -2.51, 0.38);
     for (const [x, z] of [[0.92, 1.5], [-0.92, 1.5], [0.92, -1.5], [-0.92, -1.5]]) wheels.push(wheel(0.4, 0.3, x, z, z > 0));
+  } else if (type === 'excavator') {
+    // tracks, a cab that turns on top, and the arm: boom, stick, bucket (all move: dig.js)
+    const y = mat(color ?? 0xf6b40e, { roughness: 0.5, metalness: 0.3 }), dark = mat(0x2b2d31, { roughness: 0.8 });
+    for (const s of [1, -1]) { body.add(rbox(0.8, 0.9, 4.4, 0.35, dark, s * 1.25, 0.45, 0)); }
+    body.add(bx(1.8, 0.4, 3.2, dark, 0, 0.95, 0));
+    const cab = new THREE.Group(); cab.position.set(0, 1.15, 0); body.add(cab); parts.cab = cab;
+    cab.add(rbox(2.6, 1.0, 3.2, 0.12, y, 0, 0.5, -0.3));                        // house
+    cab.add(rbox(1.1, 1.5, 1.3, 0.12, y, 0.65, 1.75, 0.55));                    // operator's cab
+    cab.add(rbox(1.12, 1.0, 1.2, 0.1, GLASS, 0.65, 1.85, 0.6));
+    cab.add(rbox(2.6, 0.9, 0.9, 0.15, dark, 0, 0.75, -1.8));                     // counterweight
+    const boom = new THREE.Group(); boom.position.set(-0.35, 1.1, 0.9); cab.add(boom); parts.boom = boom;
+    boom.add(bx(0.45, 0.5, 4.2, y, 0, 0, 2.0));
+    const stick = new THREE.Group(); stick.position.set(0, 0, 4.0); boom.add(stick); parts.stick = stick;
+    stick.add(bx(0.35, 0.4, 2.8, y, 0, 0, 1.3));
+    const bucket = new THREE.Group(); bucket.position.set(0, 0, 2.7); stick.add(bucket); parts.bucket = bucket;
+    bucket.add(bx(1.1, 0.7, 0.12, dark, 0, -0.1, 0.45)); bucket.add(bx(1.1, 0.12, 0.8, dark, 0, -0.45, 0.1));
+    for (const s of [1, -1]) bucket.add(bx(0.1, 0.7, 0.8, dark, s * 0.55, -0.1, 0.1));
+    const load = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), mat(0x7b5638, { roughness: 1, flatShading: true })); load.scale.set(1, 0.6, 0.9); load.position.set(0, -0.15, 0.15); load.visible = false; bucket.add(load); parts.bucketLoad = load;
+    parts.seat = null;
+  } else if (type === 'forklift') {
+    // forklift: small body, big counterweight at the back, a mast with forks that go up and down
+    const y = mat(color ?? 0xf6b40e, { roughness: 0.5 }), dark = mat(0x2b2d31, { roughness: 0.6, metalness: 0.4 });
+    body.add(rbox(1.3, 0.8, 2.0, 0.12, y, 0, 0.75, -0.2));
+    body.add(rbox(1.3, 0.9, 0.6, 0.15, dark, 0, 0.9, -1.05));                    // counterweight
+    body.add(bx(0.55, 0.12, 0.5, dark, 0, 1.2, -0.45));                           // seat
+    for (const [sx, sz] of [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.9], [-0.6, -0.9]]) body.add(bx(0.07, 1.25, 0.07, dark, sx, 1.75, sz));   // overhead guard
+    body.add(bx(1.3, 0.06, 1.6, dark, 0, 2.38, -0.15));
+    for (const s of [1, -1]) body.add(bx(0.1, 2.6, 0.12, dark, s * 0.45, 1.4, 0.95));   // mast
+    const forks = new THREE.Group(); forks.position.set(0, 0.12, 1.05); body.add(forks); parts.forks = forks;
+    forks.add(bx(1.0, 0.5, 0.06, dark, 0, 0.25, 0));
+    for (const s of [1, -1]) forks.add(bx(0.12, 0.05, 1.1, mat(0x777777, { metalness: 0.7, roughness: 0.3 }), s * 0.3, 0.03, 0.58));
+    lightsFront(body, 0.45, 2.3, 0.62, 0.14);
+    parts.brake = lightsRear(body, 0.5, 1.1, -1.36, 0.16);
+    for (const [x, z, R] of [[0.6, 0.55, 0.3], [-0.6, 0.55, 0.3], [0.58, -0.85, 0.25], [-0.58, -0.85, 0.25]]) wheels.push(wheel(R, 0.25, x, z, z < 0));
+    parts.seat = { x: 0, y: 0.75, z: -0.45, pose: 'sit' };
+  } else if (type === 'tow') {
+    // a wrecker: cab up front, a flatbed with a boom and hook out the back, amber lights on the roof
+    const p = paintMat(color ?? 0xf77f00), dark = mat(0x2b2d31, { metalness: 0.5, roughness: 0.4 });
+    body.add(rbox(2.15, 0.8, 6.6, 0.12, dark, 0, 0.95, 0));                         // chassis
+    body.add(rbox(2.1, 1.0, 2.0, 0.18, p, 0, 1.55, 2.2));                         // hood
+    body.add(rbox(2.1, 1.3, 1.9, 0.18, p, 0, 2.0, 0.6));                          // cab
+    body.add(rbox(2.12, 0.65, 1.7, 0.14, GLASS, 0, 2.2, 0.65));
+    body.add(bx(2.2, 0.15, 3.0, dark, 0, 1.45, -1.8));                            // bed
+    for (const s of [1, -1]) body.add(bx(0.12, 0.5, 3.0, p, s * 1.05, 1.75, -1.8));
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 3.2), p); boom.position.set(0, 2.6, -2.2); boom.rotation.x = -0.45; body.add(boom);
+    body.add(bx(0.06, 1.3, 0.06, dark, 0, 2.6, -3.55));                           // chain
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12, Math.PI * 1.3), CHROME); hook.position.set(0, 1.85, -3.55); body.add(hook);
+    parts.bar = lightBar(body, 1.6, 2.72, 0.5, [0xffa000, 0xffa000]);
+    sideText(body, 'TOW', 1.06, 1.15, 0.6, 1.0, 0.45, '#111', null);
+    lightsFront(body, 1.05, 1.4, 3.21, 0.34);
+    parts.brake = lightsRear(body, 1.05, 1.2, -3.31, 0.34);
+    for (const [x, z] of [[1.0, 2.2], [-1.0, 2.2], [1.0, -1.7], [-1.0, -1.7]]) wheels.push(wheel(0.5, 0.42, x, z, z > 0));
+  } else if (type === 'garbage') {
+    // a green garbage truck with a big box and a side arm that grabs the cans
+    const p = paintMat(color ?? 0x2d6a4f), white = mat(0xeeeeee), dark = mat(0x2b2d31, { metalness: 0.5, roughness: 0.4 });
+    body.add(rbox(2.5, 0.7, 8.6, 0.12, dark, 0, 1.0, 0));
+    body.add(rbox(2.45, 1.9, 2.1, 0.2, white, 0, 2.2, 3.1));                       // cab
+    body.add(rbox(2.47, 0.8, 1.9, 0.15, GLASS, 0, 2.5, 3.2));
+    body.add(rbox(2.5, 2.8, 5.6, 0.2, p, 0, 2.75, -1.25));                         // the box
+    body.add(rbox(2.4, 2.2, 1.0, 0.25, p, 0, 2.3, -4.3));                          // rear hopper
+    sideText(body, '♻ CITY TRASH', 1.27, 3.0, -1.2, 3.6, 0.6, '#ffffff', null);
+    const arm = new THREE.Group(); arm.position.set(-1.35, 1.4, 0.9); body.add(arm); parts.arm = arm;
+    arm.add(bx(0.18, 0.18, 1.4, dark, -0.3, 0, 0)); arm.add(bx(0.5, 0.9, 0.12, dark, -0.6, 0.4, 0));
+    lightsFront(body, 1.1, 1.6, 4.17, 0.32);
+    parts.brake = lightsRear(body, 1.15, 1.4, -4.81, 0.3);
+    for (const [x, z] of [[1.08, 3.0], [-1.08, 3.0], [1.05, -2.4], [-1.05, -2.4]]) wheels.push(wheel(0.55, 0.5, x, z, z > 0));
+  } else if (type === 'mixer') {
+    // cement mixer: a turning drum with stripes, a chute out the back
+    const p = paintMat(color ?? 0xf1f1f1), dark = mat(0x2b2d31, { metalness: 0.5, roughness: 0.4 }), red = mat(0xd62828);
+    body.add(rbox(2.4, 0.7, 8.4, 0.12, dark, 0, 1.0, 0));
+    body.add(rbox(2.4, 1.9, 2.0, 0.2, red, 0, 2.15, 3.1));
+    body.add(rbox(2.42, 0.8, 1.8, 0.15, GLASS, 0, 2.45, 3.2));
+    const drum = new THREE.Group(); drum.position.set(0, 2.9, -1.2); drum.rotation.x = -0.25; body.add(drum); parts.drum = drum;
+    const stripes = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#d62828' : '#f1f1f1'; g.beginPath(); g.moveTo(k * 16, 0); g.lineTo(k * 16 + 16, 0); g.lineTo(k * 16 + 32, 32); g.lineTo(k * 16 + 16, 32); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
+    const dm = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.5, metalness: 0.2 });
+    const d1 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.6, 2.6, 18), dm); d1.rotation.x = Math.PI / 2; d1.position.z = -1.3; d1.castShadow = true; drum.add(d1);
+    const d2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.25, 1.8, 18), dm); d2.rotation.x = Math.PI / 2; d2.position.z = 0.9; d2.castShadow = true; drum.add(d2);
+    const chute = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 1.6), dark); chute.position.set(0, 1.9, -4.5); chute.rotation.x = 0.5; body.add(chute);
+    parts.chute = { x: 0, y: 1.6, z: -5.2 };
+    lightsFront(body, 1.1, 1.6, 4.12, 0.32);
+    parts.brake = lightsRear(body, 1.1, 1.3, -4.21, 0.3);
+    for (const [x, z] of [[1.05, 3.0], [-1.05, 3.0], [1.05, -2.2], [-1.05, -2.2], [1.05, -3.3], [-1.05, -3.3]]) wheels.push(wheel(0.55, 0.45, x, z, z > 2));
+  } else if (type === 'race') {
+    // an open-wheel race car: needle nose, wings front and back, the driver's helmet in the cockpit
+    const p = paintMat(color ?? 0xe5383b), dark = mat(0x1b1d21, { roughness: 0.5 }), white = mat(0xf4f4f4);
+    body.add(rbox(0.7, 0.45, 3.4, 0.15, p, 0, 0.45, 0.6));                         // nose and tub
+    body.add(rbox(1.3, 0.55, 1.9, 0.2, p, 0, 0.5, -0.9));                          // sidepods
+    body.add(rbox(0.8, 0.7, 1.3, 0.25, p, 0, 0.75, -1.4));                         // engine cover
+    body.add(bx(1.9, 0.06, 0.45, dark, 0, 0.22, 2.3));                             // front wing
+    body.add(bx(1.5, 0.08, 0.5, dark, 0, 1.15, -2.2));                             // rear wing
+    for (const s of [1, -1]) { body.add(bx(0.06, 0.7, 0.55, dark, s * 0.72, 0.85, -2.2)); body.add(bx(0.06, 0.25, 0.5, dark, s * 0.94, 0.3, 2.3)); }
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), white); helmet.position.set(0, 0.95, -0.25); body.add(helmet);
+    body.add(bx(0.42, 0.1, 0.06, GLASS, 0, 0.98, -0.02));
+    sideText(body, '7', 0.66, 0.55, -0.9, 0.5, 0.4, '#fff', null);
+    lightsFront(body, 0.2, 0.42, 2.31, 0.12);
+    parts.brake = lightsRear(body, 0.2, 0.5, -1.95, 0.16);
+    for (const [x, z, R, W] of [[0.92, 1.55, 0.34, 0.32], [-0.92, 1.55, 0.34, 0.32], [0.95, -1.35, 0.4, 0.45], [-0.95, -1.35, 0.4, 0.45]]) wheels.push(wheel(R, W, x, z, z > 0));
+  } else if (type === 'icecream') {
+    // ice cream truck: pastel box, a big cone on the roof, a serving window
+    const p = paintMat(color ?? 0xffffff), pink = mat(0xff8fab), dark = mat(0x2b2d31);
+    body.add(rbox(2.3, 0.8, 6.2, 0.12, dark, 0, 0.95, 0));
+    body.add(rbox(2.25, 2.4, 6.0, 0.2, p, 0, 2.2, -0.1));
+    body.add(bx(2.3, 0.5, 6.05, pink, 0, 1.25, -0.1));                             // pink band
+    body.add(rbox(2.27, 0.75, 1.3, 0.15, GLASS, 0, 2.6, 2.3));                    // windshield / side windows
+    body.add(bx(0.06, 1.0, 2.2, GLASS, -1.15, 2.5, -0.8));                         // serving window
+    body.add(bx(0.4, 0.06, 2.4, pink, -1.32, 3.06, -0.8));                         // awning
+    sideText(body, 'ICE CREAM', 1.14, 3.05, -0.9, 3.0, 0.55, '#ff5d8f', null);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 14), mat(0xd9a066)); cone.rotation.x = Math.PI; cone.position.set(0, 4.15, -0.4); body.add(cone);
+    const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(0xffb3c6)); scoop.position.set(0, 4.95, -0.4); body.add(scoop);
+    const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mat(0xd62828)); cherry.position.set(0, 5.5, -0.4); body.add(cherry);
+    lightsFront(body, 1.0, 1.3, 3.11, 0.3);
+    parts.brake = lightsRear(body, 1.0, 1.3, -3.11, 0.3);
+    for (const [x, z] of [[1.0, 2.0], [-1.0, 2.0], [1.0, -1.9], [-1.0, -1.9]]) wheels.push(wheel(0.46, 0.36, x, z, z > 0));
   }
   for (const w of wheels) root.add(w.pivot);
+  parts.head = lastHead;
   mergeStatic(body);
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return parts;

@@ -28,7 +28,7 @@ export function buildArena(group, cell) {
 
   // grass over the whole square, gravel in the pits
   const grass = new Geo(); grass.flat(cell.x0, cell.z0, cell.x1, cell.z1, 0.02, 10);
-  group.add(grass.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#78a94f', 0.2, 128, 101), roughness: 1 }), { cast: false }));
+  group.add(grass.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#78a94f', 0.2, 128, 101), roughness: 1, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 }), { cast: false }));
   const pits = new Geo(); pits.flat(PITS.x0, PITS.z0 - 4, PITS.x1, PITS.z1 + 4, 0.06, 6);
   group.add(pits.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#8f877a', 0.25, 128, 102), roughness: 1 }), { cast: false }));
   // the tunnel floor through the stands

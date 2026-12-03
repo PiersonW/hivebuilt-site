@@ -16,9 +16,11 @@ function put(obj, x0, z0, x1, z1) {
 }
 
 /** A solid box from the ground up to `top` (m). */
+export const boxes = [];      // every box (fires.js picks houses from these)
 export function addBox(x0, z0, x1, z1, top = 30, tag = '') {
   const b = { box: true, x0, z0, x1, z1, top, tag, s: 0 };
   put(b, x0, z0, x1, z1);
+  boxes.push(b);
   return b;
 }
 /** A solid post / trunk. */

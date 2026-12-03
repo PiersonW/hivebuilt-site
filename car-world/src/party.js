@@ -100,6 +100,7 @@ export class Party {
       let r = this.remotes.get(p.id);
       if (!r) r = this._add(p.id);
       r.prev = r.cur; r.cur = p; r.age = 0;
+      if (typeof p.dn === 'number' && this.net.players[0]?.id === p.id) this.hooks.dayClock?.(p.dn);
     } else if (ev === 'park') {
       const v = this.vehicles[p.k];
       if (v && !v.driven && !v.remote) { v.resetTo(p.x, p.z, p.h); v.asleep = true; v.sync(0); }
@@ -148,6 +149,7 @@ export class Party {
   _unbind(r) {
     if (r.vehicle) { const v = r.vehicle; v.remote = null; v.vx = v.vz = v.yaw = 0; v.speed = 0; v.siren = 0; v.asleep = true; v.dead = false; v.derby = false; v.hp = 100; r.vehicle = null; }
     if (r.heli) { const h = r.heli; h.remote = null; r.heli = null; h.state = h.landed ? 'parked' : 'auto'; }
+    if (r.plane) { const q = r.plane; q.remote = null; r.plane = null; if (q.landed) q.state = 'parked'; else { q.state = 'away'; q.awayT = 0; } }
   }
 
   /** Move a friend's person / vehicle / helicopter toward where they said they are. */
@@ -178,6 +180,11 @@ export class Party {
     if (r.vehicle) {
       const v = r.vehicle;
       v.pos.x = r.pos.x; v.pos.y = r.pos.y; v.pos.z = r.pos.z; v.heading = r.heading;
+      if (typeof s.pc === 'number' && v.paintHex !== s.pc) v.setPaint(s.pc);
+      // a friend's tow truck drags its car here too
+      const tw = typeof s.tw === 'number' ? this.vehicles[s.tw] : null;
+      if (v.towing && v.towing !== tw) { v.towing.towedBy = null; v.towing = null; }
+      if (tw && !tw.driven) { v.towing = tw; tw.towedBy = v; tw.towRear = !!s.tr; v._pullTow(); }
       if (typeof s.hp === 'number') { v.hp = s.hp; v.dead = s.hp <= 0; v.derby = true; } else v.derby = false;
       v.speed = s.sp || 0; v.vx = fx * v.speed; v.vz = fz * v.speed;
       v.siren = s.si || 0; v.action = !!s.a; v.braking = !!s.br;
@@ -191,6 +198,14 @@ export class Party {
       const h = r.heli; h.pos.copy(r.pos); h.heading = r.heading; h.rpm = s.rpm ?? 1; h.landed = !!s.ld; h.speed = s.sp || 0;
       h.bank = s.b || 0; h.pitch = Math.max(-0.12, Math.min(0.25, h.speed * 0.006)); h.state = 'pilot';
     }
+    // a plane
+    const wantP = s.m === 'plane' && s.pl >= 0 && this.planes ? this.planes[s.pl] : null;
+    if (r.plane !== wantP) {
+      if (r.plane) { const q = r.plane; q.remote = null; if (q.landed) q.state = 'parked'; else { q.state = 'away'; q.awayT = 0; } }
+      if (wantP) { wantP.remote = r.id; wantP.state = 'pilot'; }
+      r.plane = wantP;
+    }
+    if (r.plane) { const q = r.plane; q.pos.copy(r.pos); q.heading = r.heading; q.pitch = s.pt || 0; q.bank = s.b || 0; q.speed = s.sp || 0; q.throttle = 1; q.landed = !!s.ld; q.sync(dt); }
     // the person
     const p = r.person;
     if (s.m === 'foot') {

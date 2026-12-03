@@ -7,6 +7,7 @@ import { addBox, addCircle } from './collide.js';
 import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addTrees, addLamps, blockLamps } from './kit.js';
 import { buildSuburbs } from './suburbs.js';
 import { buildCountry } from './rural.js';
+import { buildCarCare } from './carcare.js';
 
 export { groundHeight, CURB };
 const WALK = 4.5;                 // downtown sidewalk width
@@ -29,10 +30,14 @@ export function buildCity(scene, { low = false } = {}) {
 
   // ----- ground: grass everywhere, asphalt under the whole city, strips for the country roads
   const grassTex = noiseTex('#6e9a4b', 0.25, 128, 11); grassTex.repeat.set(500, 500);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+  // (pushed back in the depth test, so the fields, roads and lots drawn just above it never flicker
+  // through it when you look from far away, e.g. from the helicopter)
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 }));
   grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; group.add(grass);
   const asphaltTex = noiseTex('#45484d', 0.22, 256, 12);
   const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92 });
+  // the streets lie under everything else, so they're pushed back in the depth test (no far-off flicker)
+  const streetMat = asphaltMat.clone(); Object.assign(streetMat, { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
   const asphalt = new Geo();
   asphalt.flat(-CITY, -CITY, CITY, CITY, 0.01, 6);
   for (const r of ROADS) {
@@ -40,7 +45,8 @@ export function buildCity(scene, { low = false } = {}) {
     const a = r.from, b = r.to, h = r.w / 2;
     if (r.axis === 'x') asphalt.flat(a, r.c - h, b, r.c + h, 0.012, 6); else asphalt.flat(r.c - h, a, r.c + h, b, 0.012, 6);
   }
-  group.add(asphalt.mesh(asphaltMat, { cast: false }));
+  group.add(asphalt.mesh(streetMat, { cast: false }));
+  info.roadMats = [streetMat, asphaltMat];      // (they go shiny in the rain: weather.js)
 
   addPaint(group);
 
@@ -177,10 +183,29 @@ export function buildCity(scene, { low = false } = {}) {
     const legMat = new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 0.6, metalness: 0.4 });
     for (const dx of [-5.5, 5.5]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.3, 8), legMat); leg.position.set(cx + dx, CURB + 1.65, z0 - 0.5); group.add(leg); addCircle(cx + dx, z0 - 0.5, 0.3, 5); }
     info.lot = { spaces: rows.flat(), start: { x: cx, z: z0 + 33, facing: Math.PI } };
+    // the Plaza door: a little purple building at the end of the aisle; walk through its glowing door
+    // and you're back in the family plaza (main.js does the going)
+    {
+      const bx0 = x1 - 4.5, bx1 = x1, bz0 = z0 + 26, bz1 = z0 + 40, H = 5, dz = (bz0 + bz1) / 2, y0 = CURB;
+      const g = new Geo(); g.box(bx0, y0, bz0, bx1, y0 + H, bz1, 4);
+      group.add(g.mesh(new THREE.MeshStandardMaterial({ color: 0x6d4bd8, roughness: 0.55 })));
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.5, 14.8), new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 }));
+      roof.position.set((bx0 + bx1) / 2, y0 + H + 0.25, dz); group.add(roof);
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x9b7bff, emissive: 0xb59cff, emissiveIntensity: 1.4, roughness: 0.3 });
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.2), doorMat);
+      door.position.set(bx0 - 0.03, y0 + 1.6, dz); door.rotation.y = -Math.PI / 2; group.add(door);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 3.0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
+      frame.position.set(bx0 - 0.02, y0 + 1.8, dz); group.add(frame); door.position.x = bx0 - 0.15;
+      const sign = signMesh('🏠 BACK TO THE PLAZA', { w: 9, h: 1.3, bg: '#6d4bd8', fg: '#fff' });
+      sign.position.set(bx0 - 0.05, y0 + 4.2, dz); sign.rotation.y = -Math.PI / 2; group.add(sign);
+      addBox(bx0, bz0, bx1, bz1, y0 + H, 'plaza-door');
+      info.plazaDoor = { x: bx0 - 0.6, z: dz, mat: doorMat };
+    }
   }
 
   // ----- the suburbs and the countryside
   Object.assign(info, buildSuburbs(group, R, { low, lotGeo }));
+  info.carcare = buildCarCare(group);
   Object.assign(info, buildCountry(group, R, { low }));
 
   // merge

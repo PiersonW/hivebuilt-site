@@ -18,46 +18,10 @@ const AI_NAMES = ['Blue', 'Teal', 'Pink', 'Purple', 'Orange', 'Mint', 'Yellow'];
 const fmtT = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const onArenaFloor = (v) => inArena(v.pos.x, v.pos.z) && onFloor(v.pos.x - A.x, v.pos.z - A.z);
 
-/** Puffs of smoke from damaged derby cars (a small pool of sprites). */
-class Smoke {
-  constructor(scene, n = 90) {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255,255,255,0.9)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-    const tex = new THREE.CanvasTexture(c);
-    this.p = [];
-    for (let k = 0; k < n; k++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
-      s.visible = false; scene.add(s);
-      this.p.push({ s, life: 0, max: 1, vy: 0 });
-    }
-    this.next = 0;
-  }
-  puff(x, y, z, dark, big = 1) {
-    const q = this.p[this.next]; this.next = (this.next + 1) % this.p.length;
-    q.s.position.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.6);
-    q.s.material.color.setScalar(dark ? 0.12 : 0.6); q.life = 0; q.max = 1.4 + Math.random() * 0.8; q.vy = 1.5 + Math.random(); q.big = big;
-    q.s.visible = true;
-  }
-  update(dt) {
-    for (const q of this.p) {
-      if (!q.s.visible) continue;
-      q.life += dt;
-      if (q.life > q.max) { q.s.visible = false; continue; }
-      const f = q.life / q.max;
-      q.s.position.y += q.vy * dt;
-      q.s.scale.setScalar((0.8 + f * 3) * q.big);
-      q.s.material.opacity = 0.55 * (1 - f);
-    }
-  }
-}
-
 export class ArenaGames {
   /** hooks: { flash(text, t), beep(f, dur), crunch(strength) } */
-  constructor({ scene, arena, hooks }) {
-    this.scene = scene; this.arena = arena; this.hooks = hooks;
-    this.smoke = new Smoke(scene);
+  constructor({ scene, arena, hooks, fx }) {
+    this.scene = scene; this.arena = arena; this.hooks = hooks; this.fx = fx;
     this.ais = []; this.aiVer = 0;
     this.derby = null;           // the derby going on
     this.score = 0;              // stunt points (this visit / this party game)
@@ -66,7 +30,7 @@ export class ArenaGames {
     this.inside = false;
     this.party = null;           // set by main: () => party
     this.puffT = 0;
-    impacts.hook = (a, b, hit, oa, ob) => this._impact(a, b, hit, oa, ob);
+    impacts.hooks.push((a, b, hit, oa, ob) => this._impact(a, b, hit, oa, ob));
   }
 
   get hold() { const d = this.derby; return !!(d && !d.go); }
@@ -107,12 +71,18 @@ export class ArenaGames {
     if (!this.wasAir) return;
     this.wasAir = false;
     const t = v.airT, h = Math.max(0, v.airTop - Math.min(v.launchY ?? v.pos.y, v.pos.y));
+    if (v.crashLanded) { v.crashLanded = false; this.hooks.flash('💥 Crash landing! Land on your wheels', 2); return; }
     if (t < 0.45 || !v.lip) return;
-    const pts = Math.round(t * 120 + h * 25);
+    const flips = v.lastFlips || 0, spins = v.lastSpins || 0;
+    const pts = Math.round(t * 120 + h * 25) + Math.abs(flips) * 300 + spins * 150;
     this.score += pts;
     const ft = Math.round(h * 3.28084);
     const best = t > this.bestAir; if (best) this.bestAir = t;
-    this.hooks.flash(`${t > 1.6 ? '🚀 HUGE AIR!' : '🔥 BIG AIR!'} ${t.toFixed(1)} s · ${ft} ft · +${pts}${best && t > 1 ? ' · new best!' : ''}`, 2.2);
+    const n = (k, one, many) => (k === 1 ? one : k === 2 ? 'DOUBLE ' + one : k === 3 ? 'TRIPLE ' + one : `${k}× ${many}`);
+    const trick = flips < 0 ? '🤸 ' + n(-flips, 'FRONT FLIP', 'FRONT FLIPS') : flips > 0 ? '🤸 ' + n(flips, 'BACKFLIP', 'BACKFLIPS') : '';
+    const spin = spins ? `🔄 ${spins * 360}° SPIN` : '';
+    const what = [trick, spin].filter(Boolean).join(' + ');
+    this.hooks.flash(what ? `${what}! +${pts}` : `${t > 1.6 ? '🚀 HUGE AIR!' : '🔥 BIG AIR!'} ${t.toFixed(1)} s · ${ft} ft · +${pts}${best && t > 1 ? ' · new best!' : ''}`, 2.4);
   }
 
   // ---------------------------------------------------------------- derby
@@ -201,7 +171,14 @@ export class ArenaGames {
     this.puffT -= dt;
     if (this.puffT <= 0) {
       this.puffT = 0.09;
-      for (const c of field) if (c.derby && c.hp < 60) this.smoke.puff(c.pos.x + Math.sin(c.heading) * c.spec.length * 0.35, c.pos.y + 1.2, c.pos.z + Math.cos(c.heading) * c.spec.length * 0.35, c.hp < 25 || c.dead, c.dead ? 1.6 : 1);
+      for (const c of field) {
+        if (!c.derby || c.hp >= 60) continue;
+        const x = c.pos.x + Math.sin(c.heading) * c.spec.length * 0.35, z = c.pos.z + Math.cos(c.heading) * c.spec.length * 0.35, y = c.pos.y + 1.2;
+        this.fx.smoke(x, y, z, c.hp < 25 || c.dead, c.dead ? 1.6 : 1);
+        // fire under the hood when it's nearly done for, a big fire once it's out
+        if (c.dead) { this.fx.fire(x, y - 0.2, z, 1.3); this.fx.fire(x, y - 0.2, z, 1.1); }
+        else if (c.hp < 20) this.fx.fire(x, y - 0.3, z, 0.7);
+      }
     }
     if (d.party || d.over) { if (d.over) { d.overT += dt; if (d.overT > 7 && !d.party) this.end(); } return; }
     const alive = field.filter((c) => !c.dead);
@@ -217,7 +194,6 @@ export class ArenaGames {
   // ---------------------------------------------------------------- every frame
   update(dt, v, all) {
     this.padCool = Math.max(0, (this.padCool || 0) - dt);
-    this.smoke.update(dt);
     const here = v && inArena(v.pos.x, v.pos.z);
     if (here && !this.inside) { this.inside = true; if (!this.party?.()?.game) this.score = 0; }
     if (!here && v) this.inside = false;
