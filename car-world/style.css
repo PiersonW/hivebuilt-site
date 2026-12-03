@@ -49,7 +49,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 
 #minimap { position: absolute; left: 16px; bottom: 64px; width: 170px; height: 170px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: rgba(0,0,0,.3); pointer-events: auto; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 #mapwrap { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-#bigmap { width: min(92vw, 86vh); height: min(92vw, 86vh); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+#bigmap { touch-action: none; cursor: crosshair; width: min(92vw, 86vh); height: min(92vw, 86vh); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+#mapbox { position: relative; }
+#mapbtns { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; }
+#mapbtns button { width: 48px; height: 48px; border-radius: 12px; border: 2px solid rgba(255,255,255,.7); background: rgba(20,24,30,.75); color: #fff; font: 900 22px system-ui, sans-serif; touch-action: none; }
+#mapbtns #map-unpin { font-size: 14px; }
+#mapbtns button:active { background: rgba(255,210,63,.85); color: #111; }
+#mapwrap { touch-action: none; }
 .maphint { font-size: 13px; opacity: .8; }
 
 #boost { width: 56px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 4px; overflow: hidden; position: relative; }
@@ -157,3 +163,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   .touch-mode #prompt { bottom: 40%; font-size: 15px; }
   .touch-mode #roster { top: 104px; right: 10px; font-size: 11px; }
 }
+/* the big map is open: it gets the whole screen (no small map or touch buttons on top of it) */
+body.map-open #minimap, body.map-open #touch, body.map-open #help { display: none; }

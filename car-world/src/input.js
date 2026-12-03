@@ -4,7 +4,7 @@
 
 const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
-  handbrake: ['Space'], run: ['ShiftLeft', 'ShiftRight'], boost: ['ShiftLeft', 'ShiftRight', 'KeyB'],
+  handbrake: ['ShiftLeft', 'ShiftRight'], run: ['ShiftLeft', 'ShiftRight'], boost: ['Space', 'KeyB'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
   action: ['KeyF'], map: ['KeyM'], time: ['KeyT'], weather: ['KeyY'], radio: ['KeyN'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
   navUp: ['ArrowUp'], navDown: ['ArrowDown'], back: ['Escape'],
@@ -101,6 +101,7 @@ export class Input {
       if (b(BTN.A)) s.boost = true;                                              // A: the booster (with full gas)
       s.brake = Math.max(s.brake, v(BTN.LT));
       s.climb = Math.max(s.climb, v(BTN.RT), b(BTN.A) ? 1 : 0); s.sink = Math.max(s.sink, v(BTN.LT));
+      s.zoomIn = v(BTN.RT); s.zoomOut = v(BTN.LT);
       if (Math.abs(lx) > Math.abs(s.steer)) s.steer = -lx;
       if (Math.hypot(lx, ly) > 0.95) s.run = true;
       if (b(BTN.LEFT)) s.steer = 1; if (b(BTN.RIGHT)) s.steer = -1;
