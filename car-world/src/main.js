@@ -956,6 +956,8 @@ function frame() {
     camPos.x = focus.x + (camPos.x - focus.x) * lo; camPos.z = focus.z + (camPos.z - focus.z) * lo; camPos.y += (1 - lo) * 4;
   }
   camPos.y = Math.max(camPos.y, groundHeight(camPos.x, camPos.z) + 0.6);
+  // in a tornado bunker: the camera stays inside, under the roof
+  if (bunkers.clampCam(focus, camPos) && (camera.position.y > camPos.y + 0.5 || !bunkers.at(camera.position.x, camera.position.z))) camera.position.copy(camPos);
   camera.position.lerp(camPos, Math.min(1, dt * 10));
   camera.lookAt(camTarget);
   if (window.CW && CW.view) { camera.position.copy(CW.view.pos); camera.lookAt(CW.view.look); }   // (testing: a fixed view)
@@ -972,6 +974,7 @@ function frame() {
   // ---- day, night and rain
   dayNight.update(dt, camera, P.mode === 'drive' ? P.vehicle : null, all);
   const thunder = weather.update(dt, camera, all, dayNight);
+  if (bunkers.at(camera.position.x, camera.position.z)) weather.rain.visible = false;   // (no rain inside a bunker)
   city.airport.lights.emissiveIntensity = 0.3 + dayNight.n * 4;
   renderer.toneMappingExposure = dayNight.exposure + weather.flash * 1.4;
   sfx.weather(weather.k, thunder);

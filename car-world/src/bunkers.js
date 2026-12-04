@@ -1,6 +1,6 @@
 // Tornado bunkers: concrete shelters under a grassy mound, with a wide doorway you can drive a fire truck
 // through and blast doors that slide open when you come close. Inside one, the tornado can't touch you
-// (tornado.js asks safeAt()). When you're inside, its roof hides so the camera can still see you.
+// (main.js asks at()). Inside, the camera stays under the ceiling (clampCam).
 //
 // Where they are: the Town Square park (downtown, next to the car lot), and just outside the Beltway to the
 // north, east and west (the pastures between the two main roads).
@@ -38,6 +38,7 @@ export class Bunkers {
     const grass = new THREE.MeshStandardMaterial({ map: noiseTex('#6e9a4b', 0.25, 128, 612), roughness: 1 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x6c757d, roughness: 0.45, metalness: 0.7 });
     const stripe = new THREE.MeshStandardMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const g = c.getContext('2d'); g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 64, 16); g.fillStyle = '#111'; for (let x = -16; x < 64; x += 16) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x + 8, 16); g.lineTo(x + 16, 0); g.lineTo(x + 8, 0); g.closePath(); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(4, 1); return t; })(), roughness: 0.7 });
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x9a9c98, emissive: 0x3a3a38, roughness: 0.9 });
     const glow = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffe08a, emissiveIntensity: 1.2 });
     for (const b of BUNKER_SPOTS) {
       const y0 = groundHeight(b.x, b.z);
@@ -51,9 +52,13 @@ export class Bunkers {
       g.add(walls.mesh(concrete));
       const floor = new Geo(); floor.flat(-IW, -ID, IW, 0, 0.05, 4);
       g.add(floor.mesh(dark, { cast: false }));
-      // the roof slab and the grassy mound over it (hidden when you're inside)
+      // the roof slab and the grassy mound over it
       const roof = new THREE.Group(); g.add(roof);
       const slab = new Geo(); slab.box(-W, IH, -ID - 1, W, top, -1.2, 4); roof.add(slab.mesh(concrete));
+      // the ceiling (the box helper has no bottom faces) and the underside of the beam over the door
+      const under = new Geo(), down = (x0, z0, x1, z1, y) => under.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], (x1 - x0) / 4, (z1 - z0) / 4);
+      down(-W, -ID - 1, W, -1.2, IH); down(-DOOR, -1.2, DOOR, 0, DOOR_H);
+      roof.add(under.mesh(ceilMat, { cast: false }));
       // (a half cylinder lying along z: the curved top of the mound)
       const hump = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, ID + 0.2, 24, 1, false, -Math.PI / 2, Math.PI), grass);
       hump.rotation.x = -Math.PI / 2; hump.scale.set(W, 1, 2.4); hump.position.set(0, top - 0.05, -1.2 - ID / 2); hump.castShadow = hump.receiveShadow = true;
@@ -67,7 +72,7 @@ export class Bunkers {
       g.add(frame.mesh(stripe));
       const sign = signMesh('🛡️ TORNADO BUNKER', { w: 9, h: 1.2, bg: '#9d0208', fg: '#ffffff' }); sign.position.set(0, DOOR_H + 0.95, 0.28); g.add(sign);
       const lights = new Geo();
-      for (let z = -4; z > -ID + 1; z -= 5.5) { lights.box(-IW, IH - 1.6, z - 1.2, -IW + 0.15, IH - 1.3, z, 1); lights.box(IW - 0.15, IH - 1.6, z - 1.2, IW, IH - 1.3, z, 1); }
+      for (let z = -4; z > -ID + 1; z -= 5.5) { lights.box(-IW, IH - 1.6, z - 1.2, -IW + 0.15, IH - 1.3, z, 1); lights.box(IW - 0.15, IH - 1.6, z - 1.2, IW, IH - 1.3, z, 1); lights.box(-2.5, IH - 0.12, z - 1.6, 2.5, IH, z, 1); }   // (wall lamps and ceiling panels)
       g.add(lights.mesh(glow, { cast: false }));
       const safe = signMesh('✅ SAFE ZONE', { w: 6, h: 1.1, bg: '#2d6a4f', fg: '#ffffff' }); safe.position.set(0, IH - 2.6, -ID + 0.06); g.add(safe);
       // blast doors: two steel slabs that slide into the walls
@@ -78,7 +83,7 @@ export class Bunkers {
       solid(-W - BERM, -ID - 1, -IW, 0, top + 2.4); solid(IW, -ID - 1, W + BERM, 0, top + 2.4);
       solid(-W - BERM, -ID - 1 - BERM, W + BERM, -ID, top + 2.4);
       solid(-W, -1.2, -DOOR, 0, top); solid(DOOR, -1.2, W, 0, top);
-      this.list.push({ ...b, y0, g, roof, doors, open: 0, inside: rectWorld(b, -IW + 0.3, -ID + 0.3, IW - 0.3, 0.2), siren: toWorld(b, W + BERM + 2, -3) });
+      this.list.push({ ...b, y0, g, roof, doors, open: 0, inside: rectWorld(b, -IW + 0.3, -ID + 0.3, IW - 0.3, 0.2), room: rectWorld(b, -IW + 0.6, -ID + 0.6, IW - 0.6, -0.4), ceil: y0 + IH - 0.5, siren: toWorld(b, W + BERM + 2, -3) });
     }
     this.places = this.list.map((b) => { const [x, z] = toWorld(b, 0, -ID / 2); return { x, z, color: '#9d0208', icon: '🛡️', label: 'Bunker' }; });
   }
@@ -86,14 +91,23 @@ export class Bunkers {
   /** The bunker (x, z) is inside, or null. */
   at(x, z) { for (const b of this.list) { const [x0, z0, x1, z1] = b.inside; if (x > x0 && x < x1 && z > z0 && z < z1) return b; } return null; }
 
-  /** me: where you are; inside: the bunker you're in (its roof hides). */
+  /** Keep the camera (cam, a Vector3) inside the bunker that focus is in, under the ceiling. */
+  clampCam(focus, cam) {
+    const b = this.at(focus.x, focus.z);
+    if (!b) return false;
+    const [x0, z0, x1, z1] = b.room;
+    cam.x = Math.min(x1, Math.max(x0, cam.x)); cam.z = Math.min(z1, Math.max(z0, cam.z));
+    cam.y = Math.min(b.ceil, cam.y);
+    return true;
+  }
+
+  /** me: where you are. Returns the bunker you're in, or null. */
   update(dt, me) {
     const mine = this.at(me.x, me.z);
     for (const b of this.list) {
       const near = Math.hypot(me.x - b.x, me.z - b.z) < 40 || mine === b;
       b.open += ((near ? 1 : 0) - b.open) * Math.min(1, dt * 1.6);
       b.doors[0].position.x = -DOOR / 2 - b.open * (DOOR - 0.3); b.doors[1].position.x = DOOR / 2 + b.open * (DOOR - 0.3);
-      b.roof.visible = mine !== b;
     }
     return mine;
   }
