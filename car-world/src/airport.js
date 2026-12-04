@@ -2,8 +2,8 @@
 // lights, an apron with the planes you can fly (planes.js), a terminal with a big airliner at the gate, a
 // control tower, a hangar and a windsock.
 import * as THREE from 'three';
-import { addBox, addCircle } from './collide.js';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js';
+import { addBox, addCircle } from './collide.js?v=1459393';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=1459393';
 
 export function buildAirport(group, cell) {
   const out = { planes: [], lights: null };

@@ -6,8 +6,8 @@
 //
 // Testing: ?hour=21 starts the clock at 9 PM.
 import * as THREE from 'three';
-import { props } from './kit.js';
-import { CURB, groundHeight } from './layout.js';
+import { props } from './kit.js?v=1459393';
+import { CURB, groundHeight } from './layout.js?v=1459393';
 
 const CYCLE = 24 * 60;
 const RISE = [5.5, 6.5], SET = [20.5, 21.5];

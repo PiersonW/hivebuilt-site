@@ -8,8 +8,8 @@
 // Games are run by the host (the first to join): Tag and Cops & Robbers. Players report touches
 // ("I tagged X", "I caught X") and the host decides and sends the game state to everyone.
 import * as THREE from 'three';
-import { Net, newCode, MAX_PLAYERS } from './net.js';
-import { Person } from './person.js';
+import { Net, newCode, MAX_PLAYERS } from './net.js?v=1459393';
+import { Person } from './person.js?v=1459393';
 
 export const PLAYER_COLORS = ['#e5383b', '#3a86ff', '#2ec4b6', '#ffbe0b', '#8338ec', '#fb5607', '#06d6a0', '#ff006e'];
 const SEND_EVERY = 1 / 12;

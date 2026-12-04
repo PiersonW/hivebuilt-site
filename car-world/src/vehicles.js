@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js';
-import { groundHeight } from './layout.js';
-import { pushCircle } from './collide.js';
-import { inArena, dirtAt } from './arenamap.js';
+import { buildModel } from './models.js?v=1459393';
+import { groundHeight } from './layout.js?v=1459393';
+import { pushCircle } from './collide.js?v=1459393';
+import { inArena, dirtAt } from './arenamap.js?v=1459393';
 
 const G = 9.8;
 

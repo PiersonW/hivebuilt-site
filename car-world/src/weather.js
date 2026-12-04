@@ -3,8 +3,8 @@
 // goes grey, the roads get wet and shiny, puddles fill up on the streets and splash when you drive through
 // them, and sometimes there's lightning and thunder.
 import * as THREE from 'three';
-import { ROADS, groundHeight } from './layout.js';
-import { rng } from './kit.js';
+import { ROADS, groundHeight } from './layout.js?v=1459393';
+import { rng } from './kit.js?v=1459393';
 
 const SEG = 6 * 60 * 1000;          // the automatic weather changes every 6 minutes
 const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; };

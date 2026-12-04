@@ -5,9 +5,9 @@
 // Where they are: the Town Square park (downtown, next to the car lot), and just outside the Beltway to the
 // north, east and west (the pastures between the two main roads).
 import * as THREE from 'three';
-import { groundHeight } from './layout.js';
-import { addBox } from './collide.js';
-import { Geo, noiseTex, signMesh } from './kit.js';
+import { groundHeight } from './layout.js?v=1459393';
+import { addBox } from './collide.js?v=1459393';
+import { Geo, noiseTex, signMesh } from './kit.js?v=1459393';
 
 // x, z: the middle of the doorway; f: the way the doorway faces (0 = +z / south, PI/2 = +x / east ...)
 export const BUNKER_SPOTS = [

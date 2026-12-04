@@ -3,8 +3,8 @@
 // in and hop out, or tow one in) and the press comes down: CRUNCH, it's a cube. Crushed vehicles turn up
 // back where they came from a minute and a half later, good as new.
 import * as THREE from 'three';
-import { addBox } from './collide.js';
-import { Geo, noiseTex, signMesh } from './kit.js';
+import { addBox } from './collide.js?v=1459393';
+import { Geo, noiseTex, signMesh } from './kit.js?v=1459393';
 
 export class Junkyard {
   constructor(scene, cell, hooks) {

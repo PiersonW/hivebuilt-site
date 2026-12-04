@@ -8,15 +8,15 @@
 // The weather button (Y on the keyboard, d-pad ↓ on the Xbox) goes Dry → Rain → Tornado → Dry, so you
 // can call one any time.
 import * as THREE from 'three';
-import { BLOCKS, groundHeight, EDGE } from './layout.js';
-import { addCircle } from './collide.js';
-import { Geo } from './kit.js';
+import { BLOCKS, groundHeight, EDGE } from './layout.js?v=1459393';
+import { addCircle } from './collide.js?v=1459393';
+import { Geo } from './kit.js?v=1459393';
 
 const SEG = 8 * 60 * 1000;           // a chance of a tornado in every 8 minutes
 const CHANCE = 0.5;
 const WARN = 22, DOWN = 75, LIFT = 7;
 const H = 170, N = 14;               // funnel height, layers
-const R_PULL = 48, R_CORE = 9;
+const R_PULL = 55, R_CORE = 15;     // (it grabs from as far out as the dust and flying junk)
 const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
 const rad = (y) => 4.5 + 60 * Math.pow(y / H, 2.1);
 
@@ -187,13 +187,17 @@ export class Tornado {
   }
 
   /** Swirl at (x, z): { d, tx, tz, ix, iz, k } (k: 0 outside the pull, 1 at the middle), or null. */
-  pull(x, z) {
+  pull(x, z, y = 0) {
     const S = this.state;
     if (!S || !(S.phase === 'down' || (S.phase === 'lift' && S.t < LIFT * 0.4))) return null;
-    const dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz);
-    if (d > R_PULL) return null;
+    // the funnel's middle at this height (it sways, and it's much wider up high)
+    const h = Math.max(0, Math.min(H, y - this.g.position.y)), f = h / H, t = performance.now() / 1000;
+    const cx = S.x + Math.sin(t * 0.6 + f * 2.2) * f * 14, cz = S.z + Math.cos(t * 0.45 + f * 1.7) * f * 10;
+    const R = Math.max(R_PULL, rad(h) * 1.4 + 30), core = Math.max(R_CORE, rad(h) * 0.95);
+    const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+    if (d > R || y > H + 25) return null;
     const n = Math.max(d, 0.5);
     // counter-clockwise from above, like most tornadoes
-    return { d, tx: dz / n, tz: -dx / n, ix: -dx / n, iz: -dz / n, k: 1 - d / R_PULL, core: d < R_CORE };
+    return { d, tx: dz / n, tz: -dx / n, ix: -dx / n, iz: -dz / n, k: 1 - d / R, core: d < core };
   }
 }

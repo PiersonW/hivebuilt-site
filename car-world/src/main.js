@@ -3,36 +3,36 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity } from './city.js';
-import { groundHeight, nearestRoad, EDGE } from './layout.js';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js';
-import { Helicopter } from './heli.js';
-import { Person } from './person.js';
-import { Input } from './input.js';
-import { Sfx } from './sfx.js';
-import { Minimap } from './minimap.js';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js';
-import { Party } from './party.js';
-import { DayNight } from './daynight.js';
-import { Weather } from './weather.js';
-import { Tornado } from './tornado.js';
-import { Bunkers } from './bunkers.js';
-import { Effects } from './effects.js';
-import { spinBrushes } from './carcare.js';
-import { Traffic } from './traffic.js';
-import { Chase } from './chase.js';
-import { Fires } from './fires.js';
-import { Radio } from './radio.js';
-import { Digging } from './dig.js';
-import { Store } from './store.js';
-import { Junkyard } from './junkyard.js';
-import { Plane } from './planes.js';
-import { Military } from './military.js';
-import { onRoad } from './layout.js';
-import { Racing } from './race.js';
-import { GRID, DRAG, PADS, START } from './track.js';
-import { ArenaGames } from './stunts.js';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js';
+import { buildCity } from './city.js?v=1459393';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=1459393';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=1459393';
+import { Helicopter } from './heli.js?v=1459393';
+import { Person } from './person.js?v=1459393';
+import { Input } from './input.js?v=1459393';
+import { Sfx } from './sfx.js?v=1459393';
+import { Minimap } from './minimap.js?v=1459393';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=1459393';
+import { Party } from './party.js?v=1459393';
+import { DayNight } from './daynight.js?v=1459393';
+import { Weather } from './weather.js?v=1459393';
+import { Tornado } from './tornado.js?v=1459393';
+import { Bunkers } from './bunkers.js?v=1459393';
+import { Effects } from './effects.js?v=1459393';
+import { spinBrushes } from './carcare.js?v=1459393';
+import { Traffic } from './traffic.js?v=1459393';
+import { Chase } from './chase.js?v=1459393';
+import { Fires } from './fires.js?v=1459393';
+import { Radio } from './radio.js?v=1459393';
+import { Digging } from './dig.js?v=1459393';
+import { Store } from './store.js?v=1459393';
+import { Junkyard } from './junkyard.js?v=1459393';
+import { Plane } from './planes.js?v=1459393';
+import { Military } from './military.js?v=1459393';
+import { onRoad } from './layout.js?v=1459393';
+import { Racing } from './race.js?v=1459393';
+import { GRID, DRAG, PADS, START } from './track.js?v=1459393';
+import { ArenaGames } from './stunts.js?v=1459393';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=1459393';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -216,41 +216,59 @@ const fx = new Effects(scene, { low: LOW });
 const tornado = new Tornado(scene, fx, { low: LOW, sirens: bunkers.list.map((b) => b.siren) });
 let inBunker = null, twWas = null;
 /** The tornado swirls and throws whatever's near it (not inside a bunker). */
+let heliGrabbed = 0;
 function tornadoPush(dt) {
   if (!tornado.pos) return;
   const now = performance.now() / 1000;
   for (const v of all) {
     if (v.remote || v.crushed) continue;
-    const p = tornado.pull(v.pos.x, v.pos.z);
+    const p = tornado.pull(v.pos.x, v.pos.z, v.pos.y);
     if (!p || bunkers.at(v.pos.x, v.pos.z)) continue;
-    const m = Math.min(1.5, Math.max(0.25, 6000 / v.spec.mass));
+    const m = Math.min(1.5, Math.max(0.3, 6000 / v.spec.mass));
     v.wake();
-    if (!v.air) { v.vx += (p.tx * 26 + p.ix * 9) * p.k * m * dt; v.vz += (p.tz * 26 + p.iz * 9) * p.k * m * dt; v.yaw += 3 * p.k * m * dt; }
+    if (!v.air) {
+      // dragged round and in (straight onto the position too, so the tyres' grip can't just cancel it)
+      const k2 = p.k * p.k * m;
+      v.vx += (p.tx * 40 + p.ix * 14) * k2 * dt; v.vz += (p.tz * 40 + p.iz * 14) * k2 * dt;
+      v.pos.x += (p.tx * 9 + p.ix * 4) * k2 * dt; v.pos.z += (p.tz * 9 + p.iz * 4) * k2 * dt;
+      v.heading += 1.8 * k2 * dt;
+    }
     if (p.core && !v.air && now > (v.twT || 0)) {
       // up it goes, spinning, and flung out the side
-      v.twT = now + 3.5; v.air = true; v.lip = false; v.airT = 0; v.airTop = v.pos.y; v.flipX = 0; v.spun = 0;
-      v.vy = Math.min(14, Math.max(6, (10 + Math.random() * 4) * m));     // (up to about 10 m)
+      v.twT = now + 3; v.air = true; v.lip = false; v.airT = 0; v.airTop = v.pos.y; v.flipX = 0; v.spun = 0;
+      v.vy = Math.min(14, Math.max(7, (10 + Math.random() * 4) * m));     // (up to about 10 m)
       v.vx = p.tx * 14 * m - p.ix * 5; v.vz = p.tz * 14 * m - p.iz * 5;
       v.yaw = (Math.random() < 0.5 ? -1 : 1) * 5;
-      if (v === P.vehicle) flash('🌪️ WHOAAAA! The tornado picked you up!', 2.5);
+      v.pos.y += 0.1;
+      if (v === P.vehicle) { flash('🌪️ WHOAAAA! The tornado picked you up!', 2.5); sfx.crash(6); }
     }
   }
-  if (P.mode === 'foot' && !bunkers.at(person.pos.x, person.pos.z)) {
-    const p = tornado.pull(person.pos.x, person.pos.z);
+  if ((P.mode === 'foot' || P.mode === 'fly') && !bunkers.at(person.pos.x, person.pos.z)) {
+    const p = tornado.pull(person.pos.x, person.pos.z, person.pos.y);
     if (p) {
-      person.pos.x += (p.tx * 9 + p.ix * 3) * p.k * dt; person.pos.z += (p.tz * 9 + p.iz * 3) * p.k * dt;
-      if (p.core) {
+      const sp = P.mode === 'fly' ? 18 : 9;
+      person.pos.x += (p.tx * sp + p.ix * 3) * p.k * dt; person.pos.z += (p.tz * sp + p.iz * 3) * p.k * dt;
+      if (p.core && P.mode === 'foot') {
         person.startFlying(new THREE.Vector3(person.pos.x, person.pos.y + 38, person.pos.z), Math.random() * Math.PI * 2, 18);
         P.mode = 'fly'; P.pullReady = false; P.camYaw = person.flyYaw;
         flash('🌪️ The tornado threw you into the sky! Glide away · E opens the parachute', 3.5);
       }
     }
   }
+  // helicopters and planes: spun round and round, thrown about, bounced up and down
+  let grabbed = false;
   for (const a of [P.mode === 'heli' ? P.heli : null, P.mode === 'plane' ? P.plane : null]) {
-    if (!a || a.pos.y > 190) continue;
-    const p = tornado.pull(a.pos.x, a.pos.z);
-    if (p) { a.pos.x += (p.tx * 22 + p.ix * 4) * p.k * dt; a.pos.z += (p.tz * 22 + p.iz * 4) * p.k * dt; a.heading += 1.4 * p.k * dt; }
+    if (!a || a.landed) continue;
+    const p = tornado.pull(a.pos.x, a.pos.z, a.pos.y);
+    if (!p) continue;
+    const k = Math.min(1, p.k * 1.6);
+    a.pos.x += (p.tx * 34 + p.ix * 8) * k * dt; a.pos.z += (p.tz * 34 + p.iz * 8) * k * dt;
+    a.pos.y += Math.sin(now * 2.7) * 9 * k * dt + (p.core ? 6 * dt : 0);
+    a.heading += (p.core ? 3.2 : 1.6) * k * dt;
+    if (a.bank !== undefined) a.bank = Math.sin(now * 4) * 0.35 * k;
+    if (p.core) grabbed = true;
   }
+  if (grabbed && now > heliGrabbed) { heliGrabbed = now + 6; flash(P.mode === 'heli' ? '🌪️ The tornado has the helicopter! Fly out of it!' : '🌪️ The tornado has the plane! Fly out of it!', 2.5); sfx.crash(4); }
 }
 // crunch: crashes dent the bodywork (and throw bits about when they're big)
 impacts.hooks.push((a, b, hit, oa, ob, cx, cz) => {
