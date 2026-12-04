@@ -12,9 +12,9 @@
 // and about one in eight is an EF5. An EF5 is a huge dark wedge (2.6 times as wide), lasts longer, throws
 // even fire trucks and tanks three or four times higher, and the banner says TORNADO EMERGENCY.
 import * as THREE from 'three';
-import { BLOCKS, groundHeight, EDGE } from './layout.js?v=a7920f7';
-import { addCircle } from './collide.js?v=a7920f7';
-import { Geo } from './kit.js?v=a7920f7';
+import { BLOCKS, groundHeight, EDGE } from './layout.js?v=e43dc6c';
+import { addCircle } from './collide.js?v=e43dc6c';
+import { Geo } from './kit.js?v=e43dc6c';
 
 const SEG = 8 * 60 * 1000;           // a chance of a tornado in every 8 minutes
 const CHANCE = 0.5;
@@ -137,7 +137,8 @@ export class Tornado {
   }
 
   /** Returns what happened this frame: 'warn' | 'down' | 'clear' | null. */
-  update(dt, me, camera, started) {
+  /** chase: where it's heading for (you, or round the bunker you're hiding in), or null to wander. */
+  update(dt, me, camera, started, chase = null) {
     if (started) this._schedule(me);
     const s = this.state;
     let event = null;
@@ -159,12 +160,20 @@ export class Tornado {
     const S = this.state;
     const g = S.phase === 'warn' ? Math.max(0, (S.t - (WARN - 9)) / 9) : S.phase === 'down' ? 1 : Math.max(0, 1 - S.t / LIFT);
     if (S.phase !== 'warn') {
-      const wob = Math.sin(S.t * 0.35 + S.wob) * 0.6;
-      const c = Math.cos(wob * dt), sn = Math.sin(wob * dt);
+      // it chases you: turns your way (not too sharply, so you can dodge it), with a wobble
+      let turn = Math.sin(S.t * 0.35 + S.wob) * 0.4;
+      if (chase && S.phase === 'down') {
+        const want = Math.atan2(chase.z - S.z, chase.x - S.x), cur = Math.atan2(S.dz, S.dx);
+        let e = want - cur; e = Math.atan2(Math.sin(e), Math.cos(e));
+        const rate = S.ef === 5 ? 0.6 : 0.45;
+        turn += Math.max(-rate, Math.min(rate, e * 1.5));
+      }
+      const c = Math.cos(turn * dt), sn = Math.sin(turn * dt);
       const dx = S.dx * c - S.dz * sn, dz = S.dx * sn + S.dz * c; S.dx = dx; S.dz = dz;
       if (Math.abs(S.x) > EDGE - 120) S.dx = -Math.sign(S.x) * Math.abs(S.dx);
       if (Math.abs(S.z) > EDGE - 120) S.dz = -Math.sign(S.z) * Math.abs(S.dz);
-      S.x += S.dx * 9 * dt; S.z += S.dz * 9 * dt;
+      const sp = S.phase === 'lift' ? 6 : chase ? (S.ef === 5 ? 15 : 12 + S.ef * 0.5) : 9;     // (a car can still outrun it)
+      S.x += S.dx * sp * dt; S.z += S.dz * sp * dt;
     }
     this.g.visible = true;
     S.sc += (SIZE[S.ef] - S.sc) * Math.min(1, dt * 0.5);
@@ -198,6 +207,9 @@ export class Tornado {
     this.roar = (down ? 1 : g * 0.5) * (S.ef === 5 ? 1.5 : 1) * Math.min(1, 1 / (1 + Math.max(0, dist - 30 * S.sc) / (90 * S.sc)));
     return event;
   }
+
+  /** How far out it wrecks things on the ground (m), or 0 when it isn't down. */
+  groundReach() { const S = this.state; return S && S.phase === 'down' ? R_CORE * S.sc : 0; }
 
   /** How loud the nearest siren pole is (0..1). */
   sirenNear(me) {

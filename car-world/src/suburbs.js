@@ -1,9 +1,9 @@
 // The suburbs: every city block outside downtown becomes a neighborhood of houses with front lawns,
 // driveways and garages, plus a school (with school buses) and a construction site (with dump trucks).
 import * as THREE from 'three';
-import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=a7920f7';
-import { addBox, addCircle } from './collide.js?v=a7920f7';
-import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=a7920f7';
+import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=e43dc6c';
+import { addBox, addCircle } from './collide.js?v=e43dc6c';
+import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=e43dc6c';
 
 export const SUB_SPECIAL = { school: [6, 10], construction: [10, 3], carcare: [3, 6], store: [9, 6] };      // (carcare.js builds that one)
 const SW = 3;   // sidewalk width in the suburbs
@@ -29,7 +29,8 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
   const walls = new Geo(), roofs = new Geo(), trim = new Geo(), lawns = new Geo(), drives = new Geo(), garageDoors = new Geo();
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, vertexColors: true, roughness: 0.85 });
   const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, vertexColors: true, roughness: 0.9 });
-  const info = { parked: [] };
+  const houses = [];
+  const info = { parked: [], houses };
   const driveSpots = [], canSpots = [];
 
   for (const b of BLOCKS) {
@@ -57,20 +58,25 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
         const v0 = edge + into * back, v1 = edge + into * (back + d);
         const toXZ = (u0, u1, va, vb) => alongX ? [u0, Math.min(va, vb), u1, Math.max(va, vb)] : [Math.min(va, vb), u0, Math.max(va, vb), u1];
         const [x0, z0, x1, z1] = toXZ(hu - w / 2, hu + w / 2, v0, v1);
+        // (each house remembers its piece of the merged meshes, so a tornado can wreck it: damage.js)
+        const rec = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, base: CURB, w: [walls.p.length / 3], rf: [roofs.p.length / 3], t: [trim.p.length / 3], gd: [garageDoors.p.length / 3] };
         house(walls, roofs, trim, x0, z0, x1, z1, CURB, h, alongX, side, WALLS[Math.floor(R() * WALLS.length)], ROOFS[Math.floor(R() * ROOFS.length)]);
-        addBox(x0, z0, x1, z1, CURB + h + d * 0.35, 'house');
+        rec.t.push(trim.p.length / 3);
+        rec.boxes = [addBox(x0, z0, x1, z1, CURB + h + d * 0.35, 'house')];
+        houses.push(rec);
         let driveU = hu + (w / 2 - 1.8) * (R() < 0.5 ? -1 : 1);
         if (garage) {
           const gu0 = gx > 0 ? hu + w / 2 : hu - w / 2 - 6, gu1 = gu0 + 6;
           const [gx0, gz0, gx1, gz1] = toXZ(gu0, gu1, v0 + into * 1.5, v0 + into * 8.5);
           walls.color(0xe9e6df).box(gx0, CURB, gz0, gx1, CURB + 2.9, gz1, 6, { top: false, tileV: 12 });
           roofs.color(0x4a4a4a).box(gx0 - 0.2, CURB + 2.9, gz0 - 0.2, gx1 + 0.2, CURB + 3.2, gz1 + 0.2, 3);
-          addBox(gx0, gz0, gx1, gz1, CURB + 3.2, 'garage');
+          rec.boxes.push(addBox(gx0, gz0, gx1, gz1, CURB + 3.2, 'garage'));
           // the garage door faces the street
           const gvF = v0 + into * 1.5 - into * 0.03, gu = (gu0 + gu1) / 2;
           facePanel(garageDoors, alongX, side, gu - 2.4, gu + 2.4, gvF, CURB, CURB + 2.4);
           driveU = gu;
         }
+        rec.w.push(walls.p.length / 3); rec.rf.push(roofs.p.length / 3); rec.gd.push(garageDoors.p.length / 3);
         // driveway from the street to the house / garage
         const [dx0, dz0, dx1, dz1] = toXZ(driveU - 1.7, driveU + 1.7, edge - into * SW, v0 + into * (garage ? 1.5 : 0));
         drives.flat(dx0, dz0, dx1, dz1, CURB + 0.025, 4);
@@ -180,10 +186,10 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
 
   group.add(lawns.mesh(new THREE.MeshStandardMaterial({ map: (() => { const t = noiseTex('#6fa24c', 0.22, 128, 17); return t; })(), roughness: 1 }), { cast: false }));
   group.add(drives.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#c9c6be', 0.1, 64, 19), roughness: 0.9 }), { cast: false }));
-  group.add(walls.mesh(wallMat));
-  group.add(roofs.mesh(roofMat));
-  group.add(trim.mesh(new THREE.MeshStandardMaterial({ color: 0x5b3a26, roughness: 0.7 }), { cast: false }));
-  group.add(garageDoors.mesh(new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, W, H) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#c8c8c8'; for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 2); }, { repeat: false }), roughness: 0.6 }), { cast: false }));
+  const wm = walls.mesh(wallMat), rm = roofs.mesh(roofMat), tm = trim.mesh(new THREE.MeshStandardMaterial({ color: 0x5b3a26, roughness: 0.7 }), { cast: false });
+  group.add(wm, rm, tm);
+  info.houseMeshes = { w: wm, rf: rm, t: tm, gd: null };
+  group.add(info.houseMeshes.gd = garageDoors.mesh(new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, W, H) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#c8c8c8'; for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 2); }, { repeat: false }), roughness: 0.6 }), { cast: false }));
   return info;
 }
 

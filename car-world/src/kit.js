@@ -2,8 +2,8 @@
 // world-scaled UVs (so window grids line up on every wall), textures drawn in code, signs, and the
 // instanced trees and street lamps.
 import * as THREE from 'three';
-import { groundHeight, CURB } from './layout.js?v=a7920f7';
-import { addCircle } from './collide.js?v=a7920f7';
+import { groundHeight, CURB } from './layout.js?v=e43dc6c';
+import { addCircle } from './collide.js?v=e43dc6c';
 
 export function rng(seed) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -174,13 +174,17 @@ export function addTrees(group, R, low) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   const greens = [0x4f7d3a, 0x5e8f3e, 0x3f6e35, 0x6b9a44, 0x557f2f], pineG = [0x2f5a32, 0x386b3a, 0x2a4f2c];
   let li = 0, pi = 0;
+  const treeItems = [];
+  props.treeInfo = { tm, cm, pm, items: treeItems };     // (the tornado knocks them over: damage.js)
   trees.forEach(([x, z, s, isPine], i) => {
     q.setFromAxisAngle(up, R() * 6.28);
     m4.compose(new THREE.Vector3(x, groundHeight(x, z), z), q, new THREE.Vector3(s, s * (0.9 + R() * 0.3), s));
     tm.setMatrixAt(i, m4);
+    const item = { x, z, s, i, pine: !!isPine, j: isPine ? pi : li, m: m4.clone() };
     if (isPine) { pm.setMatrixAt(pi, m4); pm.setColorAt(pi++, c.set(pineG[Math.floor(R() * pineG.length)])); }
     else { cm.setMatrixAt(li, m4); cm.setColorAt(li++, c.set(greens[Math.floor(R() * greens.length)])); }
-    addCircle(x, z, 0.35 * s, 7 * s);
+    item.c = addCircle(x, z, 0.35 * s, 7 * s);
+    treeItems.push(item);
   });
   group.add(tm, cm, pm);
 }
@@ -193,13 +197,16 @@ export function addLamps(group) {
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.5, metalness: 0.6 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff1c4, emissiveIntensity: 0.3 });
   props.lampHeadMat = headMat;        // (daynight.js turns them up at night)
+  const lampItems = [];
+  props.lampInfo = { items: lampItems, meshes: null };
   const meshes = [[pole, poleMat], [arm, poleMat], [head, headMat]].map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, lamps.length); im.castShadow = true; group.add(im); return im; });
+  props.lampInfo.meshes = meshes;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   lamps.forEach(([x, z, a], i) => {
     q.setFromAxisAngle(up, a);
     m4.compose(new THREE.Vector3(x, CURB, z), q, one);
     meshes.forEach((im) => im.setMatrixAt(i, m4));
-    addCircle(x, z, 0.3, 8);
+    lampItems.push({ x, z, i, m: m4.clone(), c: addCircle(x, z, 0.3, 8) });
   });
 }
 

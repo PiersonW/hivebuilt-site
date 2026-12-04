@@ -3,36 +3,37 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity } from './city.js?v=a7920f7';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=a7920f7';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=a7920f7';
-import { Helicopter } from './heli.js?v=a7920f7';
-import { Person } from './person.js?v=a7920f7';
-import { Input } from './input.js?v=a7920f7';
-import { Sfx } from './sfx.js?v=a7920f7';
-import { Minimap } from './minimap.js?v=a7920f7';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=a7920f7';
-import { Party } from './party.js?v=a7920f7';
-import { DayNight } from './daynight.js?v=a7920f7';
-import { Weather } from './weather.js?v=a7920f7';
-import { Tornado } from './tornado.js?v=a7920f7';
-import { Bunkers } from './bunkers.js?v=a7920f7';
-import { Effects } from './effects.js?v=a7920f7';
-import { spinBrushes } from './carcare.js?v=a7920f7';
-import { Traffic } from './traffic.js?v=a7920f7';
-import { Chase } from './chase.js?v=a7920f7';
-import { Fires } from './fires.js?v=a7920f7';
-import { Radio } from './radio.js?v=a7920f7';
-import { Digging } from './dig.js?v=a7920f7';
-import { Store } from './store.js?v=a7920f7';
-import { Junkyard } from './junkyard.js?v=a7920f7';
-import { Plane } from './planes.js?v=a7920f7';
-import { Military } from './military.js?v=a7920f7';
-import { onRoad } from './layout.js?v=a7920f7';
-import { Racing } from './race.js?v=a7920f7';
-import { GRID, DRAG, PADS, START } from './track.js?v=a7920f7';
-import { ArenaGames } from './stunts.js?v=a7920f7';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=a7920f7';
+import { buildCity } from './city.js?v=e43dc6c';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=e43dc6c';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=e43dc6c';
+import { Helicopter } from './heli.js?v=e43dc6c';
+import { Person } from './person.js?v=e43dc6c';
+import { Input } from './input.js?v=e43dc6c';
+import { Sfx } from './sfx.js?v=e43dc6c';
+import { Minimap } from './minimap.js?v=e43dc6c';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=e43dc6c';
+import { Party } from './party.js?v=e43dc6c';
+import { DayNight } from './daynight.js?v=e43dc6c';
+import { Weather } from './weather.js?v=e43dc6c';
+import { Tornado } from './tornado.js?v=e43dc6c';
+import { Bunkers } from './bunkers.js?v=e43dc6c';
+import { Damage } from './damage.js?v=e43dc6c';
+import { Effects } from './effects.js?v=e43dc6c';
+import { spinBrushes } from './carcare.js?v=e43dc6c';
+import { Traffic } from './traffic.js?v=e43dc6c';
+import { Chase } from './chase.js?v=e43dc6c';
+import { Fires } from './fires.js?v=e43dc6c';
+import { Radio } from './radio.js?v=e43dc6c';
+import { Digging } from './dig.js?v=e43dc6c';
+import { Store } from './store.js?v=e43dc6c';
+import { Junkyard } from './junkyard.js?v=e43dc6c';
+import { Plane } from './planes.js?v=e43dc6c';
+import { Military } from './military.js?v=e43dc6c';
+import { onRoad } from './layout.js?v=e43dc6c';
+import { Racing } from './race.js?v=e43dc6c';
+import { GRID, DRAG, PADS, START } from './track.js?v=e43dc6c';
+import { ArenaGames } from './stunts.js?v=e43dc6c';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=e43dc6c';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -215,7 +216,8 @@ const racing = new Racing({ scene, sw: city.speedway, hooks: {
 } });
 const fx = new Effects(scene, { low: LOW });
 const tornado = new Tornado(scene, fx, { low: LOW, sirens: bunkers.list.map((b) => b.siren) });
-let inBunker = null, twWas = null;
+let inBunker = null, twWas = null, rebuildT = 0, wreckTold = false;
+const damage = new Damage(scene, city.houses, city.houseMeshes);
 /** The tornado swirls and throws whatever's near it (not inside a bunker). */
 let heliGrabbed = 0;
 function tornadoPush(dt) {
@@ -999,11 +1001,26 @@ function frame() {
   renderer.toneMappingExposure = dayNight.exposure + weather.flash * 1.4;
   sfx.weather(weather.k, thunder);
   // ---- tornadoes and bunkers
-  const tev = tornado.update(dt, lastMe, camera, started);
+  // it chases you; hiding in a bunker, it circles round outside
+  const chaseAt = inBunker ? { x: inBunker.x + Math.cos(performance.now() / 6000) * 90, z: inBunker.z + Math.sin(performance.now() / 6000) * 90 } : lastMe;
+  const tev = tornado.update(dt, lastMe, camera, started, chaseAt);
+  // it wrecks things on the ground
+  const reach = tornado.groundReach();
+  if (reach) {
+    const wrecked = damage.hit(tornado.pos.x, tornado.pos.z, reach, tornado.ef);
+    for (const h of wrecked) {
+      fx.bits(h.x, 3, h.z, tornado.ef >= 3 ? 0x8d6e4a : 0x555555, 14); fx.smoke(h.x, 2, h.z, true, 2.5);
+      if (Math.hypot(h.x - lastMe.x, h.z - lastMe.z) < 160) sfx.crash(tornado.ef >= 3 ? 9 : 5);
+    }
+    if (wrecked.length && !wreckTold) { wreckTold = true; flash(tornado.ef >= 3 ? '💥 The tornado is smashing houses!' : '💥 The tornado is ripping roofs off!', 2.5); }
+    rebuildT = 0;
+  }
+  if (!tornado.active && damage.broken.length && (rebuildT += dt) > 45) { damage.rebuild(); rebuildT = 0; flash('🔨 The builders fixed up the town!', 3); }
   weather.storm = tornado.active && tornado.state.phase !== 'lift';
+  if (tornado.state && !twWas) wreckTold = false;
   if (tornado.state && !twWas) flash(tornado.ef === 5 ? '🌪️ EF5 TORNADO EMERGENCY!! Hear the sirens? Get to a 🛡️ bunker NOW!' : `🌪️ EF${tornado.ef} TORNADO WARNING! Hear the sirens? Get to a 🛡️ bunker!`, 4);
   twWas = tornado.state;
-  if (tev === 'down') flash(tornado.ef === 5 ? '🌪️ The EF5 touched down!! It\'s HUGE!' : `🌪️ The EF${tornado.ef} tornado touched down!`, 2.5);
+  if (tev === 'down') flash(tornado.ef === 5 ? '🌪️ The EF5 touched down and it\'s coming for you!! DRIVE!' : `🌪️ The EF${tornado.ef} touched down and it's chasing you! Drive!`, 3);
   if (tev === 'clear') { flash('✅ All clear! The tornado is gone', 3); wxBtn.textContent = weather.label(); }
   const wasIn = inBunker;
   inBunker = bunkers.update(dt, lastMe);
@@ -1144,4 +1161,4 @@ function hud(dt) {
 frame();
 
 // for testing from the console
-window.CW = { tornado, bunkers, military, planes, store, junkyard, digging, radio, traffic, chase, fires, fx, closePaint, dayNight, weather, games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };
+window.CW = { tornado, bunkers, damage, military, planes, store, junkyard, digging, radio, traffic, chase, fires, fx, closePaint, dayNight, weather, games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };

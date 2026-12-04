@@ -11,9 +11,9 @@
 //
 // Computer drivers use the normal vehicle physics: they steer toward a point ahead on the track and
 // keep to a speed worked out from how sharp each corner is. They ease off if they get far ahead of you.
-import { Vehicle } from './vehicles.js?v=a7920f7';
-import { Person } from './person.js?v=a7920f7';
-import { CIRCUIT, LAP_LEN, STEP, LAPS, GRID, DRAG, PADS, PADDOCK, SPEEDWAY, TRACK_W, project, sFrom, at } from './track.js?v=a7920f7';
+import { Vehicle } from './vehicles.js?v=e43dc6c';
+import { Person } from './person.js?v=e43dc6c';
+import { CIRCUIT, LAP_LEN, STEP, LAPS, GRID, DRAG, PADS, PADDOCK, SPEEDWAY, TRACK_W, project, sFrom, at } from './track.js?v=e43dc6c';
 
 const N = CIRCUIT.length;
 const MPH = 0.44704;

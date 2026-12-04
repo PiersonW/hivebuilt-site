@@ -2,8 +2,8 @@
 // any vehicle, sits on the motorcycle and tractor, and flies the wingsuit (with a parachute) after
 // jumping out of a helicopter. Faces +z; the origin is between the feet.
 import * as THREE from 'three';
-import { groundHeight, EDGE } from './layout.js?v=a7920f7';
-import { pushCircle, floorUnder, topNear } from './collide.js?v=a7920f7';
+import { groundHeight, EDGE } from './layout.js?v=e43dc6c';
+import { pushCircle, floorUnder, topNear } from './collide.js?v=e43dc6c';
 
 const G = 9.81;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));

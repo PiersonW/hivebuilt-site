@@ -3,12 +3,12 @@
 // farmhouse, hay bales, a tractor), a patch of forest or a pond. North of town on the main road there's
 // a truck stop with semis and a heliport.
 import * as THREE from 'three';
-import { FIELDS } from './layout.js?v=a7920f7';
-import { addBox, addCircle } from './collide.js?v=a7920f7';
-import { buildSpeedway } from './speedway.js?v=a7920f7';
-import { buildArena } from './arena.js?v=a7920f7';
-import { buildAirport } from './airport.js?v=a7920f7';
-import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js?v=a7920f7';
+import { FIELDS } from './layout.js?v=e43dc6c';
+import { addBox, addCircle } from './collide.js?v=e43dc6c';
+import { buildSpeedway } from './speedway.js?v=e43dc6c';
+import { buildArena } from './arena.js?v=e43dc6c';
+import { buildAirport } from './airport.js?v=e43dc6c';
+import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js?v=e43dc6c';
 
 export function buildCountry(group, R, { low }) {
   const crops = [
