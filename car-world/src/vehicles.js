@@ -317,7 +317,7 @@ export class Vehicle {
     const P = this.parts;
     this.dentT = Math.max(0, this.dentT - dt);
     const arena = inArena(this.pos.x, this.pos.z);
-    if (!arena && !this.remote) { const gy = groundHeight(this.pos.x, this.pos.z); this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14 || 1); }
+    if (!arena && !this.remote && !this.air) { const gy = groundHeight(this.pos.x, this.pos.z); this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14 || 1); }
     this.group.position.copy(this.pos);
     // tilt with the ground (in the arena); in the air, nose follows the way you're flying
     let tx = 0, tz = 0;

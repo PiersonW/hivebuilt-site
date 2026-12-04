@@ -268,6 +268,33 @@ export class Sfx {
       this._thump(70, 35, 0.5 * thunder, 1.8, d);
     }
   }
+  /** Tornado: the town's warning sirens (siren 0..1, near: how close the nearest pole is) and the roar (0..1). */
+  tornado(siren, near, roar, t) {
+    if (!this.live) return;
+    const ctx = this.ctx, T = ctx.currentTime;
+    if (!this.tw) {
+      // the siren: two sawtooth voices a third apart through a horn-ish filter, winding up and down
+      const g = ctx.createGain(); g.gain.value = 0;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1600; f.Q.value = 2;
+      const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 900; bp.gain.value = 8;
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = o2.type = 'sawtooth';
+      o1.connect(f); o2.connect(f); f.connect(bp); bp.connect(g); g.connect(this.master); o1.start(); o2.start();
+      // the roar: deep rumble and howling wind
+      const mk = (buf, type, fr, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = fr; fl.Q.value = q; const gg = ctx.createGain(); gg.gain.value = 0; src.connect(fl); fl.connect(gg); gg.connect(this.master); src.start(0, Math.random() * 2); return { g: gg, f: fl }; };
+      this.tw = { g, o1, o2, rumble: mk(this.brown, 'lowpass', 220, 0.8), howl: mk(this.white, 'bandpass', 420, 2.5) };
+    }
+    const w = this.tw;
+    // one wail: up for 4 s, hold 3 s, down for 6 s
+    const c = t % 13, lo = 170, hi = 560;
+    const fq = c < 4 ? lo + (hi - lo) * (1 - Math.exp(-c * 1.1)) : c < 7 ? hi : hi - (hi - lo) * (1 - Math.exp(-(c - 7) * 0.45));
+    w.o1.frequency.setTargetAtTime(fq, T, 0.05); w.o2.frequency.setTargetAtTime(fq * 1.26, T, 0.05);
+    // the horns turn round on the pole: louder, quieter, louder
+    const turn = 0.62 + 0.38 * Math.sin(t * 1.3);
+    w.g.gain.setTargetAtTime(siren * (0.025 + 0.11 * near) * turn * (fq / hi), T, 0.08);
+    w.rumble.g.gain.setTargetAtTime(roar * 0.9, T, 0.2);
+    w.howl.g.gain.setTargetAtTime(roar * 0.22, T, 0.2);
+    w.howl.f.frequency.setTargetAtTime(380 + 160 * Math.sin(t * 0.9), T, 0.3);
+  }
   /** A start-light beep (race lights, the drag strip's tree). */
   beep(f = 660, dur = 0.22) {
     if (!this.live) return;

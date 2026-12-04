@@ -53,7 +53,7 @@ export class Weather {
     this.next = 0;
   }
 
-  get raining() { return this.manual ?? hash(Math.floor(Date.now() / SEG)) < 0.28; }
+  get raining() { return !!this.storm || (this.manual ?? hash(Math.floor(Date.now() / SEG)) < 0.28); }   // (storm: a tornado's on its way)
   toggle() { this.manual = !this.raining; return this.manual; }
   label() { return this.k > 0.5 ? '🌧️ Rain' : this.raining ? '🌦️ Rain coming' : '☀️ Dry'; }
 

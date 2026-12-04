@@ -8,6 +8,7 @@ import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addTre
 import { buildSuburbs } from './suburbs.js';
 import { buildCountry } from './rural.js';
 import { buildCarCare } from './carcare.js';
+import { bunkerClear } from './bunkers.js';
 
 export { groundHeight, CURB };
 const WALK = 4.5;                 // downtown sidewalk width
@@ -233,6 +234,9 @@ export function buildCity(scene, { low = false } = {}) {
 
   addHedgeAndHills(group, R);
   addLamps(group);
+  // (no trees where the tornado bunkers go)
+  const clear = bunkerClear();
+  props.trees = props.trees.filter(([x, z]) => !clear.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1));
   addTrees(group, R, low);
   return info;
 }

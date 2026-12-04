@@ -165,3 +165,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 }
 /* the big map is open: it gets the whole screen (no small map or touch buttons on top of it) */
 body.map-open #minimap, body.map-open #touch, body.map-open #help { display: none; }
+
+/* tornado warning banner */
+#twarn { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); background: #b00020; color: #fff; border: 3px solid #ffd23f; padding: 8px 16px; border-radius: 12px; font-weight: 900; font-size: 17px; max-width: min(92vw, 640px); width: max-content; text-align: center; animation: twflash 1s steps(2, end) infinite; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+#twarn.safe { background: #2d6a4f; border-color: #b7e4c7; animation: none; }
+@keyframes twflash { 50% { background: #6a0010; } }
+.touch-mode #twarn { top: 92px; font-size: 13px; padding: 6px 10px; }
