@@ -5,16 +5,23 @@
 // helicopters and planes about. Get inside a 🛡️ bunker (bunkers.js) and you're safe. After a minute and a
 // bit it lifts back into the clouds and the sirens wind down: all clear.
 //
-// The weather button (Y on the keyboard, d-pad ↓ on the Xbox) goes Dry → Rain → Tornado → Dry, so you
-// can call one any time.
+// The weather button (Y on the keyboard, d-pad ↓ on the Xbox) goes Dry → Rain → Tornado → EF5 → Dry, so
+// you can call one any time.
+//
+// Ratings (EF1 to EF5, like real tornadoes): the automatic ones are mostly EF1 to EF3, now and then an EF4,
+// and about one in eight is an EF5. An EF5 is a huge dark wedge (2.6 times as wide), lasts longer, throws
+// even fire trucks and tanks three or four times higher, and the banner says TORNADO EMERGENCY.
 import * as THREE from 'three';
-import { BLOCKS, groundHeight, EDGE } from './layout.js?v=1459393';
-import { addCircle } from './collide.js?v=1459393';
-import { Geo } from './kit.js?v=1459393';
+import { BLOCKS, groundHeight, EDGE } from './layout.js?v=a7920f7';
+import { addCircle } from './collide.js?v=a7920f7';
+import { Geo } from './kit.js?v=a7920f7';
 
 const SEG = 8 * 60 * 1000;           // a chance of a tornado in every 8 minutes
 const CHANCE = 0.5;
 const WARN = 22, DOWN = 75, LIFT = 7;
+const SIZE = [0, 0.85, 1, 1.15, 1.35, 2.6];      // how wide each EF rating is
+/** EF rating from a 0..1 number: EF1 30%, EF2 25%, EF3 20%, EF4 13%, EF5 12%. */
+const rating = (r) => (r < 0.3 ? 1 : r < 0.55 ? 2 : r < 0.75 ? 3 : r < 0.88 ? 4 : 5);
 const H = 170, N = 14;               // funnel height, layers
 const R_PULL = 55, R_CORE = 15;     // (it grabs from as far out as the dust and flying junk)
 const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
@@ -96,16 +103,26 @@ export class Tornado {
   get active() { return !!this.state; }
   /** Where it is (while it's down), or null. */
   get pos() { return this.state && this.state.phase !== 'warn' ? { x: this.state.x, z: this.state.z } : null; }
-  label() { const s = this.state; return !s ? null : s.phase === 'warn' ? '🌪️ Warning!' : s.phase === 'down' ? '🌪️ Tornado!' : '🌪️ Leaving'; }
+  label() { const s = this.state; return !s ? null : s.phase === 'warn' ? `🌪️ EF${s.ef} warning!` : s.phase === 'down' ? `🌪️ EF${s.ef}${s.ef === 5 ? '!!' : ''}` : '🌪️ Leaving'; }
+  get ef() { return this.state ? this.state.ef : 0; }
+
+  /** Make it an EF5 (the weather button, tapped again during a tornado). */
+  upgrade() {
+    const S = this.state;
+    if (!S || S.phase === 'lift' || S.ef === 5) return false;
+    S.ef = 5; S.dur = DOWN + 30;
+    if (S.phase === 'down') S.t = Math.min(S.t, 10);
+    return true;
+  }
 
   /** Start one now (the weather button), a few hundred metres from me. */
-  start(me, manual = true, seed = Math.random()) {
+  start(me, manual = true, seed = Math.random(), ef = rating(Math.random())) {
     const a = seed * Math.PI * 2, d = 300 + seed * 60;
     let x = me.x + Math.cos(a) * d, z = me.z + Math.sin(a) * d;
     x = Math.max(-EDGE + 60, Math.min(EDGE - 60, x)); z = Math.max(-EDGE + 60, Math.min(EDGE - 60, z));
     // heads roughly your way
     const h = Math.atan2(me.z - z, me.x - x) + (hash(Math.floor(seed * 1e6)) - 0.5) * 0.7;
-    this.state = { phase: 'warn', t: manual ? 8 : 0, x, z, dx: Math.cos(h), dz: Math.sin(h), wob: seed * 100, manual };
+    this.state = { phase: 'warn', t: manual ? 8 : 0, x, z, dx: Math.cos(h), dz: Math.sin(h), wob: seed * 100, manual, ef, sc: SIZE[ef], dur: ef === 5 ? DOWN + 30 : DOWN };
     this.g.position.set(x, groundHeight(x, z), z);
   }
   stop() { if (this.state && this.state.phase !== 'lift') { this.state.phase = 'lift'; this.state.t = 0; } }
@@ -116,7 +133,7 @@ export class Tornado {
     if (seg === this.lastSeg || this.state) return;
     if (hash(seg * 7 + 3) >= CHANCE) { this.lastSeg = seg; return; }
     const at = seg * SEG + hash(seg * 13 + 5) * (SEG - 150000);
-    if (now >= at) { this.lastSeg = seg; if (now - at < 60000) this.start(me, false, hash(seg * 31 + 9)); }
+    if (now >= at) { this.lastSeg = seg; if (now - at < 60000) this.start(me, false, hash(seg * 31 + 9), rating(hash(seg * 17 + 11))); }
   }
 
   /** Returns what happened this frame: 'warn' | 'down' | 'clear' | null. */
@@ -127,7 +144,7 @@ export class Tornado {
     if (s) {
       s.t += dt;
       if (s.phase === 'warn' && s.t >= WARN) { s.phase = 'down'; s.t = 0; event = 'down'; }
-      else if (s.phase === 'down' && s.t >= DOWN) { s.phase = 'lift'; s.t = 0; }
+      else if (s.phase === 'down' && s.t >= s.dur) { s.phase = 'lift'; s.t = 0; }
       else if (s.phase === 'lift' && s.t >= LIFT) { this.state = null; event = 'clear'; }
     }
     // sirens: from the warning until it's gone
@@ -150,6 +167,8 @@ export class Tornado {
       S.x += S.dx * 9 * dt; S.z += S.dz * 9 * dt;
     }
     this.g.visible = true;
+    S.sc += (SIZE[S.ef] - S.sc) * Math.min(1, dt * 0.5);
+    this.g.scale.set(S.sc, 1 + (S.sc - 1) * 0.15, S.sc);
     this.g.position.set(S.x, groundHeight(S.x, S.z), S.z);
     // the funnel reaches down from the cloud (warning), and goes back up (leaving)
     const t = performance.now() / 1000;
@@ -164,7 +183,7 @@ export class Tornado {
     const down = S.phase === 'down' || (S.phase === 'warn' && g > 0.95) || (S.phase === 'lift' && g > 0.6);
     // dust at the bottom and flying junk
     if (down) {
-      for (let k = 0; k < (this.low ? 1 : 3); k++) { const a = Math.random() * 6.28, r = 4 + Math.random() * 14; this.fx.smoke(S.x + Math.cos(a) * r, this.g.position.y + 0.5, S.z + Math.sin(a) * r, Math.random() < 0.5, 2.2); }
+      for (let k = 0; k < (this.low ? 1 : 3) * (S.ef === 5 ? 2 : 1); k++) { const a = Math.random() * 6.28, r = (4 + Math.random() * 14) * S.sc; this.fx.smoke(S.x + Math.cos(a) * r, this.g.position.y + 0.5, S.z + Math.sin(a) * r, Math.random() < 0.5, 2.2); }
     }
     for (let i = 0; i < this.bits.length; i++) {
       const b = this.bits[i];
@@ -176,7 +195,7 @@ export class Tornado {
     }
     this.debris.instanceMatrix.needsUpdate = true;
     const dist = Math.hypot(S.x - me.x, S.z - me.z);
-    this.roar = (down ? 1 : g * 0.5) * Math.min(1, 1 / (1 + Math.max(0, dist - 30) / 90));
+    this.roar = (down ? 1 : g * 0.5) * (S.ef === 5 ? 1.5 : 1) * Math.min(1, 1 / (1 + Math.max(0, dist - 30 * S.sc) / (90 * S.sc)));
     return event;
   }
 
@@ -192,12 +211,12 @@ export class Tornado {
     if (!S || !(S.phase === 'down' || (S.phase === 'lift' && S.t < LIFT * 0.4))) return null;
     // the funnel's middle at this height (it sways, and it's much wider up high)
     const h = Math.max(0, Math.min(H, y - this.g.position.y)), f = h / H, t = performance.now() / 1000;
-    const cx = S.x + Math.sin(t * 0.6 + f * 2.2) * f * 14, cz = S.z + Math.cos(t * 0.45 + f * 1.7) * f * 10;
-    const R = Math.max(R_PULL, rad(h) * 1.4 + 30), core = Math.max(R_CORE, rad(h) * 0.95);
+    const sc = S.sc, cx = S.x + Math.sin(t * 0.6 + f * 2.2) * f * 14 * sc, cz = S.z + Math.cos(t * 0.45 + f * 1.7) * f * 10 * sc;
+    const R = Math.max(R_PULL, rad(h) * 1.4 + 30) * sc, core = Math.max(R_CORE, rad(h) * 0.95) * sc;
     const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
     if (d > R || y > H + 25) return null;
     const n = Math.max(d, 0.5);
     // counter-clockwise from above, like most tornadoes
-    return { d, tx: dz / n, tz: -dx / n, ix: -dx / n, iz: -dz / n, k: 1 - d / R, core: d < core };
+    return { d, tx: dz / n, tz: -dx / n, ix: -dx / n, iz: -dz / n, k: 1 - d / R, core: d < core, ef: S.ef };
   }
 }

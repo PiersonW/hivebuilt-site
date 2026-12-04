@@ -5,9 +5,9 @@
 // Tank: drag the view (or the right stick) and the turret turns to aim where you're looking; F fires a
 // shell. Knock the targets down at the range: they pop back up after a while.
 import * as THREE from 'three';
-import { addBox, addCircle, pushCircle } from './collide.js?v=1459393';
-import { groundHeight } from './layout.js?v=1459393';
-import { Geo, noiseTex, signMesh, canvasTex } from './kit.js?v=1459393';
+import { addBox, addCircle, pushCircle } from './collide.js?v=a7920f7';
+import { groundHeight } from './layout.js?v=a7920f7';
+import { Geo, noiseTex, signMesh, canvasTex } from './kit.js?v=a7920f7';
 
 export class Military {
   /** hooks: { flash(text, t), boom(strength), fx } */

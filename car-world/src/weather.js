@@ -1,18 +1,20 @@
-// Rain: it comes and goes by itself (now and then, off the real clock, so friends get it together), or
-// tap the weather button (Y on the keyboard) to start or stop it. Streaks fall round the camera, the sky
+// Rain: short showers now and then (a minute and a half or two, off the real clock, so friends get them
+// together), or tap the weather button (Y on the keyboard) for a shower of your own (2 minutes). No rain
+// while a tornado's about: just dark storm clouds. Streaks fall round the camera, the sky
 // goes grey, the roads get wet and shiny, puddles fill up on the streets and splash when you drive through
 // them, and sometimes there's lightning and thunder.
 import * as THREE from 'three';
-import { ROADS, groundHeight } from './layout.js?v=1459393';
-import { rng } from './kit.js?v=1459393';
+import { ROADS, groundHeight } from './layout.js?v=a7920f7';
+import { rng } from './kit.js?v=a7920f7';
 
-const SEG = 6 * 60 * 1000;          // the automatic weather changes every 6 minutes
+const SEG = 6 * 60 * 1000;          // a chance of a shower in every 6 minutes
+const SHOWER = 100 * 1000;          // how long a shower lasts (manual ones: 2 minutes)
 const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
 
 export class Weather {
   constructor(scene, { low = false, roadMats = [] } = {}) {
     this.scene = scene; this.low = low; this.roadMats = roadMats;
-    this.k = 0; this.wet = 0; this.manual = null;     // null = automatic, true / false = the button
+    this.k = 0; this.wet = 0; this.cloud = 0; this.manual = null; this.manualT = 0;     // manual: null = automatic, true / false = the button (for a while)
     this.flash = 0; this.thunderT = 20;
     // falling streaks in a box round the camera (one draw call)
     const N = low ? 1200 : 3000, B = this.box = { w: 46, h: 26 };
@@ -53,9 +55,18 @@ export class Weather {
     this.next = 0;
   }
 
-  get raining() { return !!this.storm || (this.manual ?? hash(Math.floor(Date.now() / SEG)) < 0.28); }   // (storm: a tornado's on its way)
-  toggle() { this.manual = !this.raining; return this.manual; }
-  label() { return this.k > 0.5 ? '🌧️ Rain' : this.raining ? '🌦️ Rain coming' : '☀️ Dry'; }
+  /** Is it raining? (never while there's a tornado: storm) */
+  get raining() {
+    if (this.storm) return false;
+    if (this.manual !== null && Date.now() < this.manualT) return this.manual;
+    const now = Date.now(), seg = Math.floor(now / SEG);
+    if (hash(seg) >= 0.3) return false;
+    const at = seg * SEG + hash(seg * 5 + 1) * (SEG - SHOWER), len = SHOWER * (0.8 + 0.4 * hash(seg * 9 + 2));
+    return now >= at && now < at + len;
+  }
+  set manualRain(on) { this.manual = on; this.manualT = Date.now() + (on ? 2 * 60 * 1000 : SHOWER * 1.3); }
+  toggle() { this.manualRain = !this.raining; return this.manual; }
+  label() { return this.k > 0.5 ? '🌧️ Rain' : this.raining ? '🌦️ Rain coming' : this.storm ? '⛈️ Stormy' : '☀️ Dry'; }
 
   _splash(x, y, z, sp) {
     for (let k = 0; k < 4; k++) {
@@ -69,9 +80,11 @@ export class Weather {
   /** Returns the thunder strength this frame (0 most of the time) for the sound. */
   update(dt, camera, vehicles, dayNight) {
     const want = this.raining ? 1 : 0;
-    this.k += (want - this.k) * Math.min(1, dt * 0.25);
-    this.wet += ((this.k > 0.4 ? 1 : 0) - this.wet) * Math.min(1, dt * (this.k > 0.4 ? 0.08 : 0.02));
-    dayNight.grey = this.k * 0.85;
+    this.k += (want - this.k) * Math.min(1, dt * (want ? 0.25 : 0.4));
+    this.wet += ((this.k > 0.4 ? 1 : 0) - this.wet) * Math.min(1, dt * (this.k > 0.4 ? 0.08 : 0.03));
+    // dark clouds: when it rains, and when a tornado's about (with no rain)
+    this.cloud += (Math.max(want, this.storm ? 1 : 0) - this.cloud) * Math.min(1, dt * 0.3);
+    dayNight.grey = Math.max(this.k, this.cloud) * 0.85;
     // streaks
     const on = this.k > 0.02;
     this.rain.visible = on;

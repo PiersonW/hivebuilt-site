@@ -2,7 +2,7 @@
 // black smoke, an orange glow at night, 🔥 on the map). Take a fire truck there, press F: the ladder goes
 // up and it sprays water where you're pointing. Keep the water on the flames until the fire's out.
 import * as THREE from 'three';
-import { boxes } from './collide.js?v=1459393';
+import { boxes } from './collide.js?v=a7920f7';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

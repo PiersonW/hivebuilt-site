@@ -3,36 +3,36 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity } from './city.js?v=1459393';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=1459393';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=1459393';
-import { Helicopter } from './heli.js?v=1459393';
-import { Person } from './person.js?v=1459393';
-import { Input } from './input.js?v=1459393';
-import { Sfx } from './sfx.js?v=1459393';
-import { Minimap } from './minimap.js?v=1459393';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=1459393';
-import { Party } from './party.js?v=1459393';
-import { DayNight } from './daynight.js?v=1459393';
-import { Weather } from './weather.js?v=1459393';
-import { Tornado } from './tornado.js?v=1459393';
-import { Bunkers } from './bunkers.js?v=1459393';
-import { Effects } from './effects.js?v=1459393';
-import { spinBrushes } from './carcare.js?v=1459393';
-import { Traffic } from './traffic.js?v=1459393';
-import { Chase } from './chase.js?v=1459393';
-import { Fires } from './fires.js?v=1459393';
-import { Radio } from './radio.js?v=1459393';
-import { Digging } from './dig.js?v=1459393';
-import { Store } from './store.js?v=1459393';
-import { Junkyard } from './junkyard.js?v=1459393';
-import { Plane } from './planes.js?v=1459393';
-import { Military } from './military.js?v=1459393';
-import { onRoad } from './layout.js?v=1459393';
-import { Racing } from './race.js?v=1459393';
-import { GRID, DRAG, PADS, START } from './track.js?v=1459393';
-import { ArenaGames } from './stunts.js?v=1459393';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=1459393';
+import { buildCity } from './city.js?v=a7920f7';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=a7920f7';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=a7920f7';
+import { Helicopter } from './heli.js?v=a7920f7';
+import { Person } from './person.js?v=a7920f7';
+import { Input } from './input.js?v=a7920f7';
+import { Sfx } from './sfx.js?v=a7920f7';
+import { Minimap } from './minimap.js?v=a7920f7';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=a7920f7';
+import { Party } from './party.js?v=a7920f7';
+import { DayNight } from './daynight.js?v=a7920f7';
+import { Weather } from './weather.js?v=a7920f7';
+import { Tornado } from './tornado.js?v=a7920f7';
+import { Bunkers } from './bunkers.js?v=a7920f7';
+import { Effects } from './effects.js?v=a7920f7';
+import { spinBrushes } from './carcare.js?v=a7920f7';
+import { Traffic } from './traffic.js?v=a7920f7';
+import { Chase } from './chase.js?v=a7920f7';
+import { Fires } from './fires.js?v=a7920f7';
+import { Radio } from './radio.js?v=a7920f7';
+import { Digging } from './dig.js?v=a7920f7';
+import { Store } from './store.js?v=a7920f7';
+import { Junkyard } from './junkyard.js?v=a7920f7';
+import { Plane } from './planes.js?v=a7920f7';
+import { Military } from './military.js?v=a7920f7';
+import { onRoad } from './layout.js?v=a7920f7';
+import { Racing } from './race.js?v=a7920f7';
+import { GRID, DRAG, PADS, START } from './track.js?v=a7920f7';
+import { ArenaGames } from './stunts.js?v=a7920f7';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=a7920f7';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -138,11 +138,12 @@ const weather = new Weather(scene, { low: LOW, roadMats: city.roadMats });
 const clockBtn = document.getElementById('clock-btn'), wxBtn = document.getElementById('wx-btn');
 clockBtn.addEventListener('click', () => { dayNight.skip(3); clockBtn.textContent = dayNight.label(); });
 wxBtn.addEventListener('click', () => cycleWeather());
-// the weather button: dry → rain → tornado → dry
+// the weather button: dry → rain → tornado → EF5 → dry
 function cycleWeather() {
-  if (tornado.active) { tornado.stop(); weather.storm = false; weather.manual = false; flash('☀️ The tornado is leaving. All clear soon!', 2.5); }
-  else if (weather.raining) tornado.start(lastMe, true);
-  else { weather.manual = true; flash('🌧️ Here comes the rain!', 2); }
+  if (tornado.active && tornado.upgrade()) { flash('🌪️ It\'s growing into an EF5!! TORNADO EMERGENCY! Get to a 🛡️ bunker!', 3.5); sfx.crash(8); }
+  else if (tornado.active) { tornado.stop(); weather.storm = false; weather.manualRain = false; flash('☀️ The tornado is leaving. All clear soon!', 2.5); }
+  else if (weather.raining) { weather.manualRain = false; tornado.start(lastMe, true); }   // (the rain stops for the tornado)
+  else { weather.manualRain = true; flash('🌧️ Here comes a rain shower!', 2); }
   wxBtn.textContent = tornado.label() || weather.label();
 }
 
@@ -224,11 +225,12 @@ function tornadoPush(dt) {
     if (v.remote || v.crushed) continue;
     const p = tornado.pull(v.pos.x, v.pos.z, v.pos.y);
     if (!p || bunkers.at(v.pos.x, v.pos.z)) continue;
-    const m = Math.min(1.5, Math.max(0.3, 6000 / v.spec.mass));
+    const ef = p.ef, pow = ef === 5 ? 1.9 : 0.75 + ef * 0.1;      // (EF1 0.85 … EF4 1.15, EF5 1.9)
+    const m = Math.min(1.5, Math.max(ef === 5 ? 1 : 0.3, 6000 / v.spec.mass));   // (an EF5 throws even the heavy trucks)
     v.wake();
     if (!v.air) {
       // dragged round and in (straight onto the position too, so the tyres' grip can't just cancel it)
-      const k2 = p.k * p.k * m;
+      const k2 = p.k * p.k * m * pow;
       v.vx += (p.tx * 40 + p.ix * 14) * k2 * dt; v.vz += (p.tz * 40 + p.iz * 14) * k2 * dt;
       v.pos.x += (p.tx * 9 + p.ix * 4) * k2 * dt; v.pos.z += (p.tz * 9 + p.iz * 4) * k2 * dt;
       v.heading += 1.8 * k2 * dt;
@@ -236,11 +238,11 @@ function tornadoPush(dt) {
     if (p.core && !v.air && now > (v.twT || 0)) {
       // up it goes, spinning, and flung out the side
       v.twT = now + 3; v.air = true; v.lip = false; v.airT = 0; v.airTop = v.pos.y; v.flipX = 0; v.spun = 0;
-      v.vy = Math.min(14, Math.max(7, (10 + Math.random() * 4) * m));     // (up to about 10 m)
-      v.vx = p.tx * 14 * m - p.ix * 5; v.vz = p.tz * 14 * m - p.iz * 5;
+      v.vy = ef === 5 ? 20 + Math.random() * 6 : Math.min(14, Math.max(7, (10 + Math.random() * 4) * m * pow));     // (about 10 m up; an EF5 about 25 m)
+      v.vx = (p.tx * 14 * m - p.ix * 5) * pow; v.vz = (p.tz * 14 * m - p.iz * 5) * pow;
       v.yaw = (Math.random() < 0.5 ? -1 : 1) * 5;
       v.pos.y += 0.1;
-      if (v === P.vehicle) { flash('🌪️ WHOAAAA! The tornado picked you up!', 2.5); sfx.crash(6); }
+      if (v === P.vehicle) { flash(ef === 5 ? '🌪️ WHOAAAAAAA!!! The EF5 threw you sky high!' : '🌪️ WHOAAAA! The tornado picked you up!', 2.5); sfx.crash(ef === 5 ? 10 : 6); }
     }
   }
   if ((P.mode === 'foot' || P.mode === 'fly') && !bunkers.at(person.pos.x, person.pos.z)) {
@@ -249,7 +251,7 @@ function tornadoPush(dt) {
       const sp = P.mode === 'fly' ? 18 : 9;
       person.pos.x += (p.tx * sp + p.ix * 3) * p.k * dt; person.pos.z += (p.tz * sp + p.iz * 3) * p.k * dt;
       if (p.core && P.mode === 'foot') {
-        person.startFlying(new THREE.Vector3(person.pos.x, person.pos.y + 38, person.pos.z), Math.random() * Math.PI * 2, 18);
+        person.startFlying(new THREE.Vector3(person.pos.x, person.pos.y + (p.ef === 5 ? 75 : 38), person.pos.z), Math.random() * Math.PI * 2, p.ef === 5 ? 26 : 18);
         P.mode = 'fly'; P.pullReady = false; P.camYaw = person.flyYaw;
         flash('🌪️ The tornado threw you into the sky! Glide away · E opens the parachute', 3.5);
       }
@@ -261,7 +263,7 @@ function tornadoPush(dt) {
     if (!a || a.landed) continue;
     const p = tornado.pull(a.pos.x, a.pos.z, a.pos.y);
     if (!p) continue;
-    const k = Math.min(1, p.k * 1.6);
+    const k = Math.min(1, p.k * 1.6) * (p.ef === 5 ? 1.8 : 1);
     a.pos.x += (p.tx * 34 + p.ix * 8) * k * dt; a.pos.z += (p.tz * 34 + p.iz * 8) * k * dt;
     a.pos.y += Math.sin(now * 2.7) * 9 * k * dt + (p.core ? 6 * dt : 0);
     a.heading += (p.core ? 3.2 : 1.6) * k * dt;
@@ -999,9 +1001,9 @@ function frame() {
   // ---- tornadoes and bunkers
   const tev = tornado.update(dt, lastMe, camera, started);
   weather.storm = tornado.active && tornado.state.phase !== 'lift';
-  if (tornado.state && !twWas) flash('🌪️ TORNADO WARNING! Hear the sirens? Get to a 🛡️ bunker!', 4);
+  if (tornado.state && !twWas) flash(tornado.ef === 5 ? '🌪️ EF5 TORNADO EMERGENCY!! Hear the sirens? Get to a 🛡️ bunker NOW!' : `🌪️ EF${tornado.ef} TORNADO WARNING! Hear the sirens? Get to a 🛡️ bunker!`, 4);
   twWas = tornado.state;
-  if (tev === 'down') flash('🌪️ The tornado touched down!', 2.5);
+  if (tev === 'down') flash(tornado.ef === 5 ? '🌪️ The EF5 touched down!! It\'s HUGE!' : `🌪️ The EF${tornado.ef} tornado touched down!`, 2.5);
   if (tev === 'clear') { flash('✅ All clear! The tornado is gone', 3); wxBtn.textContent = weather.label(); }
   const wasIn = inBunker;
   inBunker = bunkers.update(dt, lastMe);
@@ -1067,7 +1069,8 @@ function tornadoBanner(me) {
   if (inBunker) { twEl.textContent = '🛡️ Safe in the bunker · wait for the all clear'; return; }
   let bd = Infinity; for (const b of bunkers.list) bd = Math.min(bd, Math.hypot(b.x - me.x, b.z - me.z));
   const tp = tornado.pos, d = tp ? Math.round(Math.hypot(tp.x - me.x, tp.z - me.z)) : null;
-  twEl.textContent = `🌪️ TORNADO ${S.phase === 'warn' ? 'WARNING' : d + ' m away'} · nearest 🛡️ bunker ${Math.round(bd)} m (🛡️ on the map)`;
+  twEl.classList.toggle('ef5', S.ef === 5);
+  twEl.textContent = `🌪️ EF${S.ef} ${S.ef === 5 ? 'TORNADO EMERGENCY' : 'TORNADO'}${S.phase === 'warn' ? (S.ef === 5 ? '' : ' WARNING') : ' · ' + d + ' m away'} · nearest 🛡️ bunker ${Math.round(bd)} m (🛡️ on the map)`;
 }
 function hud(dt) {
   const v = P.vehicle;

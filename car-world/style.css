@@ -171,3 +171,7 @@ body.map-open #minimap, body.map-open #touch, body.map-open #help { display: non
 #twarn.safe { background: #2d6a4f; border-color: #b7e4c7; animation: none; }
 @keyframes twflash { 50% { background: #6a0010; } }
 .touch-mode #twarn { top: 92px; font-size: 13px; padding: 6px 10px; }
+#twarn.ef5 { background: #4a0072; border-color: #ff4d6d; font-size: 19px; animation: twflash5 0.6s steps(2, end) infinite; }
+@keyframes twflash5 { 50% { background: #b00020; } }
+.touch-mode #twarn.ef5 { font-size: 14px; }
+#twarn.ef5.safe { background: #2d6a4f; border-color: #b7e4c7; animation: none; }

@@ -6,7 +6,7 @@
 //   countryside out to ±1100     farms and fields on long country roads, a perimeter road at ±1100
 // Roads are straight lines along x or z. Every block is a curb higher than the road.
 
-import { inArena, arenaHeight } from './arenamap.js?v=1459393';
+import { inArena, arenaHeight } from './arenamap.js?v=a7920f7';
 
 export const DT = 228;              // downtown's outer road edge
 export const CITY = 580;            // the Beltway's outer edge: city blocks inside this

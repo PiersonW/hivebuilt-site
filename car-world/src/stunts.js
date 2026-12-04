@@ -8,8 +8,8 @@
 //   - With friends (party.js runs the rules): the host can start a Derby (everyone in a derby car) or
 //     Stunts (everyone in a monster truck, 2 minutes, most points wins).
 import * as THREE from 'three';
-import { Vehicle, impacts } from './vehicles.js?v=1459393';
-import { A, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=1459393';
+import { Vehicle, impacts } from './vehicles.js?v=a7920f7';
+import { A, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=a7920f7';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DERBY_TIME = 150;
