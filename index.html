@@ -36,13 +36,16 @@
   .app {
     display: flex; gap: 16px; align-items: flex-start;
     background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px;
-    text-decoration: none; color: inherit;
   }
-  .app:hover { border-color: var(--accent); }
   .app img { width: 56px; height: 56px; border-radius: 13px; flex: none; }
   .app strong { font-size: 18px; display: block; }
   .app span { color: var(--muted); font-size: 15px; }
-  .app .store { font-style: normal; display: block; margin-top: 6px; font-size: 13px; color: var(--accent); font-weight: 600; }
+  .stores { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .stores a {
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
+    font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap;
+  }
+  .stores a:hover, .stores a:focus-visible { border-color: var(--accent); }
   .contact { border-top: 1px solid var(--line); padding-top: 28px; color: var(--muted); font-size: 15px; }
   .contact a { color: var(--ink); }
   footer { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 13px; }
@@ -67,110 +70,162 @@
 
   <h2>Our apps</h2>
   <div class="apps">
-    <a class="app" href="https://apps.apple.com/app/id6799301780">
+    <div class="app">
       <img src="ping-icon.png" alt="" />
       <div>
         <strong>Ping</strong>
         <span>Plan get-togethers with family and friends: invites, RSVPs, what to bring, and a shared calendar.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6799301780" aria-label="Ping on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=com.pingmobileapp.ping" aria-label="Ping on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6832406576">
+    </div>
+    <div class="app">
       <img src="doubles-for-nothing/icon.png" alt="" />
       <div>
         <strong>Doubles for Nothing</strong>
         <span>The dice dare party game for game nights and get-togethers.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6832406576" aria-label="Doubles for Nothing on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6834916681">
+    </div>
+    <div class="app">
       <img src="rainy-day-pantry/icon.png" alt="" />
       <div>
         <strong>Rainy Day Pantry</strong>
         <span>Build your emergency water and food storage step by step, and keep track of what's on the shelf.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6834916681" aria-label="Rainy Day Pantry on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=dev.hivebuilt.readyshelf" aria-label="Rainy Day Pantry on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6835310225">
+    </div>
+    <div class="app">
       <img src="porch-stand/icon.png" alt="" />
       <div>
         <strong>Porch Stand</strong>
         <span>See what porch and farm stands near you have out right now, or post what your own stand has today.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6835310225" aria-label="Porch Stand on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6822109903">
+    </div>
+    <div class="app">
       <img src="rvnb-icon.png" alt="" />
       <div>
         <strong>RVnB</strong>
         <span>Free overnight RV stays at farms, wineries and local businesses. Hosts list a spot for free at tryrvnb.com.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6822109903" aria-label="RVnB on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=com.tryrvnb.app" aria-label="RVnB on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6832744276">
+    </div>
+    <div class="app">
       <img src="he-said-she-said/icon.png" alt="" />
       <div>
         <strong>He Said, She Said</strong>
         <span>The party game where you guess whether your friends are telling the truth.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6832744276" aria-label="He Said, She Said on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6832172110">
+    </div>
+    <div class="app">
       <img src="road-rivals/icon.png" alt="" />
       <div>
         <strong>Road Rivals</strong>
         <span>Road trip spotting games with one live leaderboard for everyone in the car. Passengers only.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6832172110" aria-label="Road Rivals on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6834574787">
+    </div>
+    <div class="app">
       <img src="sow-and-grow/icon.png" alt="" />
       <div>
         <strong>Sow &amp; Grow</strong>
         <span>Plan your garden around your own frost dates: when to start seeds, plant, water, feed and harvest.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6834574787" aria-label="Sow &amp; Grow on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=dev.hivebuilt.gardenwalk" aria-label="Sow &amp; Grow on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6832870504">
+    </div>
+    <div class="app">
       <img src="yard-walk/icon.png" alt="" />
       <div>
         <strong>Yard Walk</strong>
         <span>A hive tracker for walking the bee yard: big buttons, quick notes, and to-dos that keep themselves.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6832870504" aria-label="Yard Walk on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6834958962">
+    </div>
+    <div class="app">
       <img src="tidy-year/icon.png" alt="" />
       <div>
         <strong>Tidy Year</strong>
         <span>A house cleaning plan for the whole year, shared with the family.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6834958962" aria-label="Tidy Year on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=dev.hivebuilt.tidyyear" aria-label="Tidy Year on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6834908926">
+    </div>
+    <div class="app">
       <img src="tune-up/icon.png" alt="" />
       <div>
         <strong>Tune-Up</strong>
         <span>Home and car maintenance reminders, spread evenly across the year.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6834908926" aria-label="Tune-Up on the App Store">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=dev.hivebuilt.homeupkeep" aria-label="Tune-Up on Google Play">Google Play</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6834923290">
+    </div>
+    <div class="app">
+      <img src="crumb-box/icon.png" alt="" />
+      <div>
+        <strong>Crumb Box</strong>
+        <span>Save recipes from websites, screenshots and handwritten cards, and bake with cups or grams.</span>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6838196322" aria-label="Crumb Box on the App Store">App Store</a>
+        </div>
+      </div>
+    </div>
+    <div class="app">
+      <img src="main-street-perks/icon.png" alt="" />
+      <div>
+        <strong>Main Street Perks</strong>
+        <span>Punch-card rewards for local businesses, all in one app.</span>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6835002754" aria-label="Main Street Perks on the App Store">App Store</a>
+        </div>
+      </div>
+    </div>
+    <div class="app">
       <img src="gumdrop-dash/icon.png" alt="" />
       <div>
         <strong>Gumdrop Dash</strong>
         <span>A candy-matching race game for kids.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6834923290" aria-label="Gumdrop Dash on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
-    <a class="app" href="https://apps.apple.com/app/id6832431295">
+    </div>
+    <div class="app">
       <img src="alpine-bakery/icon.png" alt="" />
       <div>
         <strong>Alpine Bakery</strong>
         <span>Order fresh bread and pastries from Alpine Bakery, baked to order for local pickup.</span>
-        <em class="store">App Store</em>
+        <div class="stores">
+          <a href="https://apps.apple.com/app/id6832431295" aria-label="Alpine Bakery on the App Store">App Store</a>
+        </div>
       </div>
-    </a>
+    </div>
   </div>
 
   <div class="contact">
