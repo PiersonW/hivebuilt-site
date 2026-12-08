@@ -1,9 +1,9 @@
 // The suburbs: every city block outside downtown becomes a neighborhood of houses with front lawns,
 // driveways and garages, plus a school (with school buses) and a construction site (with dump trucks).
 import * as THREE from 'three';
-import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=e43dc6c';
-import { addBox, addCircle } from './collide.js?v=e43dc6c';
-import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=e43dc6c';
+import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=830becd';
+import { addBox, addCircle } from './collide.js?v=830becd';
+import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=830becd';
 
 export const SUB_SPECIAL = { school: [6, 10], construction: [10, 3], carcare: [3, 6], store: [9, 6] };      // (carcare.js builds that one)
 const SW = 3;   // sidewalk width in the suburbs

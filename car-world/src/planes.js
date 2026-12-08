@@ -7,8 +7,8 @@
 //   E / Y: step out when stopped, or jump out in the wingsuit while flying (the plane goes home by itself).
 //   Hit the ground hard or crash into a building and it's towed back to the airport.
 import * as THREE from 'three';
-import { groundHeight } from './layout.js?v=e43dc6c';
-import { pushCircle } from './collide.js?v=e43dc6c';
+import { groundHeight } from './layout.js?v=830becd';
+import { pushCircle } from './collide.js?v=830becd';
 
 const MPH = 0.44704;
 const E = (idle, red, gears, cyl, tone) => ({ idle, red, gears, cyl, tone });

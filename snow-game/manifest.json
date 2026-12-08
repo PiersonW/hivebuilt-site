@@ -1,6 +1,6 @@
 {
-  "name": "Snow Game",
-  "short_name": "Snow Game",
+  "name": "Snow Runner",
+  "short_name": "Snow Runner",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -4,8 +4,8 @@
 // goes grey, the roads get wet and shiny, puddles fill up on the streets and splash when you drive through
 // them, and sometimes there's lightning and thunder.
 import * as THREE from 'three';
-import { ROADS, groundHeight } from './layout.js?v=e43dc6c';
-import { rng } from './kit.js?v=e43dc6c';
+import { ROADS, groundHeight } from './layout.js?v=830becd';
+import { rng } from './kit.js?v=830becd';
 
 const SEG = 6 * 60 * 1000;          // a chance of a shower in every 6 minutes
 const SHOWER = 100 * 1000;          // how long a shower lasts (manual ones: 2 minutes)

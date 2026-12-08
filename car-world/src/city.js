@@ -1,14 +1,15 @@
 // The map: downtown (tall glass towers, the town square, police and fire stations, the hospital and
 // the car lot where you start), the suburbs around it (suburbs.js) and the countryside (rural.js).
 // Roads come from layout.js; what you bump into goes into collide.js.
+import { PLAZA_ON } from './avatarworld.js?v=830becd';
 import * as THREE from 'three';
-import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=e43dc6c';
-import { addBox, addCircle } from './collide.js?v=e43dc6c';
-import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addTrees, addLamps, blockLamps } from './kit.js?v=e43dc6c';
-import { buildSuburbs } from './suburbs.js?v=e43dc6c';
-import { buildCountry } from './rural.js?v=e43dc6c';
-import { buildCarCare } from './carcare.js?v=e43dc6c';
-import { bunkerClear } from './bunkers.js?v=e43dc6c';
+import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=830becd';
+import { addBox, addCircle } from './collide.js?v=830becd';
+import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addTrees, addLamps, blockLamps } from './kit.js?v=830becd';
+import { buildSuburbs } from './suburbs.js?v=830becd';
+import { buildCountry } from './rural.js?v=830becd';
+import { buildCarCare } from './carcare.js?v=830becd';
+import { bunkerClear } from './bunkers.js?v=830becd';
 
 export { groundHeight, CURB };
 const WALK = 4.5;                 // downtown sidewalk width
@@ -202,8 +203,8 @@ export function buildCity(scene, { low = false } = {}) {
     for (const dx of [-5.5, 5.5]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.3, 8), legMat); leg.position.set(cx + dx, CURB + 1.65, z0 - 0.5); group.add(leg); addCircle(cx + dx, z0 - 0.5, 0.3, 5); }
     info.lot = { spaces: rows.flat(), start: { x: cx, z: z0 + 33, facing: Math.PI } };
     // the Plaza door: a little purple building at the end of the aisle; walk through its glowing door
-    // and you're back in the family plaza (main.js does the going)
-    {
+    // and you're back in the family plaza (main.js does the going). Only built while the plaza link is on.
+    if (PLAZA_ON) {
       const bx0 = x1 - 4.5, bx1 = x1, bz0 = z0 + 26, bz1 = z0 + 40, H = 5, dz = (bz0 + bz1) / 2, y0 = CURB;
       const g = new Geo(); g.box(bx0, y0, bz0, bx1, y0 + H, bz1, 4);
       group.add(g.mesh(new THREE.MeshStandardMaterial({ color: 0x6d4bd8, roughness: 0.55 })));

@@ -3,37 +3,37 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity } from './city.js?v=e43dc6c';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=e43dc6c';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=e43dc6c';
-import { Helicopter } from './heli.js?v=e43dc6c';
-import { Person } from './person.js?v=e43dc6c';
-import { Input } from './input.js?v=e43dc6c';
-import { Sfx } from './sfx.js?v=e43dc6c';
-import { Minimap } from './minimap.js?v=e43dc6c';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=e43dc6c';
-import { Party } from './party.js?v=e43dc6c';
-import { DayNight } from './daynight.js?v=e43dc6c';
-import { Weather } from './weather.js?v=e43dc6c';
-import { Tornado } from './tornado.js?v=e43dc6c';
-import { Bunkers } from './bunkers.js?v=e43dc6c';
-import { Damage } from './damage.js?v=e43dc6c';
-import { Effects } from './effects.js?v=e43dc6c';
-import { spinBrushes } from './carcare.js?v=e43dc6c';
-import { Traffic } from './traffic.js?v=e43dc6c';
-import { Chase } from './chase.js?v=e43dc6c';
-import { Fires } from './fires.js?v=e43dc6c';
-import { Radio } from './radio.js?v=e43dc6c';
-import { Digging } from './dig.js?v=e43dc6c';
-import { Store } from './store.js?v=e43dc6c';
-import { Junkyard } from './junkyard.js?v=e43dc6c';
-import { Plane } from './planes.js?v=e43dc6c';
-import { Military } from './military.js?v=e43dc6c';
-import { onRoad } from './layout.js?v=e43dc6c';
-import { Racing } from './race.js?v=e43dc6c';
-import { GRID, DRAG, PADS, START } from './track.js?v=e43dc6c';
-import { ArenaGames } from './stunts.js?v=e43dc6c';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=e43dc6c';
+import { buildCity } from './city.js?v=830becd';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=830becd';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=830becd';
+import { Helicopter } from './heli.js?v=830becd';
+import { Person } from './person.js?v=830becd';
+import { Input } from './input.js?v=830becd';
+import { Sfx } from './sfx.js?v=830becd';
+import { Minimap } from './minimap.js?v=830becd';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=830becd';
+import { Party } from './party.js?v=830becd';
+import { DayNight } from './daynight.js?v=830becd';
+import { Weather } from './weather.js?v=830becd';
+import { Tornado } from './tornado.js?v=830becd';
+import { Bunkers } from './bunkers.js?v=830becd';
+import { Damage } from './damage.js?v=830becd';
+import { Effects } from './effects.js?v=830becd';
+import { spinBrushes } from './carcare.js?v=830becd';
+import { Traffic } from './traffic.js?v=830becd';
+import { Chase } from './chase.js?v=830becd';
+import { Fires } from './fires.js?v=830becd';
+import { Radio } from './radio.js?v=830becd';
+import { Digging } from './dig.js?v=830becd';
+import { Store } from './store.js?v=830becd';
+import { Junkyard } from './junkyard.js?v=830becd';
+import { Plane } from './planes.js?v=830becd';
+import { Military } from './military.js?v=830becd';
+import { onRoad } from './layout.js?v=830becd';
+import { Racing } from './race.js?v=830becd';
+import { GRID, DRAG, PADS, START } from './track.js?v=830becd';
+import { ArenaGames } from './stunts.js?v=830becd';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=830becd';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -161,7 +161,7 @@ const bunkers = new Bunkers(scene);
 const places = [
   ...bunkers.places,
   { x: city.lot.start.x, z: city.lot.start.z, color: '#e5383b', icon: '🚗', label: 'Car Lot' },
-  { x: city.plazaDoor.x, z: city.plazaDoor.z, color: '#6d4bd8', icon: '🏠', label: 'Plaza' },
+  ...(city.plazaDoor ? [{ x: city.plazaDoor.x, z: city.plazaDoor.z, color: '#6d4bd8', icon: '🏠', label: 'Plaza' }] : []),
   { x: city.police.x, z: city.police.z, color: '#1d3557', icon: 'P', label: 'Police' },
   { x: city.fire.x, z: city.fire.z, color: '#c1121f', icon: 'F', label: 'Fire Station' },
   { x: city.hospital.pad.x, z: city.hospital.pad.z, color: '#d62828', icon: 'H', label: 'Hospital' },
@@ -940,7 +940,7 @@ function frame() {
   }
 
   // the Plaza door (glows and gently pulses)
-  {
+  if (city.plazaDoor) {
     const D = city.plazaDoor;
     D.mat.emissiveIntensity = 1.1 + Math.sin(performance.now() / 400) * 0.4;
     if (P.mode === 'foot' && started && Math.hypot(person.pos.x - D.x, person.pos.z - D.z) < 1.3) goToPlaza();

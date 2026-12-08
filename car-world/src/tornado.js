@@ -12,9 +12,9 @@
 // and about one in eight is an EF5. An EF5 is a huge dark wedge (2.6 times as wide), lasts longer, throws
 // even fire trucks and tanks three or four times higher, and the banner says TORNADO EMERGENCY.
 import * as THREE from 'three';
-import { BLOCKS, groundHeight, EDGE } from './layout.js?v=e43dc6c';
-import { addCircle } from './collide.js?v=e43dc6c';
-import { Geo } from './kit.js?v=e43dc6c';
+import { BLOCKS, groundHeight, EDGE } from './layout.js?v=830becd';
+import { addCircle } from './collide.js?v=830becd';
+import { Geo } from './kit.js?v=830becd';
 
 const SEG = 8 * 60 * 1000;           // a chance of a tornado in every 8 minutes
 const CHANCE = 0.5;

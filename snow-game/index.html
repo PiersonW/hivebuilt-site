@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Snow Game">
+<meta name="apple-mobile-web-app-title" content="Snow Runner">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<title>Snow Game – Prototype</title>
+<title>Snow Runner</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=84">
+<link rel="stylesheet" href="style.css?v=85">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -25,6 +25,7 @@
   // Walking in through the family plaza's Snow Game door: stay black (the door's fade) from the first
   // moment, so the menu never shows; main.js fades in once you're standing in the lodge as yourself.
   (function () {
+    return;   // plaza link is off (see src/avatarworld.js PLAZA_ON)
     var t = false;
     try { t = location.hash.indexOf('aw=') >= 0 || !!sessionStorage.getItem('avatar-world-ticket:snow-game'); } catch (e) { t = location.hash.indexOf('aw=') >= 0; }
     if (!t) return;
@@ -61,7 +62,7 @@
 
 <div id="menu" class="lobby">
   <div class="lb-top">
-    <div class="lb-logo">SNOW GAME</div>
+    <div class="lb-logo">SNOW RUNNER</div>
     <div class="lb-wallet">💰 <span class="cash-amt">$0</span></div>
   </div>
   <nav class="lb-nav" id="lb-nav">
@@ -203,6 +204,6 @@ window.addEventListener('DOMContentLoaded', function () {
   }, 10 * 60 * 1000);
 });
 </script>
-<script type="module" src="src-v84/main.js"></script>
+<script type="module" src="src-v85/main.js"></script>
 </body>
 </html>
