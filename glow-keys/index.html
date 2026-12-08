@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Glow Keys</title>
+<meta name="description" content="Glow Keys: learn piano by watching the keys light up. Help and questions." />
+<link rel="icon" href="/glow-keys/icon.png" />
+<style>
+  :root { --bg: #F3F6F9; --ink: #142433; --muted: #55697C; --line: #D9E2EA; --card: #FFFFFF; --accent: #1D4ED8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0F1820; --ink: #E8EEF3; --muted: #9AABBA; --line: #22313E; --card: #16222C; --accent: #7FB0FF; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 20px 48px; }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .top img { width: 64px; height: 64px; border-radius: 15px; }
+  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  a { color: var(--accent); }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 20px 0; }
+  footer { max-width: 720px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<div class="top"><img src="/glow-keys/icon.png" alt="" /><div><h1>Glow Keys</h1><p class="sub">Learn piano by sight</p></div></div>
+<p>Glow Keys shows you which piano keys to press. Sheet music with letter names scrolls above a keyboard whose keys light up, so you can follow along on your own piano at any speed and build up to real time.</p>
+
+<div class="card"><strong>Help and questions:</strong> email <a href="mailto:hello@hivebuilt.dev?subject=Glow%20Keys">hello@hivebuilt.dev</a>. Please say which iPhone or iPad you use and which lesson you were on.</div>
+
+<h2>Common questions</h2>
+<p><strong>Do I need a piano?</strong> Yes, a piano or keyboard to play on. Set your iPhone or iPad on the music stand and copy the lit keys.</p>
+<p><strong>What do the colors mean?</strong> Blue is your right hand and orange is your left. An outlined key is the one coming next. The numbers are fingers: 1 is your thumb and 5 is your little finger.</p>
+<p><strong>How do I slow it down?</strong> Use the minus and plus buttons next to the speed.</p>
+<p><strong>I can't hear anything.</strong> Turn off silent mode, turn up the volume, and check that the piano sound is on in the lesson's options.</p>
+<p><strong>Does it listen to me play?</strong> No. Glow Keys never uses the microphone, so it doesn't grade your playing.</p>
+
+<h2>Credits</h2>
+<p>Piano sound: Salamander Grand Piano by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, converted and trimmed for the app. Music symbols: Bravura by Steinberg, SIL Open Font License.</p>
+</main>
+<footer><a href="/glow-keys/">Glow Keys</a> · <a href="/glow-keys/privacy.html">Privacy</a> · <a href="/">Hivebuilt</a></footer>
+</body>
+</html>
