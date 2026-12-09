@@ -46,6 +46,23 @@
     font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap;
   }
   .stores a:hover, .stores a:focus-visible { border-color: var(--accent); }
+  .signup { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px; margin-bottom: 40px; }
+  .signup strong { font-size: 18px; display: block; }
+  .signup p { color: var(--muted); font-size: 15px; margin: 4px 0 14px; }
+  .signup form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .signup input[type=email] {
+    flex: 1 1 220px; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px;
+  }
+  .signup input[type=email]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .signup button {
+    font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: var(--accent);
+    border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer;
+  }
+  .signup button[disabled] { opacity: 0.6; cursor: default; }
+  .signup .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .signup .msg { font-size: 15px; margin: 10px 0 0; min-height: 1em; }
+  .signup .fine { font-size: 13px; margin: 10px 0 0; }
   .contact { border-top: 1px solid var(--line); padding-top: 28px; color: var(--muted); font-size: 15px; }
   .contact a { color: var(--ink); }
   footer { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 13px; }
@@ -262,11 +279,49 @@
     </div>
   </div>
 
+  <div class="signup" id="news">
+    <strong>Hear about new apps</strong>
+    <p>Get an email when we launch a new app or a big update. A few emails a year, nothing else.</p>
+    <form id="signup-form" novalidate>
+      <label for="signup-email" class="hp">Email address</label>
+      <input id="signup-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="254" />
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <button type="submit">Sign me up</button>
+    </form>
+    <p class="msg" id="signup-msg" role="status" aria-live="polite"></p>
+    <p class="fine">We only use your email to send these updates, never share or sell it, and every email has a one-click way to stop them. Ask us to delete it any time at hello@hivebuilt.dev.</p>
+  </div>
+
   <div class="contact">
     Hivebuilt LLC · Alpine, Utah<br />
     Contact: <a href="mailto:hello@hivebuilt.dev">hello@hivebuilt.dev</a>
   </div>
 </main>
 <footer>© 2026 Hivebuilt LLC</footer>
+<script>
+(() => {
+  const form = document.getElementById('signup-form');
+  const msg = document.getElementById('signup-msg');
+  const btn = form.querySelector('button');
+  const URL = 'https://gsgnwlbykdgdzqijocot.supabase.co/rest/v1/rpc/hb_signup';
+  const KEY = 'sb_publishable_5y3yZ1c5vZs6AH6dne0Hcw_btM-Yiek'; // public key: can only add a signup
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (form.website.value) return; // bots fill the hidden field
+    const email = form.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { msg.textContent = 'Please check your email address.'; return; }
+    btn.disabled = true; msg.textContent = 'Signing you up…';
+    try {
+      const res = await fetch(URL, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_email: email, p_source: new URLSearchParams(location.search).get('from') || 'site' }) });
+      const out = res.ok ? await res.json() : 'error';
+      if (out === 'ok') { msg.textContent = "You're on the list. Thanks!"; form.reset(); }
+      else if (out === 'invalid') { msg.textContent = 'Please check your email address.'; }
+      else { msg.textContent = 'Something went wrong. Please try again in a minute.'; }
+    } catch { msg.textContent = 'Something went wrong. Check your connection and try again.'; }
+    btn.disabled = false;
+  });
+})();
+</script>
 </body>
 </html>
