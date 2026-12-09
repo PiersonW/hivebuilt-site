@@ -1,0 +1,117 @@
+{
+ "updated": "2026-12-09",
+ "apps": [
+  {
+   "id": "com.pingmobileapp.ping",
+   "name": "Ping",
+   "pitch": "Plan get-togethers with family and friends: invites, RSVPs, what to bring, and a shared calendar.",
+   "icon": "https://hivebuilt.dev/ping-icon.png",
+   "ios": "6799301780",
+   "android": "com.pingmobileapp.ping"
+  },
+  {
+   "id": "dev.hivebuilt.doublesfornothing",
+   "name": "Doubles for Nothing",
+   "pitch": "The dice dare party game for game nights and get-togethers.",
+   "icon": "https://hivebuilt.dev/doubles-for-nothing/icon.png",
+   "ios": "6832406576",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.readyshelf",
+   "name": "Rainy Day Pantry",
+   "pitch": "Build your emergency water and food storage step by step, and keep track of what's on the shelf.",
+   "icon": "https://hivebuilt.dev/rainy-day-pantry/icon.png",
+   "ios": "6834916681",
+   "android": "dev.hivebuilt.readyshelf"
+  },
+  {
+   "id": "dev.hivebuilt.porchstand",
+   "name": "Porch Stand",
+   "pitch": "See what porch and farm stands near you have out right now, or post what your own stand has today.",
+   "icon": "https://hivebuilt.dev/porch-stand/icon.png",
+   "ios": "6835310225",
+   "android": null
+  },
+  {
+   "id": "com.tryrvnb.app",
+   "name": "RVnB",
+   "pitch": "Free overnight RV stays at farms, wineries and local businesses. Hosts list a spot for free at tryrvnb.com.",
+   "icon": "https://hivebuilt.dev/rvnb-icon.png",
+   "ios": "6822109903",
+   "android": "com.tryrvnb.app"
+  },
+  {
+   "id": "dev.hivebuilt.hesaidshesaid",
+   "name": "He Said, She Said",
+   "pitch": "The party game where you guess whether your friends are telling the truth.",
+   "icon": "https://hivebuilt.dev/he-said-she-said/icon.png",
+   "ios": "6832744276",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.roadrivals",
+   "name": "Road Rivals",
+   "pitch": "Road trip spotting games with one live leaderboard for everyone in the car. Passengers only.",
+   "icon": "https://hivebuilt.dev/road-rivals/icon.png",
+   "ios": "6832172110",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.gardenwalk",
+   "name": "Sow & Grow",
+   "pitch": "Plan your garden around your own frost dates: when to start seeds, plant, water, feed and harvest.",
+   "icon": "https://hivebuilt.dev/sow-and-grow/icon.png",
+   "ios": "6834574787",
+   "android": "dev.hivebuilt.gardenwalk"
+  },
+  {
+   "id": "dev.hivebuilt.yardwalk",
+   "name": "Yard Walk",
+   "pitch": "A hive tracker for walking the bee yard: big buttons, quick notes, and to-dos that keep themselves.",
+   "icon": "https://hivebuilt.dev/yard-walk/icon.png",
+   "ios": "6832870504",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.tidyyear",
+   "name": "Tidy Year",
+   "pitch": "A house cleaning plan for the whole year, shared with the family.",
+   "icon": "https://hivebuilt.dev/tidy-year/icon.png",
+   "ios": "6834958962",
+   "android": "dev.hivebuilt.tidyyear"
+  },
+  {
+   "id": "dev.hivebuilt.homeupkeep",
+   "name": "Tune-Up",
+   "pitch": "Home and car maintenance reminders, spread evenly across the year.",
+   "icon": "https://hivebuilt.dev/tune-up/icon.png",
+   "ios": "6834908926",
+   "android": "dev.hivebuilt.homeupkeep"
+  },
+  {
+   "id": "dev.hivebuilt.recipebox",
+   "name": "Crumb Box",
+   "pitch": "Save recipes from websites, screenshots and handwritten cards, and bake with cups or grams.",
+   "icon": "https://hivebuilt.dev/crumb-box/icon.png",
+   "ios": "6838196322",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.localperks",
+   "name": "Main Street Perks",
+   "pitch": "Punch-card rewards for local businesses, all in one app.",
+   "icon": "https://hivebuilt.dev/main-street-perks/icon.png",
+   "ios": "6835002754",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.sprinklesprint",
+   "name": "Gumdrop Dash",
+   "pitch": "A candy-matching race game for kids.",
+   "icon": "https://hivebuilt.dev/gumdrop-dash/icon.png",
+   "ios": "6834923290",
+   "android": null
+  }
+ ]
+}
