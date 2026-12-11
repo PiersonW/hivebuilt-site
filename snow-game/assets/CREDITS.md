@@ -19,3 +19,5 @@ Chairlift (`lift/`), **CC-BY 3.0, credit required** (shown on the game's menu):
 Downloaded 2026-11-27.
 
 Grand Lodge (`lodge/`): made by Pierson in [Meshy](https://www.meshy.ai) on 2026-11-29 (private license) from his concept art (`art/lodge-concept/`): the lodge outside (multi-view from four views), and the counter, fireplace, sofa, armchair, chandelier, helmet and goggles (each from a Meshy image of the prop in the concept art's style). Shrunk with gltf-transform (weld, simplify, textures to WebP).
+
+Letter hunt font (`src/letters.js`): the S, N, O, W, R, U and E glyphs of **Helvetiker Bold** from three.js (`examples/fonts/helvetiker_bold.typeface.json`, MIT license), embedded in the code.

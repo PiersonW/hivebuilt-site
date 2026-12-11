@@ -52,6 +52,7 @@ export const ACHIEVEMENTS = [
   { id: 'heli', icon: '🚁', name: 'Heli Drop', desc: 'Jump out of the helicopter.', group: 'Explore' },
   { id: 'wingsuit', icon: '🦅', name: 'Bird Person', desc: 'Land the wingsuit on your feet.', group: 'Explore' },
   { id: 'flight', icon: '✈️', name: 'Long Flight', desc: 'Fly 800 m in the wingsuit.', group: 'Explore' },
+  { id: 'letters', icon: '🔤', name: 'Spell It Out', desc: 'Find all 10 letters of SNOW RUNNER around the mountain.', group: 'Explore', goal: 10 },
   // racing
   { id: 'race_finish', icon: '🏁', name: 'Racer', desc: 'Finish a race on the Race Course.', group: 'Racing' },
   { id: 'race_clean', icon: '🚩', name: 'Clean Run', desc: 'Finish a race without missing a gate.', group: 'Racing' },

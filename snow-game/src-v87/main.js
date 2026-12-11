@@ -36,6 +36,7 @@ import { setLowTextures } from './art.js';
 import { SnowTracks } from './tracks.js';
 import { FriendMarkers } from './friendmarkers.js';
 import { RELIC_COUNT } from './mine.js';
+import { LetterHunt, LetterHud, WORD } from './letters.js';
 import { SledRun, SLEDS, SLED_KINDS } from './sled.js';
 import { Creatures } from './creatures.js';
 import { DayNight } from './daynight.js';
@@ -202,6 +203,24 @@ try { mineBest = +localStorage.getItem('snowMineBest') || 0; } catch {}
 const mineClockEl = document.createElement('div'); mineClockEl.id = 'mine-clock'; mineClockEl.className = 'hidden'; document.body.appendChild(mineClockEl);
 let relicsFound = new Set(), restrictedT = 0;
 try { relicsFound = new Set(JSON.parse(localStorage.getItem('snowRelics') || '[]')); } catch {}
+// ---------- the letter hunt: SNOW RUNNER spelled out in floating letters around the mountain ----------
+const letterHud = new LetterHud();
+const letters = new LetterHunt(scene, terrain, lifts, {
+  onCollect: (i, isNew, n) => {
+    if (!isNew) return;
+    game.score += 1000;
+    sfx.chime();
+    ach.addToSet('letters', i);
+    if (n >= WORD.length) {
+      letterHud.show(letters.found, i, `You spelled <b>SNOW RUNNER</b>! <span class="prize">+${money(LETTERS_PRIZE)}</span>`, 5.5);
+      comps.addCash(LETTERS_PRIZE);
+    } else {
+      letterHud.show(letters.found, i, `Letter <b>${WORD[i]}</b> found · ${n} of ${WORD.length}`);
+    }
+  },
+});
+const LETTERS_PRIZE = 1000;
+let lettersIntroShown = false;
 // underground: the sun and sky fade out and the torches take over. Runs after dayNight.update (and the weather):
 // day/night re-sets these five times a second, and when the mine dimmed them before it, every re-set flashed
 // full daylight for a frame (the sky at the end of a tunnel flickered). The levels come from dayNight's own values.
@@ -216,6 +235,15 @@ function applyMineLight(dt) {
   const t = k > 0.01 ? mine.nearestTorch(who) : null;
   if (t) { if (mineLight.intensity < 0.01) mineLight.position.set(t.x, t.y, t.z); else mineLight.position.lerp(new THREE.Vector3(t.x, t.y, t.z), 1 - Math.exp(-4 * dt)); }
   mineLight.intensity = 38 * k;
+}
+
+function updateLetters(dt) {
+  const riding = (game.mode === 'run' || game.mode === 'snowmo' || game.mode === 'sled') && !replayer.active;
+  letters.update(dt, camera.position, riding && !game.paused && rider.state !== 'crash' ? rider.pos : null,
+    rider.state === 'grind' && !!rider.rail && rider.rail.kind === 'liftcable');
+  letterHud.setMini(letters.found, riding && !comp);
+  letterHud.update(dt);
+  if (!riding && game.mode === 'menu') letterHud.hide();
 }
 
 function updateMine(dt) {
@@ -840,6 +868,7 @@ const game = {
   score: 0, time: 0, crashes: 0, bestTrick: null, tricksLanded: 0, started: false,
 };
 window.__game = { hud, friendRideNear, boardFriend, passenger: () => pass, heli, lodgeTVs, reel, weather, dayNight, creatures, fleet, smRide, lodge, wardrobe, dressUp, tracks, npcTracks, ride, rideNet, net, sbx, sfx, treeLod, comps, enterComp: (id) => enterComp(id), openLodge: () => openLodge(), getComp: () => comp, music, longJump, race, ach, npcs, scene, renderer, IS_XBOX, LOW_GFX, game, rider, terrain, tricks, input, chase, camera, lifts, laneEntrance, recorder, replayer, startLift: (i) => startLift(lifts[i]), endRun: (i) => endRun(lifts[i]) }; // handy for debugging in the console
+window.__game.letters = letters;
 window.__game.sled = { run: sledRun, start: (k) => startSled(k), pick: () => openSledPick() };   // (debugging)
 window.__game.snowmo = { fleet, ride: smRide, tricks: smTricks, start: (i) => startSnowmo(fleet.list[i]), leave: () => leaveSnowmo(), callHeli, pickup, heli, BACKCOUNTRY };
 
@@ -952,6 +981,11 @@ function startRun(at = null, yaw = 0) {
   hud.show(true);
   hud.clearPopups();
   runCamBlend = null;
+  if (!lettersIntroShown && !letters.done) {
+    lettersIntroShown = true;
+    letterHud.show(letters.found, -1, letters.count ? `${letters.count} of ${WORD.length} found · keep hunting for the yellow letters`
+      : `Find the 10 yellow letters hidden on the mountain.${at ? '' : ' The first one is just ahead!'}`, 5);
+  }
 }
 
 // ---------- helicopter drop ----------
@@ -1670,7 +1704,7 @@ function renderOnline() {
   }
   if (online.view === 'lobby' && rideKind) {
     const list = N.players.slice(0, MAX_PLAYERS);
-    onlineBody.innerHTML = (isFamilyParty(N.code) ? `<div class="comp-desc">🏡 Your family party: everyone in your family joins it when they open Snow Game. This device remembers it.</div>` +
+    onlineBody.innerHTML = (isFamilyParty(N.code) ? `<div class="comp-desc">🏡 Your family party: everyone in your family joins it when they open Snow Runner. This device remembers it.</div>` +
         `<div class="choose-btns"><button id="btn-ride-friends" class="opt">👥 Play with friends instead ${usePad ? '(Y)' : '(J)'}</button></div>`
       : `<div class="comp-desc">Room code (tell your friends):</div><div class="room-code">${N.code.split('').map(ch => `<span>${ch}</span>`).join('')}</div>`) +
       `<div class="panel-title">Riders in the room (${list.length} / ${MAX_PLAYERS})</div><div class="online-players">` +
@@ -2812,6 +2846,7 @@ function tick(dt, now) {
   updateParticles(dt);
   updatePowder(dt);
   updateMine(dt);
+  updateLetters(dt);
   // shadow box follows the rider (or the replay)
   const focus = replayer.active ? replayer.pos : rider.pos;
   sun.position.copy(focus).add(SUN_OFFSET);

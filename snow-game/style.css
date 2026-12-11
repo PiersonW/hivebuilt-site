@@ -431,3 +431,30 @@ html.aw-arrive #menu { visibility: hidden; }
   font: 800 14px system-ui, sans-serif; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
 @media (pointer: coarse) { #seat-prompt { padding: 10px 18px; font-size: 16px; } }
 @keyframes seat-pop { from { transform: translateX(-50%) scale(0.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* ---------- the letter hunt (letters.js) ---------- */
+#letters-mini { position: absolute; top: 56px; left: max(14px, env(safe-area-inset-left)); background: rgba(10, 30, 60, 0.55); border-radius: 8px;
+  padding: 5px 10px 4px; pointer-events: none; text-align: center; }
+#letters-mini .word { font-size: 17px; font-weight: bold; letter-spacing: 1px; white-space: nowrap; }
+#letters-mini small { display: block; font-size: 10px; letter-spacing: 2px; opacity: 0.75; }
+#letters-big { position: absolute; top: 17%; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; white-space: nowrap;
+  background: rgba(10, 30, 60, 0.5); border-radius: 14px; padding: 6px 24px 12px; }
+#letters-big .word { font-size: min(52px, 8.5vw); font-weight: 900; letter-spacing: 2px; }
+#letters-big .cap { margin-top: 6px; font-size: min(19px, 3.6vw); font-weight: bold; text-shadow: 0 2px 6px rgba(0,0,0,0.7); }
+#letters-big .cap b { color: #ffd21f; }
+#letters-big .cap .prize { color: #9dff8a; margin-left: 6px; }
+#letters-big.in { animation: lt-in 0.35s ease-out; }
+#letters-big.out { opacity: 0; transition: opacity 0.4s; }
+#letters-big .lt, #letters-mini .lt { display: inline-block; min-width: 0.72em; color: rgba(255, 255, 255, 0.16);
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.7); text-shadow: none; }
+#letters-big .lt.got, #letters-mini .lt.got { color: #ffd21f; -webkit-text-stroke: 1px #9a6a00; text-shadow: 0 0 14px rgba(255, 200, 40, 0.7), 0 3px 6px rgba(0,0,0,0.5); }
+#letters-big .lt.fresh { animation: lt-drop 0.9s cubic-bezier(.2,1.4,.4,1) both; }
+#letters-big .gap, #letters-mini .gap { display: inline-block; width: 0.45em; }
+@keyframes lt-in { from { opacity: 0; transform: translate(-50%, -16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes lt-drop { 0% { transform: translateY(-90px) scale(2.4); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; } }
+body.touch #letters-mini { top: 48px; }
+/* narrow screens: the stats row fills the top, so the tracker goes under it, and the big word wraps its caption */
+@media (max-width: 900px) { #letters-mini, body.touch #letters-mini { top: 104px; } #letters-big { white-space: normal; width: max-content; max-width: 94vw; } #letters-big .word { white-space: nowrap; } }
+body.touch #letters-big { top: 14%; }
+body.touch #letters-big .word { font-size: min(38px, 8.5vw); }
+body.touch #letters-big .cap { font-size: 15px; }

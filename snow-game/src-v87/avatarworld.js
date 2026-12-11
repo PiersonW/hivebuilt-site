@@ -1,6 +1,10 @@
 // Avatar World: if you walked in through the Snow Game door in the family plaza (the address ends in
 // #aw=…), ride as your own plaza character, and your name fills in. Everyone else plays exactly as before:
 // the plaza's SDK is only loaded when there's a ticket, and only from a fixed address.
+// Plaza link switched OFF (Dec 7, 2026): Snow Runner is a stand-alone game on game sites, so it never loads
+// the plaza, shows the plaza door, or auto-joins a family party. Set to true to bring the plaza back later.
+const PLAZA_ON = false;
+
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const LOCAL_HUB = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
@@ -22,6 +26,7 @@ function hubBase() {
 
 /** Came in through the plaza's Snow Game door (a ticket now or earlier in this tab). */
 export function fromPlaza() {
+  if (!PLAZA_ON) return false;
   if (location.hash.includes('aw=')) return true;
   try { return !!sessionStorage.getItem('avatar-world-ticket:snow-game'); } catch { return false; }
 }
@@ -32,6 +37,7 @@ export function fromPlaza() {
  * plaza character.
  */
 export function plazaChoices() {
+  if (!PLAZA_ON) return null;
   const h = new URLSearchParams(location.hash.slice(1));
   const v = h.get('awsg');
   if (!v) return null;
@@ -51,6 +57,7 @@ export function plazaHomeUrl() { return hubBase() + '#from=snow-game'; }
 
 /** { name, look, model (blob: URL of a .glb), portrait (PNG data URL), hubUrl } or null. */
 export async function plazaPlayer() {
+  if (!PLAZA_ON) return null;
   let ticket = location.hash.includes('aw=');
   try { ticket = ticket || !!sessionStorage.getItem('avatar-world-ticket:snow-game'); } catch {}
   if (!ticket) return null;
@@ -78,9 +85,10 @@ function savedParty() {
   try { const v = localStorage.getItem(PARTY_KEY) || sessionStorage.getItem(PARTY_KEY); return v && PARTY.test(v) ? v : null; } catch { return null; }
 }
 /** This device's family party code (whether or not you're in it right now), or null. */
-export function familyPartyCode() { return savedParty(); }
+export function familyPartyCode() { return PLAZA_ON ? savedParty() : null; }
 /** The family party to join on opening the game, or null (no family, or you left it in this tab). */
 export function plazaParty() {
+  if (!PLAZA_ON) return null;
   const h = new URLSearchParams(location.hash.slice(1));
   const v = h.get('awp');
   if (v !== null) {
@@ -103,6 +111,7 @@ export function backWithFamily() { try { sessionStorage.removeItem(AWAY_KEY); } 
 
 /** A family member's plaza character (from the look they share in the party): blob: URL of a .glb, or null. */
 export async function lookModel(look) {
+  if (!PLAZA_ON) return null;
   try {
     const AW = await import(/* @vite-ignore */ sdkUrl());
     return AW.avatarUrlForLook ? await AW.avatarUrlForLook(look) : null;
