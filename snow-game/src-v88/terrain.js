@@ -65,6 +65,10 @@ const PARK = {
   cableRail: { z: -562, off: 11, len: 24, h: 1.75 },
   extraKickers: [[-549, 11, 'M']],     // [z, offset, size]: the run-up kicker for the cable rail
 };
+// Kickers placed by world position, pointing (tx, tz): [x, z, tx, tz, size]. Under the Summit Express down cable near
+// the bottom: launches you up to the cable (hold grind to catch it; the letter hunt has a letter just down it).
+export const LIFT_KICKER = [139.9, -1340, 0.038, -0.999, 'XL'];
+const WORLD_KICKERS = [LIFT_KICKER];
 // Halfpipe shape (m): flat bottom half-width, transition radius, wall height, deck width
 export const PIPE = { fw: 4.5, R: 5.5, H: 4.5, deck: 3 };
 PIPE.wallW = Math.sqrt(PIPE.R * PIPE.R - (PIPE.R - PIPE.H) ** 2);
@@ -952,10 +956,10 @@ totalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * texture2D(lampTex, vBakedUv).r *
     const list = KICKERS.map(([rid, zAt, off, lip, len, w]) => [rid, this.runById[rid].sAtZ(zAt), off, lip, len, w]);
     for (const [zAt, line] of PARK.jumps) for (const [size, off] of line) list.push([PARK.run, this.runById[PARK.run].sAtZ(zAt), off, ...JUMP[size]]);
     for (const [zAt, off, size] of PARK.extraKickers) list.push([PARK.run, this.runById[PARK.run].sAtZ(zAt), off, ...JUMP[size]]);
+    for (const [x, z, tx, tz, size] of WORLD_KICKERS) list.push([null, { x, z, tx, tz }, 0, ...JUMP[size]]);
     this.parkMat = { mat, lipMat };
     for (const [rid, sAt, off, lipAngle, len, w] of list) {
-      const run = this.runById[rid];
-      const a = run.at(sAt);
+      const a = rid ? this.runById[rid].at(sAt) : sAt;
       const height = lipAngle * len / 1.65;
       const dx = a.tx, dz = a.tz;
       const k = { x: a.x - dz * off, z: a.z + dx * off, dx, dz, px: -dz, pz: dx, len, w, height, run: rid };

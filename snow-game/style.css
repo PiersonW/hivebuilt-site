@@ -437,6 +437,12 @@ html.aw-arrive #menu { visibility: hidden; }
   padding: 5px 10px 4px; pointer-events: none; text-align: center; }
 #letters-mini .word { font-size: 17px; font-weight: bold; letter-spacing: 1px; white-space: nowrap; }
 #letters-mini small { display: block; font-size: 10px; letter-spacing: 2px; opacity: 0.75; }
+/* the compass to the nearest letter */
+#letters-mini .cmp { margin-top: 3px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.18); }
+#letters-mini .arr { display: inline-block; color: #ffd21f; font-size: 20px; line-height: 1; transition: transform 0.12s linear;
+  text-shadow: 0 0 8px rgba(255, 200, 40, 0.6); vertical-align: middle; }
+#letters-mini .dist { font-size: 14px; font-weight: bold; margin-left: 6px; vertical-align: middle; }
+#letters-mini .where { font-size: 10.5px; opacity: 0.85; max-width: 170px; margin: 2px auto 0; white-space: normal; line-height: 1.25; }
 #letters-big { position: absolute; top: 17%; left: 50%; transform: translateX(-50%); pointer-events: none; text-align: center; white-space: nowrap;
   background: rgba(10, 30, 60, 0.5); border-radius: 14px; padding: 6px 24px 12px; }
 #letters-big .word { font-size: min(52px, 8.5vw); font-weight: 900; letter-spacing: 2px; }

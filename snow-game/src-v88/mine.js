@@ -30,7 +30,9 @@ const RIDER_TOP = 1.75;
 // The Ice Cave: drop into the first shaft and, instead of a dead end, a natural cave runs out of the bottom of it,
 // winds down under the backside bowl (one big cavern on the way) and comes out on the slope just beside and below
 // the Long Jump landing. No rails, timber or torches: glowing blue crystals light it. [x, z] after the shaft.
-const CAVE_PTS = [[188, 112], [204, 210], [226, 300], [248, 380], [262, 450], [268, 505]];
+// (the last stretch bends west, down the fall line, so it keeps going downhill and comes out below where it ran:
+// heading south it ran along the slope, and the floor had to climb 6 m to the mouth, where riders stalled)
+const CAVE_PTS = [[188, 112], [204, 210], [226, 300], [248, 380], [254, 440], [236, 478], [184, 504]];
 const CAVE_ZONES = [[0.38, 0.5, 9.5, 11, false]];      // the cavern (fractions of its length)
 
 // Main tunnel centre line (x, z). The first points are the cutting (straight, heading downhill into the
@@ -268,6 +270,8 @@ export class Mine {
     }
     // level with the shaft bottom for the first stretch (you land on it), then easing down into the descent
     for (let i = 0; i < n; i++) { const s = i * c.ds; if (s < 34) c.f[i] = f0 + (c.f[i] - f0) * smoothstep(12, 34, s); }
+    // never uphill on the way out (a rise just inside the mouth stalls you and you slide back in)
+    for (let i = n - 2; i > n - 70; i--) c.f[i] = Math.max(c.f[i], Math.min(c.f[i + 1], S[i] - 0.4));
     // where it opens out (no rock left over the roof) near the far end
     let i1 = n - 1; while (i1 > n / 2 && S[i1] - c.f[i1] - c.H(i1 * c.ds) - 1.2 < 0) i1--;
     c.sIn = -100; c.sOut = Math.min(L - 6, i1 * c.ds);
@@ -421,6 +425,9 @@ export class Mine {
     for (const q of near) {
       const k = Math.abs(q.lat) - q.c.hw(q.s);
       if (Math.abs(q.c.nominal(q.s) - p.y) > PIT + 6) continue;
+      // (above a corridor's roof isn't in it: flying over the first shaft you're high above the Ice Cave that leaves
+      // from its bottom, and taking the cave as yours there pushed you down under its roof, into the cave)
+      if (p.y > q.c.nominal(q.s) + (q.c.open(q.s) ? 6 : q.c.H(q.s) + 0.8)) continue;
       if (k < hk) { hk = k; host = q; }
     }
     if (!host) return;

@@ -1336,7 +1336,8 @@ export class Rider {
       if (lat > r.halfW + (magnet ? 1.3 : 0.35)) continue;
       const ry = r.p0.y + (r.p1.y - r.p0.y) * u;
       const dy = p.y - ry;
-      if (dy < -(r.snapBelow || 0.45) - (magnet ? 0.5 : 0) || dy > (magnet ? 1.6 : 0.75)) continue;
+      // (a chairlift cable pulls you up from further below: it's way up there, and you only reach it off a big jump)
+      if (dy < -(r.snapBelow || 0.45) - (magnet ? (r.kind === 'liftcable' ? 1.9 : 0.5) : 0) || dy > (magnet ? 1.6 : 0.75)) continue;
       const along = (v.x * r.dirH.x + v.z * r.dirH.z) / vh;
       if (Math.abs(along) < (magnet ? 0.35 : 0.6)) continue;
       this._startGrind(r, u, along, magnet ? Math.sign(Math.abs(input.steer) > 0.3 ? input.steer : 0) : null);
