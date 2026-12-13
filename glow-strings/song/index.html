@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A song for you in Glow Strings</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/glow-strings/icon.png" />
+<style>
+  :root { --bg: #F3F6F9; --ink: #142433; --muted: #55697C; --line: #D9E2EA; --card: #FFFFFF; --accent: #1D4ED8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0F1820; --ink: #E8EEF3; --muted: #9AABBA; --line: #22313E; --card: #16222C; --accent: #7FB0FF; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 20px 48px; }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .top img { width: 64px; height: 64px; border-radius: 15px; }
+  h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  a { color: var(--accent); }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 20px 0; }
+  footer { max-width: 720px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<div class="top"><img src="/glow-strings/icon.png" alt="" /><div><h1 id="title">A song for you</h1><p class="sub">Practice it in Glow Strings</p></div></div>
+<p>Someone recorded this on their guitar. Open it in Glow Strings to see the music, slow it down and play along.</p>
+<div class="card">
+<p><strong>1.</strong> <a href="https://apps.apple.com/app/id6844687414">Get Glow Strings</a> if you don't have it yet.</p>
+<p><strong>2.</strong> <a id="open" href="glowstrings://">Open this song in Glow Strings</a></p>
+</div>
+</main>
+<script>
+  var data = location.hash.slice(1);
+  if (data) {
+    document.getElementById('open').href = 'glowstrings://song?d=' + encodeURIComponent(data);
+    try { document.getElementById('title').textContent = decodeURIComponent(data.split('_')[3]) || 'A song for you'; } catch (e) {}
+  }
+</script>
+</body>
+</html>
