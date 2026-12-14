@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>A recipe book in Crumb Box</title>
+<meta name="description" content="A recipe book shared from Crumb Box." />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/crumb-box/icon.png" />
+<style>
+  :root { --bg: #FBF6EF; --ink: #2B1E17; --muted: #6E5D52; --line: #E8DDD0; --card: #FFFFFF; --accent: #9C3D2E; --soft: #F6E4DE; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1A1310; --ink: #F3ECE6; --muted: #B5A79C; --line: #3A2E27; --card: #231A16; --accent: #E89A85; --soft: #33231D; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 48px; }
+  a { color: var(--accent); }
+  .app { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+  .app img { width: 48px; height: 48px; border-radius: 11px; }
+  .app p { margin: 0; flex: 1; font-size: 15px; color: var(--muted); }
+  .app strong { color: var(--ink); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; padding: 10px 16px; border-radius: 12px; font-size: 16px; }
+  .btn.alt { background: transparent; color: var(--accent); border: 1.5px solid var(--line); }
+  .cover { width: 100%; max-height: 360px; object-fit: cover; border-radius: 18px; margin-top: 24px; display: block; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 7vw, 44px); line-height: 1.1; margin: 22px 0 4px; text-align: center; }
+  .subtitle { text-align: center; color: var(--muted); font-style: italic; margin: 0; font-size: 18px; }
+  .dedication { text-align: center; font-style: italic; margin: 14px auto 0; max-width: 520px; }
+  .toc { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 18px; margin: 26px 0; }
+  .toc a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+  .toc a:last-child { border-bottom: 0; }
+  .toc span { color: var(--muted); font-size: 14px; }
+  .recipe { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin: 22px 0; }
+  .recipe .cat { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .recipe h2 { font-family: Georgia, "Times New Roman", serif; font-size: 28px; line-height: 1.15; margin: 2px 0 8px; }
+  .pics { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 14px; }
+  .pics img { height: 220px; max-width: 100%; border-radius: 12px; object-fit: cover; flex: 0 0 auto; }
+  .pics.one img { width: 100%; height: auto; max-height: 380px; }
+  .facts { color: var(--muted); font-size: 15px; margin: 0 0 10px; }
+  .story { background: var(--soft); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; font-style: italic; margin: 10px 0 14px; }
+  h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 16px 0 6px; }
+  ul, ol { padding-left: 22px; margin: 0; }
+  li { margin: 5px 0; }
+  li.head { list-style: none; margin-left: -22px; font-weight: 700; margin-top: 12px; }
+  .notes { white-space: pre-wrap; }
+  .msg { text-align: center; padding: 60px 10px; color: var(--muted); }
+  .top { font-size: 14px; display: inline-block; margin-top: 6px; }
+  footer { max-width: 760px; margin: 0 auto; padding: 0 18px 40px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="app">
+    <img src="/crumb-box/icon.png" alt="" />
+    <p><strong>Someone shared a recipe book with you.</strong> Open it in Crumb Box to save the recipes to your phone and see their changes. It's free.</p>
+  </div>
+  <div class="btns">
+    <a class="btn" id="open" href="#">Open in Crumb Box</a>
+    <a class="btn alt" href="https://apps.apple.com/app/id6838196322?pt=129282446&amp;ct=shared-book">Get Crumb Box on the App Store</a>
+  </div>
+  <div id="book"><p class="msg">Opening the recipe book…</p></div>
+</main>
+<footer><a href="/crumb-box/">Crumb Box</a> · <a href="/crumb-box/privacy.html">Privacy</a> · <a href="/">HiveBuilt</a></footer>
+<script>
+(function () {
+  var FN = 'https://gsgnwlbykdgdzqijocot.supabase.co/functions/v1/rb-shared-book';
+  var code = (new URLSearchParams(location.search).get('c') || '').toLowerCase();
+  var root = document.getElementById('book');
+  document.getElementById('open').href = 'recipebox://shared-book/' + encodeURIComponent(code);
+
+  // Everything from the book is put on the page as text, never as HTML.
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function img(src, alt) {
+    var i = document.createElement('img');
+    i.src = src; i.alt = alt || ''; i.loading = 'lazy';
+    return i;
+  }
+  function message(text) {
+    root.textContent = '';
+    root.appendChild(el('p', 'msg', text));
+  }
+  function minutes(m) {
+    if (!m) return null;
+    var h = Math.floor(m / 60), r = m % 60;
+    return h ? h + ' hr' + (r ? ' ' + r + ' min' : '') : r + ' min';
+  }
+  function list(text, ordered) {
+    var box = el(ordered ? 'ol' : 'ul');
+    text.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {
+      if (/:$/.test(l) && l.length < 60) box.appendChild(el('li', 'head', l.slice(0, -1)));
+      else box.appendChild(el('li', null, l));
+    });
+    return box;
+  }
+
+  if (!/^[a-z2-9]{10}$/.test(code)) return message('This link is not complete. Ask the person who sent it to send it again.');
+
+  fetch(FN + '?c=' + encodeURIComponent(code))
+    .then(function (res) {
+      if (res.status === 404) throw new Error('gone');
+      if (!res.ok) throw new Error('down');
+      return res.json();
+    })
+    .then(function (b) {
+      document.title = b.title + ' · Crumb Box';
+      root.textContent = '';
+      if (b.cover) { var c = img(b.cover, ''); c.className = 'cover'; root.appendChild(c); }
+      root.appendChild(el('h1', null, b.title));
+      if (b.subtitle) root.appendChild(el('p', 'subtitle', b.subtitle));
+      if (b.dedication) root.appendChild(el('p', 'dedication', b.dedication));
+
+      if (!b.recipes.length) return root.appendChild(el('p', 'msg', 'No recipes in this book yet.'));
+
+      var toc = el('nav', 'toc');
+      toc.setAttribute('aria-label', 'Recipes');
+      b.recipes.forEach(function (r, i) {
+        var a = el('a');
+        a.href = '#r' + i;
+        a.appendChild(el('strong', null, r.title));
+        a.appendChild(el('span', null, r.category));
+        toc.appendChild(a);
+      });
+      root.appendChild(toc);
+
+      b.recipes.forEach(function (r, i) {
+        var s = el('section', 'recipe');
+        s.id = 'r' + i;
+        var pics = [r.photo].concat(r.photos || []).filter(Boolean);
+        if (pics.length) {
+          var p = el('div', 'pics' + (pics.length === 1 ? ' one' : ''));
+          pics.forEach(function (u) { p.appendChild(img(u, r.title)); });
+          s.appendChild(p);
+        }
+        s.appendChild(el('div', 'cat', r.category));
+        s.appendChild(el('h2', null, r.title));
+        var facts = [
+          r.yieldText && 'Makes ' + r.yieldText,
+          r.oven && 'Oven ' + r.oven,
+          minutes(r.prepMin) && 'Prep ' + minutes(r.prepMin),
+          minutes(r.cookMin) && 'Bake ' + minutes(r.cookMin),
+          minutes(r.totalMin) && 'Total ' + minutes(r.totalMin),
+        ].filter(Boolean);
+        if (facts.length) s.appendChild(el('p', 'facts', facts.join(' · ')));
+        if (r.story) s.appendChild(el('div', 'story', r.story));
+        if (r.ingredients) { s.appendChild(el('h3', null, 'Ingredients')); s.appendChild(list(r.ingredients, false)); }
+        if (r.steps) { s.appendChild(el('h3', null, 'Steps')); s.appendChild(list(r.steps, true)); }
+        if (r.notes) { s.appendChild(el('h3', null, 'Notes')); s.appendChild(el('p', 'notes', r.notes)); }
+        var up = el('a', 'top', 'Back to the list');
+        up.href = '#';
+        s.appendChild(up);
+        root.appendChild(s);
+      });
+    })
+    .catch(function (e) {
+      message(e.message === 'gone'
+        ? 'This book isn’t shared anymore. Ask the person who sent it for a new link.'
+        : 'Could not open the book right now. Check your connection and try again.');
+    });
+})();
+</script>
+</body>
+</html>
