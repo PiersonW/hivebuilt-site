@@ -1,9 +1,10 @@
 // The suburbs: every city block outside downtown becomes a neighborhood of houses with front lawns,
 // driveways and garages, plus a school (with school buses) and a construction site (with dump trucks).
 import * as THREE from 'three';
-import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=830becd';
-import { addBox, addCircle } from './collide.js?v=830becd';
-import { Geo, canvasTex, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=830becd';
+import { BLOCKS, CURB, blockAt, CITY_LINES } from './layout.js?v=20261226';
+import { addBox, addCircle } from './collide.js?v=20261226';
+import { QB, buildHouse } from './houses.js?v=20261226';
+import { Geo, noiseTex, facade, signMesh, props, blockLamps } from './kit.js?v=20261226';
 
 export const SUB_SPECIAL = { school: [6, 10], construction: [10, 3], carcare: [3, 6], store: [9, 6] };      // (carcare.js builds that one)
 const SW = 3;   // sidewalk width in the suburbs
@@ -12,23 +13,9 @@ const WALLS = [0xf2e8d5, 0xd9e4ec, 0xe8d3c0, 0xc9dbc5, 0xf0f0ea, 0xe6c9a8, 0xb9c
 const ROOFS = [0x5a4a42, 0x3e4248, 0x7a3b2e, 0x4f5d6b, 0x6b5848, 0x394a3a];
 
 export function buildSuburbs(group, R, { low, lotGeo }) {
-  // house walls: siding with two windows per 6 m (tinted by each house's colour)
-  const wallTex = canvasTex(256, 128, (g, W, H) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 2);
-    for (const x of [0.18, 0.62]) {
-      g.fillStyle = '#f7f7f7'; g.fillRect(x * W - 4, 30, 0.2 * W + 8, 62);
-      g.fillStyle = '#2c3e55'; g.fillRect(x * W, 34, 0.2 * W, 54);
-      g.fillStyle = '#f7f7f7'; g.fillRect(x * W + 0.1 * W - 2, 34, 4, 54); g.fillRect(x * W, 60, 0.2 * W, 3);
-    }
-  });
-  const roofTex = canvasTex(128, 128, (g, W, H) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 16) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y, W, 3); for (let x = (y / 16) % 2 * 12; x < W; x += 24) g.fillRect(x, y, 2, 16); }
-  });
-  const walls = new Geo(), roofs = new Geo(), trim = new Geo(), lawns = new Geo(), drives = new Geo(), garageDoors = new Geo();
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, vertexColors: true, roughness: 0.85 });
-  const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, vertexColors: true, roughness: 0.9 });
+  // the houses go into a mesh of each kind for every 2 x 2 blocks (so far ones cost little)
+  const lawns = new Geo(), drives = new Geo(), chunks = new Map();
+  const chunkOf = (b) => { const k = (b.i >> 1) * 100 + (b.j >> 1); let c = chunks.get(k); if (!c) chunks.set(k, c = { q: { w: new QB(), rf: new QB(), t: new QB(), g: new QB(), c: new QB(512) }, recs: [] }); return c; };
   const houses = [];
   const info = { parked: [], houses };
   const driveSpots = [], canSpots = [];
@@ -59,24 +46,20 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
         const toXZ = (u0, u1, va, vb) => alongX ? [u0, Math.min(va, vb), u1, Math.max(va, vb)] : [Math.min(va, vb), u0, Math.max(va, vb), u1];
         const [x0, z0, x1, z1] = toXZ(hu - w / 2, hu + w / 2, v0, v1);
         // (each house remembers its piece of the merged meshes, so a tornado can wreck it: damage.js)
-        const rec = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, base: CURB, w: [walls.p.length / 3], rf: [roofs.p.length / 3], t: [trim.p.length / 3], gd: [garageDoors.p.length / 3] };
-        house(walls, roofs, trim, x0, z0, x1, z1, CURB, h, alongX, side, WALLS[Math.floor(R() * WALLS.length)], ROOFS[Math.floor(R() * ROOFS.length)]);
-        rec.t.push(trim.p.length / 3);
+        const chunk = chunkOf(b), q = chunk.q, rec = { n: houses.length, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, base: CURB, x0, z0, x1, z1, side, h, back, gs: gx * (side === 'n' || side === 'e' ? 1 : -1) };
+        for (const k in q) rec[k] = [q[k].nv];
+        const wallC = WALLS[Math.floor(R() * WALLS.length)], roofC = ROOFS[Math.floor(R() * ROOFS.length)];
+        buildHouse(q, rec, wallC, roofC, low); chunk.recs.push(rec);
+        for (const k in q) rec[k].push(q[k].nv);
         rec.boxes = [addBox(x0, z0, x1, z1, CURB + h + d * 0.35, 'house')];
         houses.push(rec);
         let driveU = hu + (w / 2 - 1.8) * (R() < 0.5 ? -1 : 1);
         if (garage) {
           const gu0 = gx > 0 ? hu + w / 2 : hu - w / 2 - 6, gu1 = gu0 + 6;
           const [gx0, gz0, gx1, gz1] = toXZ(gu0, gu1, v0 + into * 1.5, v0 + into * 8.5);
-          walls.color(0xe9e6df).box(gx0, CURB, gz0, gx1, CURB + 2.9, gz1, 6, { top: false, tileV: 12 });
-          roofs.color(0x4a4a4a).box(gx0 - 0.2, CURB + 2.9, gz0 - 0.2, gx1 + 0.2, CURB + 3.2, gz1 + 0.2, 3);
           rec.boxes.push(addBox(gx0, gz0, gx1, gz1, CURB + 3.2, 'garage'));
-          // the garage door faces the street
-          const gvF = v0 + into * 1.5 - into * 0.03, gu = (gu0 + gu1) / 2;
-          facePanel(garageDoors, alongX, side, gu - 2.4, gu + 2.4, gvF, CURB, CURB + 2.4);
-          driveU = gu;
+          driveU = (gu0 + gu1) / 2;
         }
-        rec.w.push(walls.p.length / 3); rec.rf.push(roofs.p.length / 3); rec.gd.push(garageDoors.p.length / 3);
         // driveway from the street to the house / garage
         const [dx0, dz0, dx1, dz1] = toXZ(driveU - 1.7, driveU + 1.7, edge - into * SW, v0 + into * (garage ? 1.5 : 0));
         drives.flat(dx0, dz0, dx1, dz1, CURB + 0.025, 4);
@@ -186,48 +169,14 @@ export function buildSuburbs(group, R, { low, lotGeo }) {
 
   group.add(lawns.mesh(new THREE.MeshStandardMaterial({ map: (() => { const t = noiseTex('#6fa24c', 0.22, 128, 17); return t; })(), roughness: 1 }), { cast: false }));
   group.add(drives.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#c9c6be', 0.1, 64, 19), roughness: 0.9 }), { cast: false }));
-  const wm = walls.mesh(wallMat), rm = roofs.mesh(roofMat), tm = trim.mesh(new THREE.MeshStandardMaterial({ color: 0x5b3a26, roughness: 0.7 }), { cast: false });
-  group.add(wm, rm, tm);
-  info.houseMeshes = { w: wm, rf: rm, t: tm, gd: null };
-  group.add(info.houseMeshes.gd = garageDoors.mesh(new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, W, H) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#c8c8c8'; for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 2); }, { repeat: false }), roughness: 0.6 }), { cast: false }));
+  // what houses are made of (surfaces.js draws the boards, bricks, shingles and the rooms behind the glass)
+  const M = (surf, o) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, ...o }); m.userData.surf = surf; return m; };
+  const mats = { w: M('house', { shadowSide: THREE.DoubleSide }), rf: M('shingle', { roughness: 0.93, shadowSide: THREE.DoubleSide }), t: M('plain', { roughness: 0.55 }), g: M('window', { roughness: 0.05 }), c: M('concrete') };
+  info.houseMats = mats; info.houseChunks = [];
+  for (const c of chunks.values()) {
+    c.m = {}; for (const k in c.q) { if (!c.q[k].nv) continue; const m = c.m[k] = c.q[k].mesh(mats[k], k !== 'g' && k !== 'c'); group.add(m); }
+    for (const r of c.recs) r.mesh = c.m;
+    c.q = null; info.houseChunks.push(c);
+  }
   return info;
-}
-
-/** A flat panel on the street-facing wall (door, garage door). u along the street, v = the wall's line. */
-function facePanel(geo, alongX, side, u0, u1, v, y0, y1) {
-  const out = side === 'n' || side === 'w' ? -1 : 1;     // the street is on this side
-  if (alongX) {
-    if (out < 0) geo.quad([u1, y0, v], [u0, y0, v], [u0, y1, v], [u1, y1, v], [0, 0, -1], 1, 1);
-    else geo.quad([u0, y0, v], [u1, y0, v], [u1, y1, v], [u0, y1, v], [0, 0, 1], 1, 1);
-  } else {
-    if (out < 0) geo.quad([v, y0, u0], [v, y0, u1], [v, y1, u1], [v, y1, u0], [-1, 0, 0], 1, 1);
-    else geo.quad([v, y0, u1], [v, y0, u0], [v, y1, u0], [v, y1, u1], [1, 0, 0], 1, 1);
-  }
-}
-
-/** A house: walls (window texture), a gable roof with its ridge along the street, a front door. */
-function house(walls, roofs, trim, x0, z0, x1, z1, y0, h, alongX, side, wallC, roofC) {
-  walls.color(wallC).box(x0, y0, z0, x1, y0 + h, z1, 6, { top: false, tileV: 3.2 });
-  const o = 0.5, yE = y0 + h;
-  if (alongX) {
-    const rise = (z1 - z0) * 0.35, zc = (z0 + z1) / 2, yR = yE + rise;
-    roofs.color(roofC);
-    roofs.quad([x1 + o, yE, z0 - o], [x0 - o, yE, z0 - o], [x0 - o, yR, zc], [x1 + o, yR, zc], [0, 0.8, -0.6], (x1 - x0) / 3, 2);
-    roofs.quad([x0 - o, yE, z1 + o], [x1 + o, yE, z1 + o], [x1 + o, yR, zc], [x0 - o, yR, zc], [0, 0.8, 0.6], (x1 - x0) / 3, 2);
-    walls.color(wallC);
-    walls.tri([x0, yE, z0], [x0, yE, z1], [x0, yR, zc], [-1, 0, 0], [0, 0, 0, 0, 0, 0]);
-    walls.tri([x1, yE, z1], [x1, yE, z0], [x1, yR, zc], [1, 0, 0], [0, 0, 0, 0, 0, 0]);
-  } else {
-    const rise = (x1 - x0) * 0.35, xc = (x0 + x1) / 2, yR = yE + rise;
-    roofs.color(roofC);
-    roofs.quad([x0 - o, yE, z0 - o], [x0 - o, yE, z1 + o], [xc, yR, z1 + o], [xc, yR, z0 - o], [-0.6, 0.8, 0], (z1 - z0) / 3, 2);
-    roofs.quad([x1 + o, yE, z1 + o], [x1 + o, yE, z0 - o], [xc, yR, z0 - o], [xc, yR, z1 + o], [0.6, 0.8, 0], (z1 - z0) / 3, 2);
-    walls.color(wallC);
-    walls.tri([x1, yE, z0], [x0, yE, z0], [xc, yR, z0], [0, 0, -1], [0, 0, 0, 0, 0, 0]);
-    walls.tri([x0, yE, z1], [x1, yE, z1], [xc, yR, z1], [0, 0, 1], [0, 0, 0, 0, 0, 0]);
-  }
-  // front door in the middle of the street-facing wall
-  const u = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
-  const v = side === 'n' ? z0 - 0.03 : side === 's' ? z1 + 0.03 : side === 'w' ? x0 - 0.03 : x1 + 0.03;
-  facePanel(trim, alongX, side, u - 0.55, u + 0.55, v, y0, y0 + 2.1);
 }

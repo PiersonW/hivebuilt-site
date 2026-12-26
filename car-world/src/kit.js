@@ -2,8 +2,8 @@
 // world-scaled UVs (so window grids line up on every wall), textures drawn in code, signs, and the
 // instanced trees and street lamps.
 import * as THREE from 'three';
-import { groundHeight, CURB } from './layout.js?v=830becd';
-import { addCircle } from './collide.js?v=830becd';
+import { groundHeight, CURB } from './layout.js?v=20261226';
+import { addCircle } from './collide.js?v=20261226';
 
 export function rng(seed) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -72,51 +72,14 @@ export function canvasTex(w, h, draw, { repeat = true, srgb = true } = {}) {
   return t;
 }
 
-/** A grid of windows (cols × rows per texture tile). */
-export function facade({ wall, glass, frame, cols = 4, rows = 4, winW = 0.62, winH = 0.55, mullion = false, seed = 1 }) {
-  const r = rng(seed);
-  // the same windows, some lit (for night: daynight.js uses it as the glow map)
-  const lit = rng(seed + 100);
-  const glow = canvasTex(256, 256, (g, W, H) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    const cw = W / cols, ch = H / rows;
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      if (lit() > 0.55) continue;
-      const ww = cw * winW, wh = ch * winH, x0 = x * cw + (cw - ww) / 2, y0 = y * ch + (ch - wh) / 2;
-      const b = 0.6 + lit() * 0.4; g.fillStyle = `rgb(${255 * b},${235 * b},${190 * b})`; g.fillRect(x0, y0, ww, wh);
-    }
-  });
-  const tex = canvasTex(256, 256, (g, W, H) => {
-    g.fillStyle = wall; g.fillRect(0, 0, W, H);
-    const cw = W / cols, ch = H / rows;
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const ww = cw * winW, wh = ch * winH;
-      const x0 = x * cw + (cw - ww) / 2, y0 = y * ch + (ch - wh) / 2;
-      if (frame) { g.fillStyle = frame; g.fillRect(x0 - 3, y0 - 3, ww + 6, wh + 6); }
-      const c = new THREE.Color(glass).multiplyScalar(0.75 + r() * 0.5);
-      const grad = g.createLinearGradient(x0, y0, x0 + ww, y0 + wh);
-      grad.addColorStop(0, '#' + c.clone().multiplyScalar(1.35).getHexString());
-      grad.addColorStop(1, '#' + c.getHexString());
-      g.fillStyle = grad; g.fillRect(x0, y0, ww, wh);
-      if (mullion) { g.fillStyle = frame || wall; g.fillRect(x0 + ww / 2 - 1, y0, 2, wh); }
-    }
-  });
-  tex.userData.glow = glow;
-  return tex;
+/** A wall of windows (cols × rows per texture tile): surfaces.js draws it, with a room behind every window. */
+export function facade({ wall, glass, frame, cols = 4, rows = 4, winW = 0.62, winH = 0.55, mullion = false, brick = false, cell = null }) {
+  const t = new THREE.Texture(); t.userData.facade = { wall, glass, frame, cols, rows, winW, winH, mullion, brick, cell };
+  return t;
 }
 
-export function noiseTex(base, spread, size = 256, seed = 7) {
-  const r = rng(seed);
-  return canvasTex(size, size, (g, W, H) => {
-    const img = g.createImageData(W, H);
-    const c = new THREE.Color(base);
-    for (let i = 0; i < W * H; i++) {
-      const k = 1 + (r() - 0.5) * spread;
-      img.data[i * 4] = Math.min(255, c.r * 255 * k); img.data[i * 4 + 1] = Math.min(255, c.g * 255 * k); img.data[i * 4 + 2] = Math.min(255, c.b * 255 * k); img.data[i * 4 + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-  }, { srgb: false });
-}
+/** A ground surface (grass, asphalt, concrete, dirt: surfaces.js works out which from the colour and draws it). */
+export function noiseTex(base) { const t = new THREE.Texture(); t.userData.noise = base; return t; }
 
 /** Crop rows (stripes across the texture). */
 export function rowsTex(ground, row, { n = 8, rowW = 0.45, spread = 0.25, seed = 3 } = {}) {
@@ -160,40 +123,11 @@ export function helipad(group, x, y, z, r = 9) {
 // ---------- instanced props (collected while building, drawn at the end)
 export const props = { trees: [], lamps: [], bales: [] };
 
-export function addTrees(group, R, low) {
-  const trees = low ? props.trees.filter((_, i) => i % 2 === 0) : props.trees;
-  const trunk = new THREE.CylinderGeometry(0.18, 0.28, 3, 6); trunk.translate(0, 1.5, 0);
-  const crown = new THREE.IcosahedronGeometry(2.2, 0); crown.translate(0, 4.4, 0);
-  const pine = new THREE.ConeGeometry(2.0, 5.5, 7); pine.translate(0, 5, 0);
-  const tm = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), trees.length);
-  const leafy = trees.filter((t) => !t[3]), pines = trees.filter((t) => t[3]);
-  const cm = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), Math.max(1, leafy.length));
-  const pm = new THREE.InstancedMesh(pine, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), Math.max(1, pines.length));
-  cm.count = leafy.length; pm.count = pines.length;
-  tm.castShadow = cm.castShadow = pm.castShadow = true; cm.receiveShadow = pm.receiveShadow = true;
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-  const greens = [0x4f7d3a, 0x5e8f3e, 0x3f6e35, 0x6b9a44, 0x557f2f], pineG = [0x2f5a32, 0x386b3a, 0x2a4f2c];
-  let li = 0, pi = 0;
-  const treeItems = [];
-  props.treeInfo = { tm, cm, pm, items: treeItems };     // (the tornado knocks them over: damage.js)
-  trees.forEach(([x, z, s, isPine], i) => {
-    q.setFromAxisAngle(up, R() * 6.28);
-    m4.compose(new THREE.Vector3(x, groundHeight(x, z), z), q, new THREE.Vector3(s, s * (0.9 + R() * 0.3), s));
-    tm.setMatrixAt(i, m4);
-    const item = { x, z, s, i, pine: !!isPine, j: isPine ? pi : li, m: m4.clone() };
-    if (isPine) { pm.setMatrixAt(pi, m4); pm.setColorAt(pi++, c.set(pineG[Math.floor(R() * pineG.length)])); }
-    else { cm.setMatrixAt(li, m4); cm.setColorAt(li++, c.set(greens[Math.floor(R() * greens.length)])); }
-    item.c = addCircle(x, z, 0.35 * s, 7 * s);
-    treeItems.push(item);
-  });
-  group.add(tm, cm, pm);
-}
-
 export function addLamps(group) {
   const lamps = props.lamps;
-  const pole = new THREE.CylinderGeometry(0.09, 0.13, 7, 8); pole.translate(0, 3.5, 0);
-  const arm = new THREE.BoxGeometry(0.12, 0.12, 2); arm.translate(0, 6.9, 0.95);
-  const head = new THREE.BoxGeometry(0.45, 0.18, 0.8); head.translate(0, 6.85, 1.9);
+  const pole = new THREE.LatheGeometry([[0.24, 0], [0.24, 0.12], [0.17, 0.2], [0.15, 0.7], [0.105, 0.8], [0.075, 6.3], [0.07, 6.5]].map(([a, b]) => new THREE.Vector2(a, b)), 12);
+  const arm = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 6.4, 0), new THREE.Vector3(0, 7.15, 0.35), new THREE.Vector3(0, 7.0, 1.75)), 12, 0.05, 8);
+  const head = new THREE.SphereGeometry(1, 16, 8).scale(0.2, 0.08, 0.45).translate(0, 6.95, 1.95);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.5, metalness: 0.6 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff1c4, emissiveIntensity: 0.3 });
   props.lampHeadMat = headMat;        // (daynight.js turns them up at night)

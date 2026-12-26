@@ -4,8 +4,9 @@
 // goes grey, the roads get wet and shiny, puddles fill up on the streets and splash when you drive through
 // them, and sometimes there's lightning and thunder.
 import * as THREE from 'three';
-import { ROADS, groundHeight } from './layout.js?v=830becd';
-import { rng } from './kit.js?v=830becd';
+import { ROADS, groundHeight } from './layout.js?v=20261226';
+import { rng } from './kit.js?v=20261226';
+import { uWet } from './surfaces.js?v=20261226';
 
 const SEG = 6 * 60 * 1000;          // a chance of a shower in every 6 minutes
 const SHOWER = 100 * 1000;          // how long a shower lasts (manual ones: 2 minutes)
@@ -104,7 +105,7 @@ export class Weather {
     // wet roads and puddles
     this.pud.visible = this.wet > 0.02;
     this.pud.material.opacity = 0.75 * this.wet;
-    for (const m of this.roadMats) m.roughness = 0.92 - 0.55 * this.wet;
+    uWet.value = this.wet;
     // splashes when something drives through a puddle
     if (this.wet > 0.2) for (const v of vehicles) {
       if (Math.abs(v.speed) < 4 || v.asleep || v.air) continue;

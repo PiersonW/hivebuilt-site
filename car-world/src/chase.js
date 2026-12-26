@@ -2,8 +2,8 @@
 // city (a red dot on the map). It runs from you, picking whichever turn takes it away. Bump it 3 times, or
 // box it in until it stops, and you've caught the bad guy. Too slow (3 minutes), or let it get more than
 // half a kilometre away, and it gets away.
-import { Vehicle, impacts } from './vehicles.js?v=830becd';
-import { LaneDriver, streetSpot } from './traffic.js?v=830becd';
+import { Vehicle, impacts } from './vehicles.js?v=20261226';
+import { LaneDriver, streetSpot } from './traffic.js?v=20261226';
 
 const TIME = 180, BUMPS = 3;
 const fmtT = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -41,6 +41,7 @@ export class Chase {
   _caught() {
     const r = this.run; r.done = 'caught'; r.doneT = 0;
     this.caught++; try { localStorage.setItem('carworld:caught', String(this.caught)); } catch {}
+    this.hooks.event?.('robber');
     this.hooks.flash(`🚓 Gotcha! Bad guy caught in ${fmtT(r.t)} · ${this.caught} caught so far`, 5);
   }
   end() { const r = this.run; if (!r) return; this.scene.remove(r.robber.group); this.run = null; this.ver++; this.cool = 20; }

@@ -175,3 +175,39 @@ body.map-open #minimap, body.map-open #touch, body.map-open #help { display: non
 @keyframes twflash5 { 50% { background: #b00020; } }
 .touch-mode #twarn.ef5 { font-size: 14px; }
 #twarn.ef5.safe { background: #2d6a4f; border-color: #b7e4c7; animation: none; }
+
+/* daily challenges: the card (start screen and the 📅 panel), the progress line and the toast */
+#daily-card, #daily-body { width: min(420px, 92vw); text-align: left; background: rgba(6, 18, 38, 0.82); border: 1px solid rgba(255, 210, 63, 0.5); border-radius: 14px; padding: 10px 12px 9px; }
+#daily-card:empty { display: none; }
+.dc-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; color: #ffd23f; margin-bottom: 5px; font-size: 16px; }
+.dc-head small { color: #fff; font-size: 14px; }
+.dc-row { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.1); }
+.dc-row.done .dc-tx { opacity: 0.6; text-decoration: line-through; }
+.dc-tx { flex: 1; line-height: 1.3; }
+.dc-tx em { display: block; font-style: normal; font-size: 11px; opacity: 0.7; }
+.dc-bar { display: block; height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.dc-bar i { display: block; height: 100%; background: #ffd23f; }
+.dc-pz { font-size: 12px; white-space: nowrap; }
+.dc-foot { font-size: 12px; opacity: 0.85; margin-top: 5px; }
+.dc-foot.all { color: #ffd23f; opacity: 1; font-weight: 800; }
+.dc-paints { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dc-paints span { font-size: 11px; display: flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.08); padding: 3px 7px; border-radius: 999px; opacity: 0.7; }
+.dc-paints span.on { opacity: 1; }
+.dc-paints i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,0.5); }
+#daily-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#daily-panel.hidden { display: none; }
+#daily-close { font: inherit; font-weight: 800; padding: 8px 22px; border-radius: 12px; border: 0; background: #e5383b; color: #fff; cursor: pointer; }
+#daily-prog { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(6, 18, 38, 0.75); border: 1px solid rgba(255, 210, 63, 0.55);
+  border-radius: 999px; padding: 6px 14px; font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 4; max-width: 94vw; overflow: hidden; text-overflow: ellipsis; }
+#daily-prog b { color: #ffd23f; margin-left: 4px; }
+#daily-toast { position: fixed; top: 104px; left: 50%; transform: translateX(-50%); background: rgba(70, 50, 0, 0.9); border: 2px solid #ffd23f; border-radius: 14px;
+  padding: 8px 18px; text-align: center; pointer-events: none; z-index: 4; max-width: 92vw; }
+#daily-toast .t { font-size: 17px; font-weight: 800; }
+#daily-toast .s { font-size: 13px; opacity: 0.9; }
+.hidden#daily-prog, .hidden#daily-toast { display: none; }
+#daily-btn { top: 100px; right: 16px; }
+.touch-mode #daily-btn { top: 62px; right: 110px; }
+@media (max-width: 600px) { #daily-btn { top: 136px; } }
+@media (max-aspect-ratio: 1/1) { .touch-mode #daily-btn { top: 50px; right: 10px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { .touch-mode #daily-btn { top: 8px; right: 316px; } }
+@media (max-height: 520px) { #start { gap: 8px; justify-content: flex-start; overflow-y: auto; } #start .logo { font-size: 38px; } #start .sub { display: none; } #daily-card .dc-row { padding: 2px 0; font-size: 12px; } #daily-card .dc-bar, #daily-card .dc-tx em { display: none; } }

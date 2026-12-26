@@ -4,8 +4,8 @@
 // landed, or jumps out in the wingsuit when you're flying. After you jump, it flies itself home.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { groundHeight, EDGE } from './layout.js?v=830becd';
-import { floorUnder, pushCircle, topNear } from './collide.js?v=830becd';
+import { groundHeight, EDGE } from './layout.js?v=20261226';
+import { floorUnder, pushCircle, topNear } from './collide.js?v=20261226';
 
 const SKID = 1.81;                   // cabin centre to the bottom of the skids
 const PILOT = { fwd: 40, back: 12, climb: 11, turn: 1.15, ceiling: 450 };
@@ -65,7 +65,7 @@ export class Helicopter {
       const tail = new THREE.Group(); tail.position.copy(m.tailHub); tail.add(mk(m.tail)); this.model.add(tail);
       this.rotor = rotor; this.tailRotor = tail;
     }).catch((e) => console.warn('helicopter model not loaded, keeping the block one', e));
-    scene.add(g);
+    scene.add(g); g.userData.mover = true;
     this.pos = new THREE.Vector3(pad.x, pad.y + SKID, pad.z);
     this.heading = heading;
     this.speed = 0; this.vy = 0; this.bank = 0; this.pitch = 0;

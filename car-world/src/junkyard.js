@@ -3,8 +3,8 @@
 // in and hop out, or tow one in) and the press comes down: CRUNCH, it's a cube. Crushed vehicles turn up
 // back where they came from a minute and a half later, good as new.
 import * as THREE from 'three';
-import { addBox } from './collide.js?v=830becd';
-import { Geo, noiseTex, signMesh } from './kit.js?v=830becd';
+import { addBox } from './collide.js?v=20261226';
+import { Geo, noiseTex, signMesh } from './kit.js?v=20261226';
 
 export class Junkyard {
   constructor(scene, cell, hooks) {
@@ -75,6 +75,7 @@ export class Junkyard {
         c.hit = true;
         v.group.scale.set(0.95, 0.28, 0.75); v.crushed = true; v.asleep = true; v.vx = v.vz = 0; v.speed = 0;
         this.hooks.crunch(); this.hooks.bits(v.pos.x, 1, v.pos.z);
+        this.hooks.event?.('crush');
         this.hooks.flash(`💥 CRUNCH! The ${v.spec.name} is a cube!`, 2.5);
       }
       if (c.t > 4.2) {

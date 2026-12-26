@@ -2,7 +2,7 @@
 // black smoke, an orange glow at night, 🔥 on the map). Take a fire truck there, press F: the ladder goes
 // up and it sprays water where you're pointing. Keep the water on the flames until the fire's out.
 import * as THREE from 'three';
-import { boxes } from './collide.js?v=830becd';
+import { boxes } from './collide.js?v=20261226';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -47,6 +47,7 @@ export class Fires {
           if (Math.random() < dt * 8) this.fx.smoke(f.x + (Math.random() - 0.5) * 4, f.top, f.z + (Math.random() - 0.5) * 4, false, 1.4);   // steam
           if (f.hp <= 0) {
             this.out++; try { localStorage.setItem('carworld:firesOut', String(this.out)); } catch {}
+            this.hooks.event?.('fire');
             this.hooks.flash(`🚒 The fire's out! Great job, firefighter! (${this.out} put out)`, 5);
           }
         }

@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js?v=830becd';
-import { groundHeight } from './layout.js?v=830becd';
-import { pushCircle } from './collide.js?v=830becd';
-import { inArena, dirtAt } from './arenamap.js?v=830becd';
+import { buildModel } from './models.js?v=20261226';
+import { groundHeight } from './layout.js?v=20261226';
+import { pushCircle } from './collide.js?v=20261226';
+import { inArena, dirtAt } from './arenamap.js?v=20261226';
 
 const G = 9.8;
 
@@ -45,13 +45,24 @@ export const SPECS = {
   tractor: { name: 'Tractor', note: 'Slow and steady. Great on the farm roads.', max: 25 * MPH, accel: 3.2, brake: 8, rev: 4, grip: 8, lat: 6, steerMax: 0.65, wheelbase: 2.35, mass: 4500, length: 4.2, width: 2.3, cam: { dist: 8, height: 3.4 }, engine: E(700, 2300, 4, 4, 'diesel'), horn: 'car' },
 };
 
+/** A number 0..1 that depends only on where the point is. */
+const rough = (x, y, z, s) => { const q = Math.sin(Math.round(x * 500) * 0.129 + Math.round(y * 500) * 0.782 + Math.round(z * 500) * 0.377 + s) * 43758.5453; return q - Math.floor(q); };
+/** After a dent: points that shared a smooth edge when new share it again. */
+function soften(g) {
+  const O = g.userData.orig, o = g.userData.origN, N = g.attributes.normal; if (!o) return;
+  if (!g.userData.weld) { const m = new Map(); for (let i = 0; i < O.length; i += 3) { const k = [O[i], O[i + 1], O[i + 2], o[i] * 0.02, o[i + 1] * 0.02, o[i + 2] * 0.02].map((x) => Math.round(x * 400)).join(); const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); } g.userData.weld = [...m.values()].filter((l) => l.length > 1); }
+  const n = N.array; for (const l of g.userData.weld) { let x = 0, y = 0, z = 0; for (const i of l) { x += n[i]; y += n[i + 1]; z += n[i + 2]; } const d = Math.hypot(x, y, z) || 1; for (const i of l) { n[i] = x / d; n[i + 1] = y / d; n[i + 2] = z / d; } } N.needsUpdate = true;
+}
+
 export class Vehicle {
   constructor(type, scene, { x = 0, z = 0, heading = 0, color, num } = {}) {
     this.type = type;
     this.spec = SPECS[type];
     this.parts = buildModel(type, color, num);
     this.group = this.parts.root;
-    scene.add(this.group);
+    // small trim, lamps and bolts don't need to cast a shadow of their own (saves hundreds of draws a frame)
+    this.group.traverse((o) => { if (!o.isMesh || !o.castShadow) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((x, y) => y - x); if (d[0] < 0.62 && d[1] < 0.5 || d[1] < 0.07 || (o.parent !== this.parts.body && d[2] < 0.03)) o.castShadow = false; });
+    scene.add(this.group); this.group.userData.mover = true;
     this.pos = new THREE.Vector3(x, groundHeight(x, z), z);
     this.heading = heading;
     this.vx = 0; this.vz = 0; this.yaw = 0; this.steer = 0;
@@ -76,7 +87,7 @@ export class Vehicle {
     // the semi's trailer: its back axle trails the hitch (on the cab's fifth wheel) at a fixed distance
     if (this.parts.trailer) {
       const T = this.parts.trailer;
-      scene.add(T.group);
+      scene.add(T.group); T.group.userData.mover = true;
       this.trailer = { ...T, x: 0, z: 0, heading, len: T.hitch, offsets: [] };
       for (let k = 0; k < 7; k++) this.trailer.offsets.push(-1.6 + k * 2.15);
     }
@@ -256,7 +267,7 @@ export class Vehicle {
     this.dentT = 0.12;
     const c = Math.cos(this.heading), s = Math.sin(this.heading), dx = wx - this.pos.x, dz = wz - this.pos.z;
     const lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const len = Math.hypot(lx, lz) || 1, ix = -lx / len, iz = -lz / len, R = 1.3;
+    const len = Math.hypot(lx, lz) || 1, ix = -lx / len, iz = -lz / len, R = 1.3, seed = Math.random() * 10;
     this.parts.body.traverse((o) => {
       if (!o.isMesh || o.isSprite || o.rotation.x || o.rotation.y || o.rotation.z || o.scale.x !== 1) return;
       const g = o.geometry, P = g.attributes.position; if (!P) return;
@@ -267,13 +278,14 @@ export class Vehicle {
         const d = Math.hypot(a[i] + ox - lx, a[i + 2] + oz - lz);
         if (d > R) continue;
         const f = (1 - d / R) ** 2 * amount;
-        a[i] += ix * f + (Math.random() - 0.5) * f * 0.4; a[i + 1] -= f * 0.25 * Math.random(); a[i + 2] += iz * f + (Math.random() - 0.5) * f * 0.4;
+        const h1 = rough(O[i], O[i + 1], O[i + 2], seed), h2 = rough(O[i + 2], O[i], O[i + 1], seed);      // (the same for points that touch, so panels don't come apart)
+        a[i] += ix * f + (h1 - 0.5) * f * 0.4; a[i + 1] -= f * 0.25 * h2; a[i + 2] += iz * f + (h2 - 0.5) * f * 0.4;
         // never more than 40 cm in from new
         const ex = a[i] - O[i], ey = a[i + 1] - O[i + 1], ez = a[i + 2] - O[i + 2], e = Math.hypot(ex, ey, ez);
         if (e > 0.4) { a[i] = O[i] + ex / e * 0.4; a[i + 1] = O[i + 1] + ey / e * 0.4; a[i + 2] = O[i + 2] + ez / e * 0.4; }
         moved = true;
       }
-      if (moved) { P.needsUpdate = true; g.computeVertexNormals(); }
+      if (moved) { P.needsUpdate = true; g.computeVertexNormals(); soften(g); }
     });
     this.dented = true;
   }

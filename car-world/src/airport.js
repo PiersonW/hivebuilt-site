@@ -1,9 +1,10 @@
 // Car World Airport (the countryside square north-west of town): a long runway with markings and edge
 // lights, an apron with the planes you can fly (planes.js), a terminal with a big airliner at the gate, a
 // control tower, a hangar and a windsock.
+import { airliner } from './planes.js?v=20261226';
 import * as THREE from 'three';
-import { addBox, addCircle } from './collide.js?v=830becd';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=830becd';
+import { addBox, addCircle } from './collide.js?v=20261226';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=20261226';
 
 export function buildAirport(group, cell) {
   const out = { planes: [], lights: null };
@@ -61,15 +62,7 @@ export function buildAirport(group, cell) {
   addBox(hx0, hz0, hx1, hz1, 12, 'hangar');
   // a big airliner at the gate (just to look at)
   {
-    const g = new THREE.Group(); g.position.set(tx0 + 30, 0, tz1 + 20); g.rotation.y = Math.PI; group.add(g);
-    const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.4, metalness: 0.2 }), blue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 });
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.1, 34, 16), white); f.rotation.x = Math.PI / 2; f.position.y = 4.2; f.castShadow = true; g.add(f);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 10), white); nose.scale.set(1, 1, 1.6); nose.position.set(0, 4.2, 17); g.add(nose);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(34, 0.4, 5), white); w.position.set(0, 3.2, 1); w.castShadow = true; g.add(w);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 4.5), blue); fin.position.set(0, 8.5, -15); g.add(fin);
-    const tp = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 3), white); tp.position.set(0, 4.8, -15.5); g.add(tp);
-    for (const s of [1, -1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.1, 4, 14), new THREE.MeshStandardMaterial({ color: 0xc0c6cc, metalness: 0.6, roughness: 0.3 })); e.rotation.x = Math.PI / 2; e.position.set(s * 7, 2.0, 2.5); g.add(e); }
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.32, 2.12, 30, 16, 1, true, Math.PI * 0.35, Math.PI * 0.3), blue); stripe.rotation.x = Math.PI / 2; stripe.position.y = 4.2; g.add(stripe);
+    const g = airliner(); g.position.set(tx0 + 30, 0, tz1 + 20); g.rotation.y = Math.PI; group.add(g);
     addBox(g.position.x - 2.5, g.position.z - 20, g.position.x + 2.5, g.position.z + 18, 7, 'airliner');
     addBox(g.position.x - 17, g.position.z - 2, g.position.x + 17, g.position.z + 4, 4, 'airliner');
   }

@@ -12,9 +12,10 @@
 // and about one in eight is an EF5. An EF5 is a huge dark wedge (2.6 times as wide), lasts longer, throws
 // even fire trucks and tanks three or four times higher, and the banner says TORNADO EMERGENCY.
 import * as THREE from 'three';
-import { BLOCKS, groundHeight, EDGE } from './layout.js?v=830becd';
-import { addCircle } from './collide.js?v=830becd';
-import { Geo } from './kit.js?v=830becd';
+import { BLOCKS, groundHeight, EDGE } from './layout.js?v=20261226';
+import { addCircle } from './collide.js?v=20261226';
+import { Geo } from './kit.js?v=20261226';
+import { funnel } from './funnel.js?v=20261226';
 
 const SEG = 8 * 60 * 1000;           // a chance of a tornado in every 8 minutes
 const CHANCE = 0.5;
@@ -67,6 +68,7 @@ export class Tornado {
     const c2 = new THREE.Mesh(new THREE.CylinderGeometry(260, 160, 14, 40, 1, false), cloudMat); c2.position.y = 28;
     const c3 = new THREE.Mesh(new THREE.CircleGeometry(70, 32).rotateX(Math.PI / 2), cloudMat); c3.position.y = 0.2;
     this.cloud.add(c1, c2, c3);
+    if (!low) { this.fun = funnel(H); this.g.add(this.fun); this.cloud.visible = false; }      // (the layers above are for slow computers)
     // flying junk: boards, bits of roof, a few boxes
     const nD = low ? 40 : 90;
     this.debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.25, 1.8), new THREE.MeshLambertMaterial({ color: 0xffffff }), nD);
@@ -185,10 +187,11 @@ export class Tornado {
     this.coreMat.map.offset.y += dt * 0.25; this.mistMat.map.offset.y += dt * 0.15;
     for (let k = 0; k < N; k++) {
       const L = this.layers[k], f = k / N;
-      L.visible = 1 - f <= g + 0.02;
+      L.visible = !this.fun && 1 - f <= g + 0.02;
       L.position.x = Math.sin(t * 0.6 + f * 2.2) * f * 14; L.position.z = Math.cos(t * 0.45 + f * 1.7) * f * 10;
       L.children[0].rotation.y = -t * (3 - f * 1.5); L.children[1].rotation.y = -t * (2.1 - f);
     }
+    if (this.fun) this.fun.material.uniforms.uG.value = g;
     const down = S.phase === 'down' || (S.phase === 'warn' && g > 0.95) || (S.phase === 'lift' && g > 0.6);
     // dust at the bottom and flying junk
     if (down) {

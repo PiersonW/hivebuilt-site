@@ -2,9 +2,9 @@
 // you drive through (spinning brushes, bubbles, water) and a paint & body shop (drive onto the spray pad
 // to pick a new colour; it fixes the dents too). main.js runs what happens there.
 import * as THREE from 'three';
-import { CURB, blockAt } from './layout.js?v=830becd';
-import { addBox } from './collide.js?v=830becd';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=830becd';
+import { CURB, blockAt } from './layout.js?v=20261226';
+import { addBox } from './collide.js?v=20261226';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=20261226';
 
 export const CARCARE_BLOCK = [3, 6];
 

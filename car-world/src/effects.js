@@ -13,6 +13,12 @@ function softTex(stops) {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+/** Lumpy smoke or flame: lots of little soft blobs, lit from above. */
+function puffTex(fire) {
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); let s = fire ? 5 : 9; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 90; k++) { const a = R() * 6.28, d = Math.sqrt(R()) * 38, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = (10 + R() * 16) * (1 - d / 70), q = 1 - d / 42, l = Math.round(175 + 80 * (1 - y / N) + R() * 20 - 40), gr = g.createRadialGradient(x, y, 0, x, y, r), C = fire ? `255,${Math.round(90 + 150 * Math.max(0, q))},${Math.round(20 + 120 * Math.max(0, q) ** 2)}` : `${l},${l},${l}`; gr.addColorStop(0, `rgba(${C},${fire ? 0.5 : 0.3})`); gr.addColorStop(1, `rgba(${C},0)`); g.fillStyle = gr; g.fillRect(0, 0, N, N); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function bubbleTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -37,7 +43,7 @@ class Pool {
     q.s.position.set(x, y, z); q.v.set(o.vx || 0, o.vy || 0, o.vz || 0);
     q.life = 0; q.max = o.life || 1; q.size = o.size || 1; q.grow = o.grow ?? 1; q.g = o.g || 0; q.fade = o.opacity ?? 1;
     if (o.color !== undefined) q.s.material.color.set(o.color); else q.s.material.color.setScalar(1);
-    q.s.visible = true;
+    q.s.visible = true; q.s.material.rotation = Math.random() * 6.28; q.spin = (Math.random() - 0.5) * 1.6;
     return q;
   }
   update(dt) {
@@ -48,7 +54,7 @@ class Pool {
       const f = q.life / q.max;
       q.v.y -= q.g * dt;
       q.s.position.addScaledVector(q.v, dt);
-      q.s.scale.setScalar(q.size * (1 + f * q.grow));
+      q.s.material.rotation += q.spin * dt; q.s.scale.setScalar(q.size * (1 + f * q.grow));
       q.s.material.opacity = q.fade * (f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85);
     }
   }
@@ -57,9 +63,9 @@ class Pool {
 export class Effects {
   constructor(scene, { low = false } = {}) {
     const m = low ? 0.5 : 1;
-    this.smokeP = new Pool(scene, Math.round(120 * m), softTex([[0, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']]));
+    this.smokeP = new Pool(scene, Math.round(120 * m), puffTex(false));
     // (not additive: additive flames vanish against a bright sky)
-    this.fireP = new Pool(scene, Math.round(160 * m), softTex([[0, 'rgba(255,245,170,1)'], [0.3, 'rgba(255,150,20,0.95)'], [0.7, 'rgba(230,60,0,0.6)'], [1, 'rgba(200,30,0,0)']]));
+    this.fireP = new Pool(scene, Math.round(160 * m), puffTex(true));
     this.bitP = new Pool(scene, Math.round(60 * m), softTex([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,1)'], [0.55, 'rgba(255,255,255,0)']]));
     this.bubP = new Pool(scene, Math.round(80 * m), bubbleTex());
     this.waterP = new Pool(scene, Math.round(160 * m), softTex([[0, 'rgba(220,235,255,0.95)'], [1, 'rgba(160,200,255,0)']]));

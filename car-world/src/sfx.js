@@ -295,6 +295,19 @@ export class Sfx {
     w.howl.g.gain.setTargetAtTime(roar * 0.22, T, 0.2);
     w.howl.f.frequency.setTargetAtTime(380 + 160 * Math.sin(t * 0.9), T, 0.3);
   }
+  // ---- in the houses
+  /** A few notes one after another. */
+  tune(notes, gap = 0.16, type = 'triangle') { if (!this.live) return; const ctx = this.ctx; notes.forEach((f, i) => { const T = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(type === 'square' ? 0.06 : 0.22, T + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, T + gap * 2.6); o.connect(g); g.connect(this.master); o.start(T); o.stop(T + gap * 2.7); }); }
+  _slide(type, f0, f1, dur, gain, delay = 0) { if (!this.live) return; const ctx = this.ctx, T = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 1800; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(f1, T + dur); g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(gain, T + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, T + dur); o.connect(l); l.connect(g); g.connect(this.master); o.start(T); o.stop(T + dur + 0.02); }
+  boing() { this._slide('sine', 150, 420, 0.22, 0.35); this._slide('triangle', 300, 200, 0.25, 0.08, 0.05); }
+  bark() { for (const d of [0, 0.24]) { this._slide('sawtooth', 520, 210, 0.13, 0.4, d); if (this.live) this._burst(this.white, 'bandpass', 900, 1.5, 0.25, 0.1, d); } }
+  meow() { this._slide('sawtooth', 520, 880, 0.18, 0.16); this._slide('sawtooth', 880, 460, 0.42, 0.16, 0.17); }
+  flush() { if (this.live) { this._burst(this.white, 'bandpass', 700, 0.8, 0.45, 2.2); this._burst(this.brown, 'lowpass', 400, 0.8, 0.5, 2.8, 0.2); } }
+  doorOpen() { if (this.live) { this._slide('sawtooth', 190, 260, 0.35, 0.025, 0.05); this._thump(180, 90, 0.2, 0.1); } }
+  /** Water running (0..1). */
+  tap(k) { if (!this.live) return; if (!this.tapG) { const src = this.ctx.createBufferSource(); src.buffer = this.white; src.loop = true; const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.6; this.tapG = this.ctx.createGain(); this.tapG.gain.value = 0; src.connect(f); f.connect(this.tapG); this.tapG.connect(this.master); src.start(); } this.tapG.gain.setTargetAtTime(k * 0.1, this.ctx.currentTime, 0.08); }
+  /** The remote-control car's little motor (speed 0..1, -1 = off). */
+  rcMotor(k) { if (!this.live) return; if (!this.rcM) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.2; const g = this.ctx.createGain(); g.gain.value = 0; o.connect(f); f.connect(g); g.connect(this.master); o.start(); this.rcM = { o, g }; } const T = this.ctx.currentTime; this.rcM.o.frequency.setTargetAtTime(150 + Math.max(0, k) * 620, T, 0.05); this.rcM.g.gain.setTargetAtTime(k < 0 ? 0 : 0.03 + k * 0.05, T, 0.06); }
   /** A start-light beep (race lights, the drag strip's tree). */
   beep(f = 660, dur = 0.22) {
     if (!this.live) return;

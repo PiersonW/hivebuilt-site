@@ -3,12 +3,12 @@
 // farmhouse, hay bales, a tractor), a patch of forest or a pond. North of town on the main road there's
 // a truck stop with semis and a heliport.
 import * as THREE from 'three';
-import { FIELDS } from './layout.js?v=830becd';
-import { addBox, addCircle } from './collide.js?v=830becd';
-import { buildSpeedway } from './speedway.js?v=830becd';
-import { buildArena } from './arena.js?v=830becd';
-import { buildAirport } from './airport.js?v=830becd';
-import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js?v=830becd';
+import { FIELDS } from './layout.js?v=20261226';
+import { addBox, addCircle } from './collide.js?v=20261226';
+import { buildSpeedway } from './speedway.js?v=20261226';
+import { buildArena } from './arena.js?v=20261226';
+import { buildAirport } from './airport.js?v=20261226';
+import { Geo, rowsTex, noiseTex, canvasTex, signMesh, helipad, props } from './kit.js?v=20261226';
 
 export function buildCountry(group, R, { low }) {
   const crops = [
@@ -84,7 +84,7 @@ export function buildCountry(group, R, { low }) {
       if (k === pondAt) {
         cropGeo[4].flat(x0, z0, x1, z1, 0.02, 8);
         const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.min(x1 - x0, z1 - z0) * 0.3;
-        const pond = new THREE.Mesh(new THREE.CircleGeometry(r, 36), new THREE.MeshStandardMaterial({ color: 0x3f86b8, roughness: 0.08, metalness: 0.3 }));
+        const pond = new THREE.Mesh(new THREE.CircleGeometry(r, 72), Object.assign(new THREE.MeshStandardMaterial({ color: 0x3f86b8, roughness: 0.08 }), { userData: { surf: 'water' } }));
         pond.rotation.x = -Math.PI / 2; pond.position.set(cx, 0.04, cz); pond.receiveShadow = true; group.add(pond);
         for (let t = 0; t < 14; t++) { const ang = R() * Math.PI * 2, rr = r + 4 + R() * 10; props.trees.push([cx + Math.cos(ang) * rr, cz + Math.sin(ang) * rr, 0.9 + R() * 0.6]); }
         continue;
@@ -102,8 +102,8 @@ export function buildCountry(group, R, { low }) {
 
   crops.forEach((t, k) => { if (!cropGeo[k].empty) group.add(cropGeo[k].mesh(new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), { cast: false })); });
   group.add(tracks.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#9b7f5a', 0.3, 64, 57), roughness: 1 }), { cast: false }));
-  group.add(red.mesh(new THREE.MeshStandardMaterial({ color: 0xa8322a, roughness: 0.85 })));
-  group.add(white.mesh(new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.8 })));
+  group.add(red.mesh(as(new THREE.MeshStandardMaterial({ color: 0xa8322a, roughness: 0.85 }), 'boards')));
+  group.add(white.mesh(as(new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.8 }), 'siding')));
   group.add(dark.mesh(new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.9 })));
   group.add(wood.mesh(new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.95 })));
   if (bales.length) {
@@ -125,10 +125,11 @@ function gableZ(roof, ends, x0, z0, x1, z1, yE, rise, o = 0.6) {
   ends.tri([x0, yE, z1], [x1, yE, z1], [xc, yR, z1], [0, 0, 1]);
 }
 
+const as = (m, surf) => { m.userData.surf = surf; return m; };
 function farmstead(group, R, x0, z0, x1, z1, red, white, dark, wood, bales, info) {
   // gravel yard
   const yard = new Geo(); yard.flat(x0, z0, x1, z1, 0.03, 6);
-  group.add(yard.mesh(new THREE.MeshStandardMaterial({ map: noiseTex('#a99d86', 0.25, 64, 61), roughness: 1 }), { cast: false }));
+  group.add(yard.mesh(as(new THREE.MeshStandardMaterial({ color: 0xa8926f, roughness: 1 }), 'dirt'), { cast: false }));
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   // red barn with white trim and big doors
   const bx0 = cx - 8, bx1 = cx + 8, bz0 = z0 + 12, bz1 = z0 + 36;
@@ -141,18 +142,28 @@ function farmstead(group, R, x0, z0, x1, z1, red, white, dark, wood, bales, info
   addBox(bx0, bz0, bx1, bz1, 13, 'barn');
   // silo
   const sx = bx1 + 5, sz = bz0 + 6;
-  const silo = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 16, 20), new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.5, metalness: 0.5 }));
+  const silo = new THREE.Mesh(new THREE.LatheGeometry(Array.from({ length: 193 }, (_, i) => new THREE.Vector2(3 + (i % 24 < 2 ? 0.07 : 0.018 * Math.sin(i * Math.PI / 2)), -8 + i / 12)), 48), new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.5, metalness: 0.5 }));
   silo.position.set(sx, 8, sz); silo.castShadow = silo.receiveShadow = true; group.add(silo);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.4, metalness: 0.6 }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.4, metalness: 0.6 }));
   dome.position.set(sx, 16, sz); dome.castShadow = true; group.add(dome);
   addCircle(sx, sz, 3, 19);
   // white farmhouse
   const hx0 = x0 + 10, hx1 = x0 + 22, hz0 = z1 - 30, hz1 = z1 - 18;
   white.box(hx0, 0, hz0, hx1, 6, hz1, 4);
   gableZ(dark, white, hx0, hz0, hx1, hz1, 6, 3.5);
-  dark.quad([hx1 + 0.03, 0, (hz0 + hz1) / 2 + 0.6], [hx1 + 0.03, 0, (hz0 + hz1) / 2 - 0.6], [hx1 + 0.03, 2.1, (hz0 + hz1) / 2 - 0.6], [hx1 + 0.03, 2.1, (hz0 + hz1) / 2 + 0.6], [1, 0, 0], 1, 1);
-  for (const dz of [-3.5, 3.5]) dark.quad([hx1 + 0.03, 3.4, (hz0 + hz1) / 2 + dz + 0.7], [hx1 + 0.03, 3.4, (hz0 + hz1) / 2 + dz - 0.7], [hx1 + 0.03, 4.8, (hz0 + hz1) / 2 + dz - 0.7], [hx1 + 0.03, 4.8, (hz0 + hz1) / 2 + dz + 0.7], [1, 0, 0], 1, 1);
   addBox(hx0, hz0, hx1, hz1, 9.5, 'farmhouse');
+  // trim, windows, a porch and a chimney (its own list: nothing here uses the map's random numbers)
+  { const B = [], G = { p: [], n: [], u: [], i: [] }, bx = (x, y, z, w, h, d, c = 0xf4f2ec) => B.push([x, y, z, w, h, d, c]), hz = (hz0 + hz1) / 2, hx = (hx0 + hx1) / 2; let id = 0;
+    const win = (x, y, z, nx, nz, w = 1.1, h = 1.5) => { const tx = nz, tz = -nx, k = G.p.length / 3; id++; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { G.p.push(x + tx * s * w / 2 + nx * 0.05, y + t * h / 2, z + tz * s * w / 2 + nz * 0.05); G.n.push(nx, 0, nz); G.u.push(id + (s > 0 ? 0.999 : 0), t > 0 ? 0.999 : 0); } G.i.push(k, k + 1, k + 2, k, k + 2, k + 3); const bar = (s, t, a, b, o = 0.07, d = 0.1) => bx(x + tx * s + nx * o, y + t, z + tz * s + nz * o, nz ? a : d, b, nz ? d : a); bar(0, h / 2 + 0.07, w + 0.3, 0.14); bar(0, -h / 2 - 0.06, w + 0.36, 0.1, 0.1, 0.18); for (const s of [1, -1]) bar(s * (w / 2 + 0.06), 0, 0.12, h); bar(0, 0, w, 0.05, 0.06, 0.04); bar(0, 0, 0.035, h, 0.06, 0.03); };
+    for (const y of [1.65, 4.3]) { for (const s of [-3.7, 3.7]) { win(hx1, y, hz + s, 1, 0); win(hx0, y, hz + s, -1, 0); win(hx + s, y, hz1, 0, 1); win(hx + s, y, hz0, 0, -1); } } win(hx1, 4.3, hz, 1, 0); win(hx, 7.4, hz1, 0, 1, 0.9, 1.1); win(hx, 7.4, hz0, 0, -1, 0.9, 1.1);
+    for (const x of [hx0, hx1]) for (const z of [hz0, hz1]) bx(x, 3, z, 0.24, 6, 0.24); bx(hx, 0.2, hz, 12.1, 0.4, 12.1, 0x77736b); for (const x of [hx0 - 0.55, hx1 + 0.55]) bx(x, 5.95, hz, 0.12, 0.2, 13.2);
+    bx(hx1 + 0.05, 1.45, hz, 0.1, 2.1, 1.0, 0x2f4a3b); for (const s of [1, -1]) bx(hx1 + 0.08, 1.45, hz + s * 0.58, 0.14, 2.2, 0.14); bx(hx1 + 0.08, 2.6, hz, 0.14, 0.16, 1.4); bx(hx1 + 0.13, 1.4, hz + 0.38, 0.06, 0.06, 0.06, 0xc9a24a);
+    bx(hx1 + 1.2, 0.3, hz, 2.4, 0.12, 10.6, 0x8d8478); for (let k = 0; k < 2; k++) bx(hx1 + 2.55 + k * 0.3, 0.2 - k * 0.12, hz, 0.34, 0.1, 1.8, 0x8d8478); for (const s of [-5, -1.7, 1.7, 5]) bx(hx1 + 2.2, 1.65, hz + s, 0.14, 2.6, 0.14); bx(hx1 + 1.25, 3.05, hz, 2.7, 0.14, 11, 0x4a4440); bx(hx1 + 2.2, 2.92, hz, 0.16, 0.2, 10.4); for (const s of [1, -1]) { bx(hx1 + 2.2, 1.2, hz + s * 3.35, 0.07, 0.07, 3.2); for (let k = 0; k < 14; k++) bx(hx1 + 2.2, 0.8, hz + s * (1.9 + k * 0.225), 0.035, 0.8, 0.035); } bx(hx - 3, 8.7, hz + 2.5, 1, 3, 1, 0x7a3b2e); bx(hx - 3, 10.25, hz + 2.5, 1.2, 0.15, 1.2, 0x8f8a82);
+    for (const x of [bx0, bx1]) for (const z of [bz0, bz1]) bx(x, 4, z, 0.35, 8, 0.35); bx(cx, 9.6, bz1 + 0.1, 2.6, 2.8, 0.12); bx(cx, 9.6, bz1 + 0.14, 2.2, 2.4, 0.12, 0x8a261f); bx(cx, 9.6, bz1 + 0.21, 0.16, 2.4, 0.06); bx(cx, 11.9, bz1 + 0.9, 0.3, 0.3, 1.9, 0x5b4632); for (const s of [-2.05, 2.05]) bx(cx + s, 2.75, bz1 + 0.13, 3.3, 0.22, 0.08); bx(cx, 5.75, bz1 + 0.2, 9, 0.16, 0.16, 0x33302d);
+    for (let k = 0; k < 4; k++) win(bx1, 4.2, bz0 + 4 + k * 5.3, 1, 0, 1.2, 1.2), win(bx0, 4.2, bz0 + 4 + k * 5.3, -1, 0, 1.2, 1.2);
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), B.length + 4), m4 = new THREE.Matrix4(), c = new THREE.Color(); B.forEach(([x, y, z, w, h, d, k], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(k)); });
+    [-2.05, 2.05].forEach((s, a) => [1, -1].forEach((e, b) => { m4.makeRotationZ(e * 0.64).scale(new THREE.Vector3(0.2, 3.0, 0.07)); m4.setPosition(cx + s, 1.5, bz1 + 0.13); im.setMatrixAt(B.length + a * 2 + b, m4); im.setColorAt(B.length + a * 2 + b, c.set(0xf4f2ec)); })); im.castShadow = im.receiveShadow = true; group.add(im);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(G.u, 2)); g.setIndex(G.i); group.add(new THREE.Mesh(g, as(new THREE.MeshStandardMaterial({ color: 0x0c1012, roughness: 0.05 }), 'window'))); }
   // hay bales
   for (let k = 0; k < 8; k++) bales.push([x1 - 14 + (k % 4) * 1.7, z0 + 14 + Math.floor(k / 4) * 1.6, 0]);
   // a rail fence round the yard with a gap on the side facing the road

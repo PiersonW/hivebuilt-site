@@ -8,8 +8,8 @@
 //   - With friends (party.js runs the rules): the host can start a Derby (everyone in a derby car) or
 //     Stunts (everyone in a monster truck, 2 minutes, most points wins).
 import * as THREE from 'three';
-import { Vehicle, impacts } from './vehicles.js?v=830becd';
-import { A, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=830becd';
+import { Vehicle, impacts } from './vehicles.js?v=20261226';
+import { A, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=20261226';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DERBY_TIME = 150;
@@ -52,7 +52,7 @@ export class ArenaGames {
       j.crushed = true; j.h = CRUSHED_H; j.t = 0;
       const e = this.arena.junk.find((x) => x.j === j); if (e) { e.mesh.scale.y = 0.37; e.mesh.rotation.z = (Math.random() - 0.5) * 0.08; }
       this.hooks.crunch(v === mine ? 9 : 4);
-      if (v === mine) { this.score += 100; this.hooks.flash('💥 CRUSHED IT! +100', 1.6); }
+      if (v === mine) { this.score += 100; this.hooks.event?.('mcrush'); this.hooks.flash('💥 CRUSHED IT! +100', 1.6); }
     }
   }
   _junkBack(dt, all) {
@@ -76,6 +76,7 @@ export class ArenaGames {
     const flips = v.lastFlips || 0, spins = v.lastSpins || 0;
     const pts = Math.round(t * 120 + h * 25) + Math.abs(flips) * 300 + spins * 150;
     this.score += pts;
+    this.hooks.event?.('air'); if (flips) this.hooks.event?.('flip');
     const ft = Math.round(h * 3.28084);
     const best = t > this.bestAir; if (best) this.bestAir = t;
     const n = (k, one, many) => (k === 1 ? one : k === 2 ? 'DOUBLE ' + one : k === 3 ? 'TRIPLE ' + one : `${k}× ${many}`);
@@ -186,6 +187,7 @@ export class ArenaGames {
       alive.sort((p, q) => q.hp - p.hp);
       const w = alive[0];
       d.over = { winner: w === d.v ? 'You' : w?.ai?.name || '—' };
+      if (w === d.v) this.hooks.event?.('derby_win');
       this.hooks.flash(w === d.v ? '🏆 YOU WIN THE DERBY!' : `💥 ${d.over.winner} wins the derby`, 5);
     }
   }

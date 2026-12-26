@@ -46,10 +46,10 @@ const tmp = [];
  * Push a circle (centre x, z, radius r, standing at height y) out of everything taller than y + step.
  * Returns [dx, dz].
  */
-export function pushCircle(x, z, r, y = 0, step = 0.35) {
+export function pushCircle(x, z, r, y = 0, step = 0.35, skip = null) {
   let px = 0, pz = 0;
   for (const o of near(x, z, r, tmp)) {
-    if (o.top <= y + step) continue;      // you're above it (on a roof) or it's too low to matter
+    if (o === skip || o.top <= y + step) continue;      // you're above it (on a roof) or it's too low to matter
     if (o.box) {
       if (x + r < o.x0 || x - r > o.x1 || z + r < o.z0 || z - r > o.z1) continue;
       const qx = Math.max(o.x0, Math.min(o.x1, x)), qz = Math.max(o.z0, Math.min(o.z1, z));
@@ -68,10 +68,10 @@ export function pushCircle(x, z, r, y = 0, step = 0.35) {
 }
 
 /** The highest roof (or the ground, `ground`) under (x, z) that is at or below height y + step. */
-export function floorUnder(x, z, y, ground, step = 0.6) {
+export function floorUnder(x, z, y, ground, step = 0.6, skip = null) {
   let f = ground;
   for (const o of near(x, z, 0.5, tmp)) {
-    if (!o.box || o.top > y + step || o.top <= f) continue;
+    if (o === skip || !o.box || o.top > y + step || o.top <= f) continue;
     if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1) f = o.top;
   }
   return f;

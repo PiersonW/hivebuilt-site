@@ -6,8 +6,9 @@
 //
 // Testing: ?hour=21 starts the clock at 9 PM.
 import * as THREE from 'three';
-import { props } from './kit.js?v=830becd';
-import { CURB, groundHeight } from './layout.js?v=830becd';
+import { props } from './kit.js?v=20261226';
+import { CURB, groundHeight } from './layout.js?v=20261226';
+import { uNight } from './surfaces.js?v=20261226';
 
 const CYCLE = 24 * 60;
 const RISE = [5.5, 6.5], SET = [20.5, 21.5];
@@ -16,7 +17,6 @@ const C = (h) => new THREE.Color(h);
 const FOG = { day: C(0xb4c8de), dusk: C(0xd8a083), night: C(0x0d1630) };
 const SUN = { day: C(0xfff0dc), dusk: C(0xff9a5c), night: C(0xa9c2ff) };
 const HEMI = { day: C(0xdfeaff), night: C(0x4a5f99) };
-const NIGHT_SKY = C(0x081026);
 const GREY = { day: C(0x9aa3ad), night: C(0x161c28) };
 
 function glowTex(inner, outer) {
@@ -28,8 +28,8 @@ function glowTex(inner, outer) {
 }
 
 export class DayNight {
-  constructor(scene, renderer, { sun, hemi, sunDir, low = false }) {
-    this.scene = scene; this.renderer = renderer; this.sun = sun; this.hemi = hemi; this.low = low;
+  constructor(scene, renderer, { sun, hemi, sunDir, low = false, sky }) {
+    this.scene = scene; this.renderer = renderer; this.sun = sun; this.hemi = hemi; this.low = low; this.dome = sky.u;
     this.sunDir = sunDir.clone().normalize();
     const hq = new URLSearchParams(location.search).get('hour');
     const start = hq !== null && !isNaN(+hq) ? +hq : 8;
@@ -38,8 +38,6 @@ export class DayNight {
     this.grey = 0; this.wet = 0;          // set by the weather (weather.js)
     this.sky = new THREE.Group(); scene.add(this.sky);
     this._stars(); this._moon(); this._lamps();
-    this.windows = [];
-    scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && o.material.map.userData.glow) this._window(o.material); });
     // your headlights: one spotlight that follows whatever you're driving
     this.beam = new THREE.SpotLight(0xfff2d0, 0, 70, 0.55, 0.5, 1.2);
     this.beam.castShadow = false; scene.add(this.beam, this.beam.target);
@@ -110,14 +108,6 @@ export class DayNight {
     this.scene.add(this.halos);
   }
 
-  _window(mat) {
-    if (mat.userData.lit) return;
-    mat.userData.lit = true;
-    mat.emissiveMap = mat.map.userData.glow; mat.emissive = new THREE.Color(0xffcf8a); mat.emissiveIntensity = 0;
-    mat.needsUpdate = true;
-    this.windows.push(mat);
-  }
-
   _phase() {
     const h = this.hour();
     this.L = smooth(RISE[0], RISE[1], h) * (1 - smooth(SET[0], SET[1], h));
@@ -147,18 +137,13 @@ export class DayNight {
     const up = this.L, dusk = this.dusk, S = this.scene, sc = new THREE.Color(), grey = this.grey;
     this.sun.intensity = 3.4 * up * (1 - 0.6 * grey) + 0.55 * n;
     this.sun.color.copy(sc.copy(SUN.day).lerp(SUN.dusk, dusk * 0.8)).lerp(SUN.night, n);
-    this.hemi.intensity = 0.45 * up * (1 - 0.3 * grey) + 0.3 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
+    this.hemi.intensity = 0.62 * up * (1 - 0.3 * grey) + 1.5 * n; this.hemi.color.copy(HEMI.day).lerp(HEMI.night, n);
     S.environmentIntensity = (0.06 + 0.94 * up) * (1 - 0.45 * grey);
-    const photo = S.userData.skyPhoto;
-    if (photo) {
-      if (grey > 0.5) { this.greySky = this.greySky || new THREE.Color(); this.greySky.copy(GREY.day).lerp(GREY.night, n); S.background = this.greySky; }
-      else if (up < 0.04) { if (S.background !== NIGHT_SKY) S.background = NIGHT_SKY; }
-      else { if (S.background !== photo) S.background = photo; S.backgroundIntensity = 0.9 * Math.max(0.05, up) * (1 - 0.25 * dusk); }
-    }
+    const U = this.dome; U.day.value = up; U.dusk.value = dusk; U.grey.value = grey; U.greyC.value.copy(GREY.day).lerp(GREY.night, n);
     if (S.fog) {
       S.fog.color.copy(sc.copy(FOG.day).lerp(FOG.dusk, dusk * 0.7)).lerp(FOG.night, n);
       S.fog.color.lerp(sc.copy(GREY.day).lerp(GREY.night, n), grey);
-      S.fog.density = 0.00038 + 0.0012 * grey;
+      S.fog.density = 0.00023 + 0.00135 * grey;
     }
     this.exposure = 0.72 + 0.28 * n;        // (main.js sets it each frame, plus any lightning)
     const so = Math.max(0, (n - 0.3) / 0.7) * (1 - Math.min(1, grey * 1.6));
@@ -168,6 +153,6 @@ export class DayNight {
     this.haloMat.opacity = lamps; this.halos.visible = lamps > 0.03;
     this.pool.material.opacity = lamps * 0.55; this.pool.visible = lamps > 0.03;
     if (this.lampHead) this.lampHead.emissiveIntensity = 0.3 + lamps * 4;
-    for (const m of this.windows) m.emissiveIntensity = lamps * 0.9;
+    uNight.value = lamps;
   }
 }

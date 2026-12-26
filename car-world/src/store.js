@@ -5,9 +5,9 @@
 // Lower it onto the floor (or a shelf) and it stays there. Bring pallets to SHIPPING to deliver them; they
 // come back to their shelves after a while.
 import * as THREE from 'three';
-import { CURB, blockAt } from './layout.js?v=830becd';
-import { addBox } from './collide.js?v=830becd';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=830becd';
+import { CURB, blockAt } from './layout.js?v=20261226';
+import { addBox } from './collide.js?v=20261226';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=20261226';
 
 export const STORE_BLOCK = [9, 6];
 const SHELF = 2.3;            // height of the shelf level
@@ -132,6 +132,7 @@ export class Store {
     const S = this.ship;
     if (p.y === 0 && p.x > S.x0 && p.x < S.x1 && p.z > S.z0 && p.z < S.z1 && !p.shipped) {
       p.shipped = true; p.backT = 0; this.delivered++;
+      this.hooks.event?.('pallet');
       this.hooks.flash(`📦 Delivered! ${this.delivered} pallet${this.delivered === 1 ? '' : 's'} shipped`, 2.5);
     } else this.hooks.flash('📦 Set it down', 1);
   }

@@ -6,13 +6,13 @@
 // own; wrecking one moves just those (and remembers where they were). Trees and lamps are instanced
 // (kit.js): each one is tipped over by its instance matrix.
 import * as THREE from 'three';
-import { props } from './kit.js?v=830becd';
+import { props } from './kit.js?v=20261226';
 
 const CELL = 40;
 
 export class Damage {
-  constructor(scene, houses, houseMeshes) {
-    this.houses = houses || []; this.meshes = houseMeshes || {};
+  constructor(scene, houses) {
+    this.houses = houses || [];
     this.trees = props.treeInfo || { items: [] }; this.lamps = props.lampInfo || { items: [] };
     this.grid = new Map();
     const put = (o, kind) => { const k = Math.floor(o.x / CELL) * 100003 + Math.floor(o.z / CELL); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push([kind, o]); };
@@ -55,7 +55,7 @@ export class Damage {
 
   /** Move a house's vertices in one merged mesh (saving where they were the first time). */
   _move(o, key, f) {
-    const mesh = this.meshes[key], range = o[key];
+    const mesh = o.mesh[key], range = o[key];
     if (!mesh || !range || range[1] <= range[0]) return;
     const pos = mesh.geometry.attributes.position, A = pos.array;
     o.saved = o.saved || {};
@@ -72,7 +72,7 @@ export class Damage {
       // walls down into a messy heap
       const b = o.base;
       this._move(o, 'w', (A, i) => { A[i] += (Math.random() - 0.5) * 2.2; A[i + 2] += (Math.random() - 0.5) * 2.2; A[i + 1] = b + (A[i + 1] - b) * 0.2 + Math.random() * 1.2; });
-      this._move(o, 't', gone); this._move(o, 'gd', gone);
+      this._move(o, 't', gone); this._move(o, 'g', gone);
       this._heap(o);
       o.tops = o.tops || o.boxes.map((bx) => bx.top);
       for (const bx of o.boxes) bx.top = b + 0.3;          // (low enough to drive over)
@@ -119,7 +119,7 @@ export class Damage {
     for (const [kind, o] of this.broken) {
       if (kind === 'house') {
         for (const key of Object.keys(o.saved || {})) {
-          const pos = this.meshes[key].geometry.attributes.position; pos.array.set(o.saved[key], o[key][0] * 3); dirty.add(pos);
+          const pos = o.mesh[key].geometry.attributes.position; pos.array.set(o.saved[key], o[key][0] * 3); dirty.add(pos);
         }
         if (o.tops) o.boxes.forEach((bx, k) => { bx.top = o.tops[k]; });
         o.saved = null; o.tops = null; o.hurt = 0;

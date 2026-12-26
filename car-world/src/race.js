@@ -11,9 +11,9 @@
 //
 // Computer drivers use the normal vehicle physics: they steer toward a point ahead on the track and
 // keep to a speed worked out from how sharp each corner is. They ease off if they get far ahead of you.
-import { Vehicle } from './vehicles.js?v=830becd';
-import { Person } from './person.js?v=830becd';
-import { CIRCUIT, LAP_LEN, STEP, LAPS, GRID, DRAG, PADS, PADDOCK, SPEEDWAY, TRACK_W, project, sFrom, at } from './track.js?v=830becd';
+import { Vehicle } from './vehicles.js?v=20261226';
+import { Person } from './person.js?v=20261226';
+import { CIRCUIT, LAP_LEN, STEP, LAPS, GRID, DRAG, PADS, PADDOCK, SPEEDWAY, TRACK_W, project, sFrom, at } from './track.js?v=20261226';
 
 const N = CIRCUIT.length;
 const MPH = 0.44704;
@@ -202,6 +202,7 @@ export class Racing {
     const r = this.run;
     r.fin = r.clock;
     r.place = this._place();
+    this.hooks.event?.('race_finish'); if (r.place === 1) this.hooks.event?.('race_win');
     this.hooks.flash(r.place === 1 ? '🏆 You won!' : `You finished ${ord(r.place)}!`, 5);
     this.onFinish?.(r.fin, r.place);
   }
@@ -300,6 +301,7 @@ export class Racing {
           else if (opp.red && !me.red) line = '🏆 You win! The computer red-lit.';
         }
         r.result = { line };
+        if (line.startsWith('🏆')) this.hooks.event?.('drag_win');
         if (line) this.hooks.flash(line, 4);
         this._board(['DRAG RACE', `YOU  ${me.et.toFixed(2)}s ${Math.round(me.mph)}mph${me.red ? ' RED' : ''}`, opp && opp.fin != null ? `${opp.ai ? 'CPU' : 'OPP'}  ${opp.et.toFixed(2)}s ${Math.round(opp.mph)}mph${opp.red ? ' RED' : ''}` : '', `RT ${me.rt.toFixed(3)}`]);
       }
@@ -336,6 +338,7 @@ export class Racing {
     if (lapNow > tt.lap) {
       if (tt.start != null) {
         const lt = tt.t - tt.start, was = this.best[v.type], b = this._saveBest(v, lt);
+        this.hooks.event?.('lap');
         this.hooks.flash(b === 'new' ? `⏱ New best lap! ${fmt(lt)} (was ${fmt(was)})` : b === 'first' ? `⏱ Lap ${fmt(lt)}` : `⏱ Lap ${fmt(lt)} · best ${fmt(this.best[v.type])}`, 3);
       }
       tt.start = tt.t;

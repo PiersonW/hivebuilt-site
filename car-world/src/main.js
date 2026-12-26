@@ -1,50 +1,55 @@
 // Car World: drive around the city, the suburbs and the countryside, hop out and take a different
 // vehicle, fly a helicopter and jump out in a wingsuit.
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { buildCity } from './city.js?v=830becd';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=830becd';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=830becd';
-import { Helicopter } from './heli.js?v=830becd';
-import { Person } from './person.js?v=830becd';
-import { Input } from './input.js?v=830becd';
-import { Sfx } from './sfx.js?v=830becd';
-import { Minimap } from './minimap.js?v=830becd';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=830becd';
-import { Party } from './party.js?v=830becd';
-import { DayNight } from './daynight.js?v=830becd';
-import { Weather } from './weather.js?v=830becd';
-import { Tornado } from './tornado.js?v=830becd';
-import { Bunkers } from './bunkers.js?v=830becd';
-import { Damage } from './damage.js?v=830becd';
-import { Effects } from './effects.js?v=830becd';
-import { spinBrushes } from './carcare.js?v=830becd';
-import { Traffic } from './traffic.js?v=830becd';
-import { Chase } from './chase.js?v=830becd';
-import { Fires } from './fires.js?v=830becd';
-import { Radio } from './radio.js?v=830becd';
-import { Digging } from './dig.js?v=830becd';
-import { Store } from './store.js?v=830becd';
-import { Junkyard } from './junkyard.js?v=830becd';
-import { Plane } from './planes.js?v=830becd';
-import { Military } from './military.js?v=830becd';
-import { onRoad } from './layout.js?v=830becd';
-import { Racing } from './race.js?v=830becd';
-import { GRID, DRAG, PADS, START } from './track.js?v=830becd';
-import { ArenaGames } from './stunts.js?v=830becd';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=830becd';
+import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=20261226';       // (first: it changes how every material does haze)
+import { Gfx } from './gfx.js?v=20261226';
+import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=20261226';
+import { buildCity } from './city.js?v=20261226';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=20261226';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=20261226';
+import { Helicopter } from './heli.js?v=20261226';
+import { Person } from './person.js?v=20261226';
+import { Input } from './input.js?v=20261226';
+import { Sfx } from './sfx.js?v=20261226';
+import { Minimap } from './minimap.js?v=20261226';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=20261226';
+import { Party } from './party.js?v=20261226';
+import { DayNight } from './daynight.js?v=20261226';
+import { Weather } from './weather.js?v=20261226';
+import { Tornado } from './tornado.js?v=20261226';
+import { Bunkers } from './bunkers.js?v=20261226';
+import { Homes } from './homes.js?v=20261226';
+import { Grass } from './grass.js?v=20261226';
+import { Damage } from './damage.js?v=20261226';
+import { Effects } from './effects.js?v=20261226';
+import { spinBrushes } from './carcare.js?v=20261226';
+import { Traffic } from './traffic.js?v=20261226';
+import { Chase } from './chase.js?v=20261226';
+import { Fires } from './fires.js?v=20261226';
+import { Radio } from './radio.js?v=20261226';
+import { Digging } from './dig.js?v=20261226';
+import { Store } from './store.js?v=20261226';
+import { Junkyard } from './junkyard.js?v=20261226';
+import { Plane } from './planes.js?v=20261226';
+import { Military } from './military.js?v=20261226';
+import { onRoad } from './layout.js?v=20261226';
+import { Racing } from './race.js?v=20261226';
+import { GRID, DRAG, PADS, START } from './track.js?v=20261226';
+import { ArenaGames } from './stunts.js?v=20261226';
+class Daily { event() {} update() {} render() {} remind() {} paints() { return []; } get doneCount() { return 0; } }
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=20261226';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
-const gfx = new URLSearchParams(location.search).get('gfx');
-const LOW = gfx ? gfx === 'low' : IS_XBOX || IS_TOUCH;
+const gfxQ = new URLSearchParams(location.search).get('gfx');
+const LOW = gfxQ ? gfxQ === 'low' : IS_XBOX || IS_TOUCH;
 const MPH = 0.44704;
 
 // ---------- renderer, sky, light
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW });
-renderer.setPixelRatio(LOW ? 1 : Math.min(2, devicePixelRatio));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);      // (gfx.js picks the sharpness)
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -54,49 +59,68 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTime
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 9000);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const gfx = new Gfx(renderer, scene, camera, { low: LOW });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); gfx.resize(); });
 
-const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 38), THREE.MathUtils.degToRad(215));
-{
-  const sky = new Sky(); sky.scale.setScalar(8000);
-  const u = sky.material.uniforms;
-  u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
-  u.sunPosition.value.copy(SUN_DIR);
-  scene.add(sky);
-  // the Snow Game's sky photo, turned so its sun lines up with our sunlight
-  new RGBELoader().load('assets/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr', (hdr) => {
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    const rot = 0.595 - Math.atan2(SUN_DIR.z, SUN_DIR.x);
-    const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
-    scene.environmentIntensity = 1.0;
-    scene.background = hdr; scene.backgroundIntensity = 0.9; scene.userData.skyPhoto = hdr;
-    scene.backgroundRotation.set(0, rot, 0); scene.environmentRotation.set(0, rot, 0);
-    sky.visible = false;
-  });
+const sky = makeSkyDome(scene);
+scene.backgroundIntensity = 0.9;
+scene.fog = new THREE.FogExp2(0xb4c8de, 0.00026);
+// what shiny things reflect: the sky, over a dim ground with a town on the horizon
+function reflections() {
+  const e = new THREE.Scene(), rt = new THREE.PMREMGenerator(renderer);
+  const dome = new THREE.Mesh(sky.dome.geometry, sky.dome.material); dome.renderOrder = 5; dome.frustumCulled = false; e.add(dome);
+  const g = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 0.1, 40), new THREE.MeshBasicMaterial({ color: 0x3a3d33, fog: false })); g.position.y = -3; e.add(g);
+  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2, h = 3 + 9 * Math.abs(Math.sin(i * 5.3) * Math.cos(i * 1.7)), b = new THREE.Mesh(new THREE.BoxGeometry(7, h, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.16, 0.16).multiplyScalar(0.6 + 0.8 * Math.abs(Math.sin(i * 2.1))), fog: false })); b.position.set(Math.cos(a) * 55, h / 2 - 3, Math.sin(a) * 55); b.rotation.y = -a; e.add(b); }
+  const old = scene.environment, t = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  scene.environment = rt.fromScene(e, 0, 0.1, 200).texture; renderer.toneMapping = t; rt.dispose(); if (old) old.dispose();
 }
-scene.fog = new THREE.FogExp2(0xb4c8de, 0.00038);
+reflections();
+// the Snow Game's sky photo (atmos.js turns it so its sun lines up with our sunlight)
+new RGBELoader().load('assets/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr', (hdr) => {
+  hdr.wrapS = THREE.RepeatWrapping; hdr.minFilter = hdr.magFilter = THREE.LinearFilter; hdr.generateMipmaps = false; hdr.needsUpdate = true;
+  sky.u.photo.value = hdr; sky.u.hasPhoto.value = 1;
+  const { day, dusk, grey } = sky.u, was = [day.value, dusk.value, grey.value]; day.value = 1; dusk.value = grey.value = 0;
+  reflections(); [day.value, dusk.value, grey.value] = was;
+});
 const hemi = new THREE.HemisphereLight(0xdfeaff, 0x6a6458, 0.45);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0dc, 3.4);
 sun.castShadow = !LOW;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 700 });
-sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
+sun.shadow.mapSize.set(4096, 4096);
+const SHADOW = 80;       // metres each way: sharp shadows; past that, the baked ones (surfaces.js)
+Object.assign(sun.shadow.camera, { left: -SHADOW, right: SHADOW, top: SHADOW, bottom: -SHADOW, near: 1, far: 900 });
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.03;
+if (LOW) uFarC.value.set(0, 0, -2, -1); else uFarC.value.set(0, 0, SHADOW * 0.78, SHADOW * 0.98);
 scene.add(sun, sun.target);
+/** Put the sharp shadows just ahead of the camera (in whole shadow pixels, so edges don't crawl). */
+const sunR = new THREE.Vector3(0, 1, 0).cross(SUN_DIR).normalize(), sunU = SUN_DIR.clone().cross(sunR), sunAt = new THREE.Vector3(), camF = new THREE.Vector3();
+let shadowTick = false;
+function aimSun(focus) {
+  camera.getWorldDirection(camF); camF.y = 0; camF.normalize();
+  sunAt.copy(focus).addScaledVector(camF, SHADOW * 0.55);
+  const px = SHADOW * 2 / 4096, a = sunAt.dot(sunR), b = sunAt.dot(sunU);
+  sunAt.addScaledVector(sunR, Math.round(a / px) * px - a).addScaledVector(sunU, Math.round(b / px) * px - b);
+  sun.target.position.copy(sunAt); sun.position.copy(sunAt).addScaledVector(SUN_DIR, 450);
+  if (!LOW) { uFarC.value.x = sunAt.x; uFarC.value.y = sunAt.z; }
+}
 
 // ---------- the world
 const city = buildCity(scene, { low: LOW });
+// daily challenges (src/daily.js): the game's modules report what you did through hooks.event
+const daily = new Daily();
+const dEv = (e, n) => daily.event(e, n);
 const vehicles = [];
 const add = (type, spot, color) => { const v = new Vehicle(type, scene, { x: spot.x, z: spot.z, heading: spot.facing ?? 0, color }); v.home = { x: spot.x, z: spot.z, heading: spot.facing ?? 0 }; vehicles.push(v); return v; };
+const kidsBefore = new Set(scene.children), extras = [];      // (things standing on the ground that aren't in the city group: grass.js must see them)
 // the army base: tanks (with a firing range), jeeps, army trucks
 const military = new Military(scene, city.armyCell, { flash: (t, d) => flash(t, d), boom: (k) => sfx.crash(k), get fx() { return fx; } });
 // the hardware store (forklifts and pallets) and the junkyard (the car crusher)
-const store = new Store(scene, { flash: (t, d) => flash(t, d) });
+const store = new Store(scene, { flash: (t, d) => flash(t, d), event: dEv });
 const junkyard = new Junkyard(scene, city.junkCell, {
-  flash: (t, d) => flash(t, d), crunch: () => { sfx.crash(14); setTimeout(() => sfx.crash(9), 120); },
+  flash: (t, d) => flash(t, d), event: dEv, crunch: () => { sfx.crash(14); setTimeout(() => sfx.crash(9), 120); },
   bits: (x, y, z) => fx.bits(x, y, z, 0x6b705c, 14), parked: (v) => party.parked(vehicles.indexOf(v), v),
 });
+extras.push(...scene.children.filter((o) => !kidsBefore.has(o) && !o.userData.mover && !o.isLight));
 const L = city.lot.spaces;
 [['sports', 0xffc300], ['police'], ['pickup', 0x2f6db5], ['fire'], ['sports', 0xd62828], ['moto', 0x1f1f1f],
   ['suv', 0x2d6a4f], ['van'], ['ambulance'], ['moto', 0xc1121f], ['pickup', 0xf1f1f1], ['suv', 0x22252a]].forEach(([t, c], i) => add(t, L[i], c));
@@ -134,7 +158,7 @@ const helisAndPlanes = [...helis, ...planes];
 const planeSound = { spec: { engine: null, max: 1, air: false, beeper: false }, speed: 0, throttle: 0, braking: false, slip: 0 };
 
 // day and night (24-minute days, starting at 8 AM) and rain
-const dayNight = new DayNight(scene, renderer, { sun, hemi, sunDir: SUN_DIR, low: LOW });
+const dayNight = new DayNight(scene, renderer, { sun, hemi, sunDir: SUN_DIR, low: LOW, sky });
 const weather = new Weather(scene, { low: LOW, roadMats: city.roadMats });
 const clockBtn = document.getElementById('clock-btn'), wxBtn = document.getElementById('wx-btn');
 clockBtn.addEventListener('click', () => { dayNight.skip(3); clockBtn.textContent = dayNight.label(); });
@@ -157,7 +181,7 @@ const sfx = new Sfx();
 const radio = new Radio(sfx);
 
 // places on the map
-const bunkers = new Bunkers(scene);
+const kidsThen = new Set(scene.children); const bunkers = new Bunkers(scene); extras.push(...scene.children.filter((o) => !kidsThen.has(o) && !o.isLight));
 const places = [
   ...bunkers.places,
   { x: city.lot.start.x, z: city.lot.start.z, color: '#e5383b', icon: '🚗', label: 'Car Lot' },
@@ -210,14 +234,20 @@ function updatePin(dt, me) {
   const w = Math.max(1, d / 160); pinBeam.outer.scale.set(w, 1, w); pinBeam.core.scale.set(w, 1, w);
 }
 const racing = new Racing({ scene, sw: city.speedway, hooks: {
-  flash: (t, d) => flash(t, d),
+  flash: (t, d) => flash(t, d), event: dEv,
   beep: (f, d) => sfx.beep(f, d),
   board: (lines) => city.speedway.board(lines),
 } });
 const fx = new Effects(scene, { low: LOW });
 const tornado = new Tornado(scene, fx, { low: LOW, sirens: bunkers.list.map((b) => b.siren) });
 let inBunker = null, twWas = null, rebuildT = 0, wreckTold = false;
-const damage = new Damage(scene, city.houses, city.houseMeshes);
+const damage = new Damage(scene, city.houses);
+// everything gets its real surface, and the whole town's shadows get drawn once
+enhance(scene);
+const shadows = () => { city.trees.baking(true); bakeShadows(renderer, city.group, { low: LOW }); city.trees.baking(false); };
+shadows();
+const grass = LOW ? null : new Grass(scene, renderer, city.group, { extras });
+const homes = new Homes(scene, city.houses, { sfx, low: LOW, flash: (t, d) => flash(t, d) });
 /** The tornado swirls and throws whatever's near it (not inside a bunker). */
 let heliGrabbed = 0;
 function tornadoPush(dt) {
@@ -290,10 +320,10 @@ const digging = new Digging(scene, fx, { flash: (t, d) => flash(t, d), clunk: ()
 for (const p of city.construction.piles) digging.addPile(p.x, p.z, p.amount, p.kind);
 // traffic in the city, police chases, house fires
 const traffic = new Traffic(scene, { low: LOW });
-const chase = new Chase(scene, { flash: (t, d) => flash(t, d), beep: (f, d) => sfx.beep(f, d) });
-const fires = new Fires(scene, fx, { flash: (t, d) => flash(t, d), alarm: () => { for (let k = 0; k < 6; k++) setTimeout(() => sfx.beep(k % 2 ? 620 : 880, 0.22), k * 260); } });
+const chase = new Chase(scene, { flash: (t, d) => flash(t, d), event: dEv, beep: (f, d) => sfx.beep(f, d) });
+const fires = new Fires(scene, fx, { flash: (t, d) => flash(t, d), event: dEv, alarm: () => { for (let k = 0; k < 6; k++) setTimeout(() => sfx.beep(k % 2 ? 620 : 880, 0.22), k * 260); } });
 const games = new ArenaGames({ scene, arena: city.arena, fx, hooks: {
-  flash: (t, d) => flash(t, d),
+  flash: (t, d) => flash(t, d), event: dEv,
   beep: (f, d) => sfx.beep(f, d),
   crunch: (k) => sfx.crash(k),
 } });
@@ -323,7 +353,19 @@ const key = (k, pad, touch) => (input.usedPad && !IS_TOUCH ? pad : IS_TOUCH ? to
 if (fromPlaza()) { ui.home.classList.remove('hidden'); ui.home.href = plazaHomeUrl(); }
 
 let started = false;
-function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); }
+// the challenge card on the start screen, and the 📅 button / panel while you play
+const dailyCard = $('daily-card'), dailyBtn = $('daily-btn'), dailyPanel = $('daily-panel'), dailyBody = $('daily-body');
+function renderDaily() {
+  if (dailyCard) daily.render(dailyCard);
+  if (dailyBtn) dailyBtn.innerHTML = `📅<span class="lbl"> ${daily.doneCount}/3</span>`;
+  if (dailyPanel && !dailyPanel.classList.contains('hidden')) daily.render(dailyBody, true);
+}
+daily.onChange = renderDaily;
+renderDaily();
+setInterval(renderDaily, 30000);
+if (dailyBtn) dailyBtn.onclick = () => { dailyPanel.classList.toggle('hidden'); renderDaily(); dailyBtn.blur(); };
+if ($('daily-close')) $('daily-close').onclick = () => dailyPanel.classList.add('hidden');
+function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); setTimeout(() => daily.remind(), 1500); }
 $('go').addEventListener('click', begin);
 $('go').focus();
 function toggleMap() {
@@ -358,19 +400,20 @@ function nearest() {
 
 function enter(v) {
   if (v instanceof Plane) {
-    P.mode = 'plane'; P.plane = v; v.board(); person.show(false);
+    P.mode = 'plane'; P.plane = v; v.board(); person.show(false); daily.event('plane'); daily.event('vehicle', 'plane');
     sfx.door(); planeSound.spec.engine = v.spec.engine; planeSound.spec.max = v.spec.max; sfx.setEngine(planeSound.spec); sfx.starter(planeSound.spec);
     P.camYaw = v.heading; P.lookYaw = 0;
     flash('✈️ Hold ↑ to roll down the runway. Fast enough and it takes off!', 3.5);
     return;
   }
   if (v instanceof Helicopter) {
-    P.mode = 'heli'; P.heli = v; v.board(); person.show(false);
+    P.mode = 'heli'; P.heli = v; v.board(); person.show(false); daily.event('heli'); daily.event('vehicle', 'heli');
     sfx.door(); P.camYaw = v.heading; P.lookYaw = 0;
     flash('🚁 Space / RT to take off');
     return;
   }
   P.mode = 'drive'; P.vehicle = v; v.driven = true; v.wake();
+  daily.event('vehicle', v.type);
   if (v.parts.seat) person.sitOn(v); else person.show(false);
   sfx.door(); sfx.setEngine(v.spec); sfx.starter(v.spec);
   P.camYaw = v.heading; P.lookYaw = 0;
@@ -441,6 +484,7 @@ function reset() {
   }
   if (P.mode === 'drive') { const r = nearestRoad(P.vehicle.pos.x, P.vehicle.pos.z, P.vehicle.heading); P.vehicle.resetTo(r.x, r.z, r.heading); P.camYaw = r.heading; }
   else if (P.mode === 'foot') {
+    homes._leave(person);
     const r = nearestRoad(person.pos.x, person.pos.z, person.facing);
     // the sidewalk beside the road
     const lx = Math.cos(r.heading), lz = -Math.sin(r.heading);
@@ -711,7 +755,7 @@ function carCare(dt, v) {
       washFlash = true;
       if (Math.random() < dt * 30) fx.bubbles(v.pos.x, W.y + 1 + v.spec.length * 0.1, v.pos.z);
       if (Math.random() < dt * 30) { const s = Math.random() < 0.5 ? 1 : -1; fx.water(v.pos.x + (Math.random() - 0.5) * 3, W.y + 4.4, s * 3.6, 0, -2, -s * 3); }
-    } else if (washFlash) { washFlash = false; flash('✨ Squeaky clean!', 2); }
+    } else if (washFlash) { washFlash = false; flash('✨ Squeaky clean!', 2); daily.event('wash'); }
     // the paint shop
     const onPad = Math.hypot(v.pos.x - CC.pad.x, v.pos.z - CC.pad.z) < CC.pad.r;
     if (!onPad) padLock = false;
@@ -723,8 +767,8 @@ const PAINTS = [0xe5383b, 0xfb5607, 0xffbe0b, 0x8ac926, 0x2ec4b6, 0x3a86ff, 0x1d
 const paintEl = $('paint'), swEl = $('paint-swatches');
 function paintOpen() { return !paintEl.classList.contains('hidden'); }
 function openPaint(v) {
-  swEl.innerHTML = PAINTS.map((c) => `<button data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="colour"></button>`).join('');
-  swEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { const c = +b.dataset.c; v.setPaint(c); v.repair(); sfx.hydraulic(true); setTimeout(() => sfx.hydraulic(false), 400); for (let k = 0; k < 40; k++) setTimeout(() => fx.smoke(v.pos.x + (Math.random() - 0.5) * 3, v.pos.y + 1, v.pos.z + (Math.random() - 0.5) * 3, false, 0.6), k * 15); flash('🎨 Looking sharp!', 1.5); }; });
+  swEl.innerHTML = [...PAINTS, ...daily.paints().map((p) => p.hex)].map((c) => `<button data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="colour"></button>`).join('');
+  swEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { const c = +b.dataset.c; v.setPaint(c); v.repair(); sfx.hydraulic(true); setTimeout(() => sfx.hydraulic(false), 400); for (let k = 0; k < 40; k++) setTimeout(() => fx.smoke(v.pos.x + (Math.random() - 0.5) * 3, v.pos.y + 1, v.pos.z + (Math.random() - 0.5) * 3, false, 0.6), k * 15); flash('🎨 Looking sharp!', 1.5); daily.event('paint'); }; });
   $('paint-fix').onclick = () => { v.repair(); flash('🔧 Good as new!', 1.5); };
   $('paint-done').onclick = closePaint;
   paintEl.classList.remove('hidden');
@@ -736,7 +780,7 @@ function paintNav(s) {
   const els = [...paintEl.querySelectorAll('button')];
   let i = els.indexOf(document.activeElement); if (i < 0) i = 0;
   const st = s.steer || 0, tapL = st > 0.5 && lastSteer <= 0.5, tapR = st < -0.5 && lastSteer >= -0.5; lastSteer = st;
-  const n = PAINTS.length;
+  const n = swEl.querySelectorAll('button').length;
   if (tapR) i = Math.min(els.length - 1, i + 1);
   if (tapL) i = Math.max(0, i - 1);
   if (s.navDown) i = i < n - 6 ? i + 6 : i < n ? n : Math.min(els.length - 1, i + 1);
@@ -780,6 +824,8 @@ function goToPlaza() {
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
+  daily.update(dt);
+  if (started && P.mode === 'drive' && P.vehicle) { const sp = Math.abs(P.vehicle.speed); if (sp > 0.5) daily.event('dist', sp * dt); }
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const s = input.poll();
   if (!started && s.any && !partyOpen()) begin();
@@ -807,7 +853,7 @@ function frame() {
       if (P.mode === 'drive') exitVehicle();
       else if (P.mode === 'heli') leaveHeli();
       else if (P.mode === 'plane') leavePlane();
-      else if (P.mode === 'foot') { const n = nearest(); if (n) enter(n); }
+      else if (P.mode === 'foot') { if (homes.near) { homes.use(person); s.use = false; } else if (!homes.inside && !homes.rc && !homes.hold) { const n = nearest(); if (n) enter(n); } }
     }
     if (v && s.siren && v.spec.siren === 'lights') { v.siren = v.siren ? 0 : 1; sfx.click(); }      // (the school bus: flashing lights, no siren)
     else if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }
@@ -893,7 +939,9 @@ function frame() {
   }
 
   // ---- you
-  if (P.mode === 'foot') { person.update(dt, started ? s.moveX : 0, started ? s.moveY : 0, s.run, P.camYaw); bumpPerson(); }
+  homes.update(dt, person, P.mode === 'foot', s);
+  person.indoors = homes.inside;
+  if (P.mode === 'foot') { const still = !started || homes.rc; if (!homes.hold) { person.update(dt, still ? 0 : s.moveX, still ? 0 : s.moveY, s.run, P.camYaw + (homes.inside ? P.lookYaw : 0)); if (!homes.inside) bumpPerson(); } }
   else if (P.mode === 'fly') {
     // (the button press that got you out of the helicopter doesn't count: let go first)
     const pressing = s.use || s.climb > 0.5;
@@ -959,7 +1007,8 @@ function frame() {
   else if (P.mode === 'heli') { focus = P.heli.pos; followYaw = P.heli.heading; C = { dist: 20, height: 7 }; moving = !P.heli.landed; }
   else if (P.mode === 'plane') { focus = P.plane.pos; followYaw = P.plane.heading; C = P.plane.spec.cam; moving = P.plane.speed > 1; }
   else if (P.mode === 'fly') { focus = person.pos; followYaw = person.flyYaw; C = person.chute ? { dist: 12, height: 5 } : { dist: 8, height: 3 }; moving = true; }
-  else { focus = person.pos; followYaw = person.facing; C = { dist: 5.2, height: 2 }; moving = person.speed > 0.3; }
+  else if (homes.rc) { focus = homes.rc.pos; followYaw = homes.rc.hd; C = { dist: 1.25, height: 0.5 }; moving = Math.abs(homes.rc.v) > 0.2; }
+  else { focus = person.pos; followYaw = person.facing; C = homes.inside ? { dist: 2.5, height: 2.2 } : { dist: 5.2, height: 2 }; moving = person.speed > 0.3; }
   if (s.lookX || s.lookY) { P.lookYaw -= s.lookX; P.camPitch = THREE.MathUtils.clamp(P.camPitch + s.lookY, -0.1, 1.1); P.lookT = 1.5; }
   P.lookT -= dt;
   if (P.lookT < 0 && moving) { P.lookYaw *= Math.exp(-dt * 2.5); P.camPitch += ((P.mode === 'foot' ? 0.2 : 0.16) - P.camPitch) * Math.min(1, dt * 2); }
@@ -969,7 +1018,7 @@ function frame() {
   const portrait = camera.aspect < 1 ? 1.35 : 1;
   const spd = P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : P.mode === 'plane' ? Math.min(40, P.plane.speed) : 0;
   const dist = C.dist * portrait * (P.far ? 1.6 : 1) + Math.min(3, spd * 0.04);
-  camTarget.set(focus.x, focus.y + (P.mode === 'foot' ? 1.5 : C.height * 0.45), focus.z);
+  camTarget.set(focus.x, focus.y + (homes.rc ? 0.15 : P.mode === 'foot' ? 1.5 : C.height * 0.45), focus.z);
   camPos.set(focus.x - Math.sin(yaw) * dist * Math.cos(P.camPitch), focus.y + C.height * 0.5 + Math.sin(P.camPitch) * dist, focus.z - Math.cos(yaw) * dist * Math.cos(P.camPitch));
   // in the arena, keep the camera inside the wall (not up in the stands)
   if (inArena(focus.x, focus.z) && onFloor(focus.x - ARENA.x, focus.z - ARENA.z, 1) && !onFloor(camPos.x - ARENA.x, camPos.z - ARENA.z, 1.5)) {
@@ -980,7 +1029,11 @@ function frame() {
   camPos.y = Math.max(camPos.y, groundHeight(camPos.x, camPos.z) + 0.6);
   // in a tornado bunker: the camera stays inside, under the roof
   if (bunkers.clampCam(focus, camPos) && (camera.position.y > camPos.y + 0.5 || !bunkers.at(camera.position.x, camera.position.z))) camera.position.copy(camPos);
+  // in a house: never through a wall, and hide yourself when it's right behind your head
+  if (homes.cur) homes.clampCam(camTarget, camPos);
   camera.position.lerp(camPos, Math.min(1, dt * 10));
+  if (homes.inside || homes.rc) homes.clampCam(camTarget, camera.position);
+  if (P.mode === 'foot') person.show(homes.rc ? true : !homes.inside || camera.position.distanceTo(camTarget) > 0.62);
   camera.lookAt(camTarget);
   if (window.CW && CW.view) { camera.position.copy(CW.view.pos); camera.lookAt(CW.view.look); }   // (testing: a fixed view)
   // up in the air: a farther near plane keeps the ground layers from fighting (flickering) far away
@@ -990,15 +1043,16 @@ function frame() {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
   // sun follows you so shadows stay sharp nearby
-  sun.position.copy(focus).addScaledVector(SUN_DIR, 300);
-  sun.target.position.copy(focus);
+  aimSun(window.CW && CW.view ? camera.position : focus);
+  // on slower computers the nearby shadows are redrawn every other frame
+  if (!LOW) { const slowPc = (gfx.tier ?? 0) >= 3; renderer.shadowMap.autoUpdate = !slowPc; if (slowPc) renderer.shadowMap.needsUpdate = (shadowTick = !shadowTick); }
 
   // ---- day, night and rain
   dayNight.update(dt, camera, P.mode === 'drive' ? P.vehicle : null, all);
   const thunder = weather.update(dt, camera, all, dayNight);
-  if (bunkers.at(camera.position.x, camera.position.z)) weather.rain.visible = false;   // (no rain inside a bunker)
+  if (bunkers.at(camera.position.x, camera.position.z) || homes.k > 0.5) weather.rain.visible = false;   // (no rain inside a bunker)
   city.airport.lights.emissiveIntensity = 0.3 + dayNight.n * 4;
-  renderer.toneMappingExposure = dayNight.exposure + weather.flash * 1.4;
+  renderer.toneMappingExposure = dayNight.exposure * (1 + 0.45 * homes.k) + weather.flash * 1.4;
   sfx.weather(weather.k, thunder);
   // ---- tornadoes and bunkers
   // it chases you; hiding in a bunker, it circles round outside
@@ -1015,15 +1069,16 @@ function frame() {
     if (wrecked.length && !wreckTold) { wreckTold = true; flash(tornado.ef >= 3 ? '💥 The tornado is smashing houses!' : '💥 The tornado is ripping roofs off!', 2.5); }
     rebuildT = 0;
   }
-  if (!tornado.active && damage.broken.length && (rebuildT += dt) > 45) { damage.rebuild(); rebuildT = 0; flash('🔨 The builders fixed up the town!', 3); }
+  if (!tornado.active && damage.broken.length && (rebuildT += dt) > 45) { damage.rebuild(); rebuildT = 0; shadows(); if (grass) grass.dirty = true; flash('🔨 The builders fixed up the town!', 3); }
   weather.storm = tornado.active && tornado.state.phase !== 'lift';
   if (tornado.state && !twWas) wreckTold = false;
   if (tornado.state && !twWas) flash(tornado.ef === 5 ? '🌪️ EF5 TORNADO EMERGENCY!! Hear the sirens? Get to a 🛡️ bunker NOW!' : `🌪️ EF${tornado.ef} TORNADO WARNING! Hear the sirens? Get to a 🛡️ bunker!`, 4);
   twWas = tornado.state;
   if (tev === 'down') flash(tornado.ef === 5 ? '🌪️ The EF5 touched down and it\'s coming for you!! DRIVE!' : `🌪️ The EF${tornado.ef} touched down and it's chasing you! Drive!`, 3);
-  if (tev === 'clear') { flash('✅ All clear! The tornado is gone', 3); wxBtn.textContent = weather.label(); }
+  if (tev === 'clear') { if (damage.broken.length) shadows(); flash('✅ All clear! The tornado is gone', 3); wxBtn.textContent = weather.label(); }
   const wasIn = inBunker;
   inBunker = bunkers.update(dt, lastMe);
+  if (inBunker && tornado.active && tornado.pos) daily.event('bunker');
   if (inBunker && !wasIn) flash(tornado.active ? '🛡️ Safe in the bunker! Wait here till the all clear' : '🛡️ Tornado bunker: come here when the sirens go off', 3);
   sfx.tornado(tornado.siren, tornado.sirenNear(lastMe), tornado.roar * (inBunker ? 0.3 : 1), tornado.sirenT);
   if ((clockT -= dt) <= 0) { clockT = 1; clockBtn.textContent = dayNight.label(); wxBtn.textContent = tornado.label() || weather.label(); }
@@ -1048,7 +1103,11 @@ function frame() {
   map.draw(me, P.mode === 'plane' ? 1400 : P.mode === 'heli' || P.mode === 'fly' ? 900 : spd > 25 ? 600 : 380, all, helisAndPlanes, friends);
 
   hud(dt, s);
-  renderer.render(scene, camera);
+  uTime.value += dt; uSunUp.value = dayNight.L * (1 - 0.8 * dayNight.grey);
+  gfx.rays = uSunUp.value;
+  city.trees.update(camera.position);
+  if (grass) grass.update(camera.position, homes.k > 0.9 ? 0 : [1, 0.8, 0.55, 0.35, 0, 0][gfx.tier] ?? 0);
+  gfx.render(dt);
 }
 
 const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost'), tSkid = $('t-skid'), tRadio = $('t-radio'), tReset = $('t-reset'), tHorn = $('t-horn');
@@ -1147,18 +1206,19 @@ function hud(dt) {
     ui.spd.textContent = Math.round(Math.hypot(person.vel.x, person.vel.z) / MPH); ui.gear.textContent = person.chute ? '🪂' : '🦅'; fuelEl.classList.add('hidden');
     ui.help.innerHTML = key(person.chute ? '← → steer the parachute' : '↓ dive · ↑ flare · ← → turn · E opens the parachute', person.chute ? 'Stick steers' : 'Stick: down dives, up flares · Y parachute', '');
   } else {
-    ui.tag.innerHTML = 'On foot<small>Walk up to any vehicle or helicopter</small>';
+    ui.tag.innerHTML = homes.rc ? 'Remote-control car<small>Press E (Y) to stop</small>' : homes.inside ? 'Inside a house<small>Look around! Every house is different</small>' : 'On foot<small>Walk up to any vehicle, helicopter or house</small>';
     ui.speedo.classList.add('hidden');
     ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · M map (click to drop a 📍 pin) · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.prompt.classList.add('hidden'); }
   else if (P.mode === 'foot' && started) {
-    const n = nearest();
-    if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Plane ? 'Fly the ' + n.spec.name : n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
+    const n = homes.near || homes.inside || homes.rc || homes.hold ? null : nearest(), act = homes.near ? homes.near.label : homes.hold ? 'Get up' : homes.rc ? 'Stop driving' : null;
+    if (act) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${act}`; ui.prompt.classList.remove('hidden'); }
+    else if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Plane ? 'Fly the ' + n.spec.name : n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
     else ui.prompt.classList.add('hidden');
   } else ui.prompt.classList.add('hidden');
 }
 frame();
 
 // for testing from the console
-window.CW = { tornado, bunkers, damage, military, planes, store, junkyard, digging, radio, traffic, chase, fires, fx, closePaint, dayNight, weather, games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };
+window.CW = { homes, gfx, shadows, sky, tornado, bunkers, damage, military, planes, store, junkyard, digging, radio, traffic, chase, fires, fx, closePaint, dayNight, weather, games, monsters, derbyCars, input, racing, raceCars, all: () => all, vehicles, helis, person, P, SPECS, enter, exitVehicle, leaveHeli, scene, camera, sfx, city, map, renderer, party, fps: () => fps };

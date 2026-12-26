@@ -1,15 +1,17 @@
 // The map: downtown (tall glass towers, the town square, police and fire stations, the hospital and
 // the car lot where you start), the suburbs around it (suburbs.js) and the countryside (rural.js).
 // Roads come from layout.js; what you bump into goes into collide.js.
-import { PLAZA_ON } from './avatarworld.js?v=830becd';
+import { PLAZA_ON } from './avatarworld.js?v=20261226';
 import * as THREE from 'three';
-import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=830becd';
-import { addBox, addCircle } from './collide.js?v=830becd';
-import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addTrees, addLamps, blockLamps } from './kit.js?v=830becd';
-import { buildSuburbs } from './suburbs.js?v=830becd';
-import { buildCountry } from './rural.js?v=830becd';
-import { buildCarCare } from './carcare.js?v=830becd';
-import { bunkerClear } from './bunkers.js?v=830becd';
+import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=20261226';
+import { addBox, addCircle } from './collide.js?v=20261226';
+import { addTrees } from './trees.js?v=20261226';
+import { dress, mountains, jets } from './downtown.js?v=20261226';
+import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addLamps, blockLamps } from './kit.js?v=20261226';
+import { buildSuburbs } from './suburbs.js?v=20261226';
+import { buildCountry } from './rural.js?v=20261226';
+import { buildCarCare } from './carcare.js?v=20261226';
+import { bunkerClear } from './bunkers.js?v=20261226';
 
 export { groundHeight, CURB };
 const WALK = 4.5;                 // downtown sidewalk width
@@ -28,7 +30,7 @@ export function buildCity(scene, { low = false } = {}) {
   const R = rng(20261201);
   const group = new THREE.Group();
   scene.add(group);
-  const info = {};
+  const info = { group };
 
   // ----- ground: grass everywhere, asphalt under the whole city, strips for the country roads
   const grassTex = noiseTex('#6e9a4b', 0.25, 128, 11); grassTex.repeat.set(500, 500);
@@ -63,11 +65,11 @@ export function buildCity(scene, { low = false } = {}) {
     new THREE.MeshStandardMaterial({ map: facade({ wall: '#7f8c99', glass: '#5d86b5', frame: '#cfd6de', winW: 0.92, winH: 0.84, seed: 3 }), metalness: 0.55, roughness: 0.18 }),
     new THREE.MeshStandardMaterial({ map: facade({ wall: '#2c3e50', glass: '#4f9aa8', winW: 0.94, winH: 0.8, mullion: true, frame: '#20303d', seed: 4 }), metalness: 0.6, roughness: 0.15 }),
     new THREE.MeshStandardMaterial({ map: facade({ wall: '#d9d2c3', glass: '#3c5a78', frame: '#b8ae9a', winW: 0.5, winH: 0.6, seed: 5 }), metalness: 0.1, roughness: 0.7 }),
-    new THREE.MeshStandardMaterial({ map: facade({ wall: '#9b4a35', glass: '#2e3e52', frame: '#e8e0d0', winW: 0.42, winH: 0.58, seed: 6 }), roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: facade({ wall: '#9b4a35', glass: '#2e3e52', frame: '#e8e0d0', winW: 0.42, winH: 0.58, seed: 6, brick: true, rows: 4 }), roughness: 0.85 }),
     new THREE.MeshStandardMaterial({ map: facade({ wall: '#c9b48a', glass: '#33475e', frame: '#8c7a5a', winW: 0.46, winH: 0.55, seed: 8 }), roughness: 0.8 }),
     new THREE.MeshStandardMaterial({ map: facade({ wall: '#b6bcc4', glass: '#2d4a66', frame: '#ffffff', winW: 0.7, winH: 0.5, seed: 9 }), roughness: 0.6, metalness: 0.15 }),
   ];
-  const geos = styles.map(() => new Geo());
+  const geos = styles.map(() => new Geo()), built = [];
   const roofGeo = new Geo();
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x6b6f75, roughness: 0.95 });
   const parkGeo = new Geo(), lotGeo = new Geo();
@@ -90,7 +92,7 @@ export function buildCity(scene, { low = false } = {}) {
       let h = tall ? (150 - 140 * d) * (0.55 + R() * 0.6) : 10 + R() * 22;
       h = Math.max(10, Math.round(h / 3.5) * 3.5);
       const g = geos[tall && h > 30 ? Math.floor(R() * 3) : 3 + Math.floor(R() * 3)];
-      const y0 = CURB;
+      const y0 = CURB, sides = [[0, -1, c === 0], [0, 1, c === nz - 1], [-1, 0, a === 0], [1, 0, a === nx - 1]].filter((q) => q[2]);
       if (tall && h > 60 && R() < 0.6) {
         const ph = 14, inset = Math.min(bx1 - bx0, bz1 - bz0) * 0.18;
         g.box(bx0, y0, bz0, bx1, y0 + ph, bz1, 14, { top: false });
@@ -98,13 +100,13 @@ export function buildCity(scene, { low = false } = {}) {
         g.box(bx0 + inset, y0 + ph, bz0 + inset, bx1 - inset, y0 + h, bz1 - inset, 14, { top: false });
         roofGeo.box(bx0 + inset, y0 + h, bz0 + inset, bx1 - inset, y0 + h + 0.01, bz1 - inset, 14, { sides: false });
         roofBits(roofGeo, bx0 + inset, bz0 + inset, bx1 - inset, bz1 - inset, y0 + h, R);
-        addBox(bx0, bz0, bx1, bz1, y0 + ph, 'building');
+        addBox(bx0, bz0, bx1, bz1, y0 + ph, 'building'); built.push({ x0: bx0, z0: bz0, x1: bx1, z1: bz1, y1: y0 + ph, sides }, { x0: bx0 + inset, z0: bz0 + inset, x1: bx1 - inset, z1: bz1 - inset, y1: y0 + h, sides: [] });
         addBox(bx0 + inset, bz0 + inset, bx1 - inset, bz1 - inset, y0 + h, 'building');
       } else {
         g.box(bx0, y0, bz0, bx1, y0 + h, bz1, 14, { top: false });
         roofGeo.box(bx0, y0 + h - 0.6, bz0, bx1, y0 + h + 0.6, bz1, 14);
         roofBits(roofGeo, bx0, bz0, bx1, bz1, y0 + h + 0.6, R);
-        addBox(bx0, bz0, bx1, bz1, y0 + h + 0.6, 'building');
+        addBox(bx0, bz0, bx1, bz1, y0 + h + 0.6, 'building'); built.push({ x0: bx0, z0: bz0, x1: bx1, z1: bz1, y1: y0 + h + 0.6, sides });
       }
     }
   }
@@ -116,8 +118,8 @@ export function buildCity(scene, { low = false } = {}) {
     parkGeo.flat(x0, z0, x1, z1, CURB + 0.02, 6);
     for (let t = 0; t < 26; t++) { const a = R() * Math.PI * 2, r = 12 + R() * 16; props.trees.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, 0.9 + R() * 0.6]); }
     const stone = new THREE.MeshStandardMaterial({ color: 0xc8c2b4, roughness: 0.8 });
-    const water = new THREE.MeshStandardMaterial({ color: 0x4f9bd0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 });
-    const parts = [[new THREE.CylinderGeometry(6, 6.3, 0.8, 32), stone, 0.4], [new THREE.CylinderGeometry(5.5, 5.5, 0.1, 32), water, 0.72], [new THREE.CylinderGeometry(0.6, 0.9, 2.4, 16), stone, 1.6], [new THREE.CylinderGeometry(2, 1.2, 0.4, 24), stone, 2.8]];
+    const water = new THREE.MeshStandardMaterial({ color: 0x4f9bd0, roughness: 0.05 }); water.userData.surf = 'water'; jets(group, cx, CURB, cz);
+    const parts = [[new THREE.CylinderGeometry(6, 6.3, 0.8, 64), stone, 0.4], [new THREE.CylinderGeometry(5.6, 5.6, 0.1, 64), water, 0.76], [new THREE.CylinderGeometry(0.6, 0.9, 2.4, 16), stone, 1.6], [new THREE.CylinderGeometry(2, 1.2, 0.4, 24), stone, 2.8]];
     for (const [geo, m, y] of parts) { const mesh = new THREE.Mesh(geo, m); mesh.position.set(cx, CURB + y, cz); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
     addCircle(cx, cz, 6.3, CURB + 0.8);
     const s = signMesh('TOWN SQUARE', { w: 7, h: 1.2, bg: '#2d6a4f' }); s.position.set(cx, CURB + 1.2, z1 - 0.3); group.add(s);
@@ -233,12 +235,13 @@ export function buildCity(scene, { low = false } = {}) {
   group.add(parkGeo.mesh(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), { cast: false }));
   group.add(lotGeo.mesh(asphaltMat, { cast: false }));
 
+  info.shopSigns = dress(group, built);
   addHedgeAndHills(group, R);
   addLamps(group);
   // (no trees where the tornado bunkers go)
   const clear = bunkerClear();
   props.trees = props.trees.filter(([x, z]) => !clear.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1));
-  addTrees(group, R, low);
+  info.trees = addTrees(group, props, R, low);
   return info;
 }
 
@@ -292,14 +295,7 @@ function addHedgeAndHills(group, R) {
   }
   // a ring of trees just inside the hedge
   for (let s = -E + 10; s < E - 10; s += 14) for (const [x, z] of [[s, -E + 8], [s, E - 8], [-E + 8, s], [E - 8, s]]) if (R() < 0.8) props.trees.push([x + (R() - 0.5) * 6, z + (R() - 0.5) * 6, 1 + R() * 0.7, R() < 0.5]);
-  // mountains all round in the distance (it's Utah)
-  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x7d8a96, roughness: 1, flatShading: true });
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.9, flatShading: true });
-  for (let k = 0; k < 40; k++) {
-    const a = (k / 40) * Math.PI * 2 + R() * 0.1, r = 3300 + R() * 600, h = 220 + R() * 380, w = 550 + R() * 450;
-    const seg = 5 + Math.floor(R() * 3);
-    const g = new THREE.ConeGeometry(w, h, seg, 1); g.translate(0, h / 2, 0);
-    const m = new THREE.Mesh(g, mtnMat); m.position.set(Math.cos(a) * r, -10, Math.sin(a) * r); m.rotation.y = R() * 6; group.add(m);
-    if (h > 470) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.3, h * 0.3, seg, 1), snowMat); cap.position.set(m.position.x, -10 + h * 0.85 + 0.5, m.position.z); cap.rotation.y = m.rotation.y; group.add(cap); }
-  }
+  // mountains all round in the distance (it's Utah: downtown.js). These draws keep the map's random numbers in step
+  for (let k = 0; k < 40 * 6; k++) R();
+  mountains(group);
 }
