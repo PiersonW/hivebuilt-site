@@ -16,6 +16,7 @@
   try { navigator.gamepadInputEmulation = 'gamepad'; } catch (e) {}
   window.addEventListener('error', function (e) { var b = document.getElementById('err'); if (b) { b.textContent = 'Something went wrong: ' + e.message; b.style.display = 'block'; } });
 </script>
+<script async src="/visits.js"></script>
 </head>
 <body>
 <canvas id="gl"></canvas>
