@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Canyon Strike</title>
+<meta name="description" content="Fly a jet through the canyon, under the radar and against the clock. Climb the mountain, hit the target, and get out."><meta name="theme-color" content="#17110c"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=5b3b5c8">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body class="loading">
+<canvas id="c"></canvas><canvas id="hud" tabindex="0" aria-label="Canyon Strike game"></canvas>
+<div id="stick"><i></i></div>
+<div id="pad"><button data-tap="pause">Menu</button><button data-tap="flare">Flares</button><button data-hold="brake">Brake</button><button data-tap="fire">Bomb</button><button data-hold="burn">Burner</button></div>
+<main id="panel" hidden></main>
+<div id="load"><strong>Canyon Strike</strong><i></i><span>Warming up</span></div>
+<script type="module" src="src/main.js?v=5b3b5c8"></script>
+</body></html>
