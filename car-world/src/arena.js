@@ -4,9 +4,9 @@
 //
 // Returns { junk: [{ j, mesh }], pad }.
 import * as THREE from 'three';
-import { A, R, STRAIGHT, GATE, JUNK, PITS, DERBY_PAD, dirtHeight, onFloor } from './arenamap.js?v=20261226b';
-import { addBox, addCircle } from './collide.js?v=20261226b';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=20261226b';
+import { A, R, STRAIGHT, GATE, JUNK, PITS, DERBY_PAD, dirtHeight, onFloor } from './arenamap.js?v=3cf7831';
+import { addBox, addCircle } from './collide.js?v=3cf7831';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=3cf7831';
 
 const STAND_IN = R + 1.2, STAND_OUT = R + 22, STAND_H = 13;
 

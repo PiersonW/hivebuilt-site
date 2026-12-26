@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=20261226b';
-import * as machines from './machines.js?v=20261226b';
+import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=3cf7831';
+import * as machines from './machines.js?v=3cf7831';
 
 // ---------- models
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25, ...o });

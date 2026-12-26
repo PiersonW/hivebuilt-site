@@ -2,43 +2,43 @@
 // vehicle, fly a helicopter and jump out in a wingsuit.
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=20261226b';       // (first: it changes how every material does haze)
-import { Gfx } from './gfx.js?v=20261226b';
-import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=20261226b';
-import { buildCity } from './city.js?v=20261226b';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=20261226b';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=20261226b';
-import { Helicopter } from './heli.js?v=20261226b';
-import { Person } from './person.js?v=20261226b';
-import { Input } from './input.js?v=20261226b';
-import { Sfx } from './sfx.js?v=20261226b';
-import { Minimap } from './minimap.js?v=20261226b';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=20261226b';
-import { Party } from './party.js?v=20261226b';
-import { DayNight } from './daynight.js?v=20261226b';
-import { Weather } from './weather.js?v=20261226b';
-import { Tornado } from './tornado.js?v=20261226b';
-import { Bunkers } from './bunkers.js?v=20261226b';
-import { Homes } from './homes.js?v=20261226b';
-import { Grass } from './grass.js?v=20261226b';
-import { Damage } from './damage.js?v=20261226b';
-import { Effects } from './effects.js?v=20261226b';
-import { spinBrushes } from './carcare.js?v=20261226b';
-import { Traffic } from './traffic.js?v=20261226b';
-import { Chase } from './chase.js?v=20261226b';
-import { Fires } from './fires.js?v=20261226b';
-import { Radio } from './radio.js?v=20261226b';
-import { Digging } from './dig.js?v=20261226b';
-import { Store } from './store.js?v=20261226b';
-import { Junkyard } from './junkyard.js?v=20261226b';
-import { Plane } from './planes.js?v=20261226b';
-import { Military } from './military.js?v=20261226b';
-import { onRoad } from './layout.js?v=20261226b';
-import { Racing } from './race.js?v=20261226b';
-import { GRID, DRAG, PADS, START } from './track.js?v=20261226b';
-import { ArenaGames } from './stunts.js?v=20261226b';
-import { Daily } from './daily.js?v=20261226b';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=20261226b';
+import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=3cf7831';       // (first: it changes how every material does haze)
+import { Gfx } from './gfx.js?v=3cf7831';
+import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=3cf7831';
+import { buildCity } from './city.js?v=3cf7831';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=3cf7831';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=3cf7831';
+import { Helicopter } from './heli.js?v=3cf7831';
+import { Person } from './person.js?v=3cf7831';
+import { Input } from './input.js?v=3cf7831';
+import { Sfx } from './sfx.js?v=3cf7831';
+import { Minimap } from './minimap.js?v=3cf7831';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=3cf7831';
+import { Party } from './party.js?v=3cf7831';
+import { DayNight } from './daynight.js?v=3cf7831';
+import { Weather } from './weather.js?v=3cf7831';
+import { Tornado } from './tornado.js?v=3cf7831';
+import { Bunkers } from './bunkers.js?v=3cf7831';
+import { Homes } from './homes.js?v=3cf7831';
+import { Grass } from './grass.js?v=3cf7831';
+import { Damage } from './damage.js?v=3cf7831';
+import { Effects } from './effects.js?v=3cf7831';
+import { spinBrushes } from './carcare.js?v=3cf7831';
+import { Traffic } from './traffic.js?v=3cf7831';
+import { Chase } from './chase.js?v=3cf7831';
+import { Fires } from './fires.js?v=3cf7831';
+import { Radio } from './radio.js?v=3cf7831';
+import { Digging } from './dig.js?v=3cf7831';
+import { Store } from './store.js?v=3cf7831';
+import { Junkyard } from './junkyard.js?v=3cf7831';
+import { Plane } from './planes.js?v=3cf7831';
+import { Military } from './military.js?v=3cf7831';
+import { onRoad } from './layout.js?v=3cf7831';
+import { Racing } from './race.js?v=3cf7831';
+import { GRID, DRAG, PADS, START } from './track.js?v=3cf7831';
+import { ArenaGames } from './stunts.js?v=3cf7831';
+import { Daily } from './daily.js?v=3cf7831';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=3cf7831';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -365,7 +365,17 @@ renderDaily();
 setInterval(renderDaily, 30000);
 if (dailyBtn) dailyBtn.onclick = () => { dailyPanel.classList.toggle('hidden'); renderDaily(); dailyBtn.blur(); };
 if ($('daily-close')) $('daily-close').onclick = () => dailyPanel.classList.add('hidden');
-function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); setTimeout(() => daily.remind(), 1500); }
+function begin() { if (started) return; started = true; ui.start.classList.add('hidden'); sfx.start(); setTimeout(() => daily.remind(), 1500); setTimeout(showcar, 2500); }
+// the yellow sports car by the parking lot gets its detailed body once the game is running (?car=simple keeps the old one)
+async function showcar() {
+  const v = vehicles[0]; if (LOW || v.detailed || new URLSearchParams(location.search).get('car') === 'simple') return;
+  try {
+    const { dress } = await import('./showcar.js?v=3cf7831');
+    const swap = await dress(v, (g) => { scene.add(g); return renderer.compileAsync(g, camera, scene).finally(() => scene.remove(g)); });
+    const go = () => { if (v.remote) { setTimeout(go, 1000); return; } swap(); if (P.mode === 'drive' && P.vehicle === v) person.sitOn(v); };
+    go();
+  } catch (e) { console.warn('Detailed car: keeping the simple one', e); }
+}
 $('go').addEventListener('click', begin);
 $('go').focus();
 function toggleMap() {
@@ -1214,7 +1224,7 @@ function hud(dt) {
   else if (P.mode === 'foot' && started) {
     const n = homes.near || homes.inside || homes.rc || homes.hold ? null : nearest(), act = homes.near ? homes.near.label : homes.hold ? 'Get up' : homes.rc ? 'Stop driving' : null;
     if (act) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${act}`; ui.prompt.classList.remove('hidden'); }
-    else if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Plane ? 'Fly the ' + n.spec.name : n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
+    else if (n) { ui.prompt.innerHTML = `<kbd>${key('E', 'Y', 'IN / OUT')}</kbd>${n instanceof Plane ? 'Fly the ' + n.spec.name : n instanceof Helicopter ? 'Fly the Helicopter' : (n.parts.seat && n.parts.seat.pose !== 'drive' ? 'Ride the ' : 'Drive the ') + n.spec.name}`; ui.prompt.classList.remove('hidden'); }
     else ui.prompt.classList.add('hidden');
   } else ui.prompt.classList.add('hidden');
 }

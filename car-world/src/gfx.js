@@ -4,7 +4,7 @@
 //   const gfx = new Gfx(renderer, scene, camera, { low });   gfx.render(dt);
 // ?gfx=low skips all of this (Xbox, phones). ?q=0..5 holds one quality level (0 is best).
 import * as THREE from 'three';
-import { SUN } from './atmos.js?v=20261226b';
+import { SUN } from './atmos.js?v=3cf7831';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // how many pixels to draw (million), edge smoothing, contact shadows, sun shafts, tree shadows

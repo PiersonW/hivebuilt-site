@@ -4,10 +4,10 @@
 // at a time, and taken away when you go to another. Press E (Y on a controller) at things: the TV, the fridge,
 // the piano, the beds, the shower, the pets, and a radio-controlled car you can drive around the house.
 import * as THREE from 'three';
-import { QB, planHouse, frameOf, toWorld, toLocal, pieces, holesOf, doorLeaf, wallOf, DOOR_W, DOOR_H, WALL } from './houses.js?v=20261226b';
-import { surface, uNight, uSunUp } from './surfaces.js?v=20261226b';
-import { Kit, F, pictures, toycar, TOYC } from './furniture.js?v=20261226b';
-import { rng } from './kit.js?v=20261226b';
+import { QB, planHouse, frameOf, toWorld, toLocal, pieces, holesOf, doorLeaf, wallOf, DOOR_W, DOOR_H, WALL } from './houses.js?v=3cf7831';
+import { surface, uNight, uSunUp } from './surfaces.js?v=3cf7831';
+import { Kit, F, pictures, toycar, TOYC } from './furniture.js?v=3cf7831';
+import { rng } from './kit.js?v=3cf7831';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const PAINT = { living: ['#d9d2c3', '#c3ccc4', '#cfc0ab', '#b9c4cc', '#e2dccf'], kitchen: ['#ece6d8', '#d5dcd2', '#e6d9bf', '#dfe4e6'], kid: ['#9cc3dc', '#f0d58a', '#a9d3b4', '#c9b4dc', '#f2b8a0'], bed: ['#b6c2c9', '#cdbfb4', '#aab8a6', '#c7c3cf'], bed2: ['#e5c9c9', '#cdd8c4', '#c9d6e2'], bath: ['#d4e4e6', '#e6eceb', '#c9dcd4'], game: ['#46566b', '#5b4a63', '#3f5f5a', '#6b5547'], hall: ['#e2dccf', '#d9d2c3'] };

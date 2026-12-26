@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js?v=20261226b';
-import { groundHeight } from './layout.js?v=20261226b';
-import { pushCircle } from './collide.js?v=20261226b';
-import { inArena, dirtAt } from './arenamap.js?v=20261226b';
+import { buildModel } from './models.js?v=3cf7831';
+import { groundHeight } from './layout.js?v=3cf7831';
+import { pushCircle } from './collide.js?v=3cf7831';
+import { inArena, dirtAt } from './arenamap.js?v=3cf7831';
 
 const G = 9.8;
 
@@ -47,6 +47,8 @@ export const SPECS = {
 
 /** A number 0..1 that depends only on where the point is. */
 const rough = (x, y, z, s) => { const q = Math.sin(Math.round(x * 500) * 0.129 + Math.round(y * 500) * 0.782 + Math.round(z * 500) * 0.377 + s) * 43758.5453; return q - Math.floor(q); };
+/** The same for a finely detailed body: long bends and creases instead of a different push for every point (that looks like tinfoil). */
+const buckle = (x, y, z, s) => { const a = Math.sin(x * 7 + y * 9 + s + 1.3 * Math.sin(z * 5 + s)), b = Math.sin(z * 8 - y * 11 + s * 2 + 1.1 * Math.sin(x * 6)); return 0.5 + 0.9 * (Math.abs(a) - 0.6) + 0.55 * b; };
 /** After a dent: points that shared a smooth edge when new share it again. */
 function soften(g) {
   const O = g.userData.orig, o = g.userData.origN, N = g.attributes.normal; if (!o) return;
@@ -267,9 +269,9 @@ export class Vehicle {
     this.dentT = 0.12;
     const c = Math.cos(this.heading), s = Math.sin(this.heading), dx = wx - this.pos.x, dz = wz - this.pos.z;
     const lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const len = Math.hypot(lx, lz) || 1, ix = -lx / len, iz = -lz / len, R = 1.3, seed = Math.random() * 10;
+    const len = Math.hypot(lx, lz) || 1, ix = -lx / len, iz = -lz / len, R = 1.3, seed = Math.random() * 10, bend = this.detailed ? buckle : rough;
     this.parts.body.traverse((o) => {
-      if (!o.isMesh || o.isSprite || o.rotation.x || o.rotation.y || o.rotation.z || o.scale.x !== 1) return;
+      if (!o.isMesh || o.isSprite || o.geometry.userData.solid || o.rotation.x || o.rotation.y || o.rotation.z || o.scale.x !== 1) return;
       const g = o.geometry, P = g.attributes.position; if (!P) return;
       if (!g.userData.orig) { g.userData.orig = P.array.slice(); g.userData.origN = g.attributes.normal ? g.attributes.normal.array.slice() : null; }
       const O = g.userData.orig, a = P.array, ox = o.position.x, oz = o.position.z;
@@ -278,7 +280,7 @@ export class Vehicle {
         const d = Math.hypot(a[i] + ox - lx, a[i + 2] + oz - lz);
         if (d > R) continue;
         const f = (1 - d / R) ** 2 * amount;
-        const h1 = rough(O[i], O[i + 1], O[i + 2], seed), h2 = rough(O[i + 2], O[i], O[i + 1], seed);      // (the same for points that touch, so panels don't come apart)
+        const h1 = bend(O[i], O[i + 1], O[i + 2], seed), h2 = bend(O[i + 2], O[i], O[i + 1], seed);      // (the same for points that touch, so panels don't come apart)
         a[i] += ix * f + (h1 - 0.5) * f * 0.4; a[i + 1] -= f * 0.25 * h2; a[i + 2] += iz * f + (h2 - 0.5) * f * 0.4;
         // never more than 40 cm in from new
         const ex = a[i] - O[i], ey = a[i + 1] - O[i + 1], ez = a[i + 2] - O[i + 2], e = Math.hypot(ex, ey, ez);

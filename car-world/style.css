@@ -42,6 +42,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #t-skid { font-size: 13px !important; }
 .keys-touch { display: none; font-size: 14px; opacity: .85; line-height: 1.7; max-width: 520px; }
 .touch-mode #start .keys { display: none; }
+#start .credit { font-size: 11px; opacity: .6; } #start .credit a { color: inherit; } .touch-mode #start .credit { display: none; }
 .touch-mode .keys-touch { display: block; }
 .touch-mode #speedo { bottom: auto; top: 140px; right: 24px; width: 96px; height: 96px; }
 .touch-mode #spd { font-size: 32px; }

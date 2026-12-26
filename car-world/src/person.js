@@ -2,8 +2,8 @@
 // any vehicle, sits on the motorcycle and tractor, and flies the wingsuit (with a parachute) after
 // jumping out of a helicopter. Faces +z; the origin is between the feet.
 import * as THREE from 'three';
-import { groundHeight, EDGE } from './layout.js?v=20261226b';
-import { pushCircle, floorUnder, topNear } from './collide.js?v=20261226b';
+import { groundHeight, EDGE } from './layout.js?v=3cf7831';
+import { pushCircle, floorUnder, topNear } from './collide.js?v=3cf7831';
 
 const G = 9.81;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -39,6 +39,7 @@ function shapes() {
     hand: loft([[-0.25, 0.022, 0.03], [-0.29, 0.02, 0.042, 0.002], [-0.34, 0.018, 0.043, 0.002], [-0.39, 0.016, 0.036, 0.006], [-0.42, 0.01, 0.024, 0.01], [-0.425, 0.002, 0.004, 0.01]]),
     head: loft(headRows, { n: 30 }), hair, ear: ball(0.012, 0.028, 0.018), nose: loft([[0.072, 0.004, 0.003, 0.1], [0.08, 0.015, 0.02, 0.1], [0.1, 0.011, 0.016, 0.098], [0.13, 0.007, 0.009, 0.095], [0.145, 0.003, 0.003, 0.092]]), mouth: ball(0.027, 0.0055, 0.008, 0, 0.046, 0.086), eye: ball(0.0165, 0.0115, 0.012), iris: ball(0.0085, 0.0095, 0.004), brow: ball(0.021, 0.004, 0.006),
   };
+  for (const k in SH) SH[k].userData.solid = true;      // (a crash doesn't bend the people)
   return SH;
 }
 
@@ -94,12 +95,12 @@ export class Person {
     const s = vehicle.parts.seat;
     this.mode = 'ride';
     vehicle.parts.body.add(this.group);
-    this.group.position.set(s.x, s.y, s.z); this.group.rotation.set(0, 0, 0);
+    this.group.position.set(s.x, s.y, s.z); this.group.rotation.set(s.lean || 0, 0, 0); this.group.scale.setScalar(s.scale || 1);
     this.setPose(s.pose);
     this.show(true);
   }
   /** Back in the world (after riding). */
-  unseat() { this.scene.add(this.group); this.mode = 'walk'; this.setPose('walk'); }
+  unseat() { this.scene.add(this.group); this.group.scale.setScalar(1); this.group.rotation.set(0, 0, 0); this.mode = 'walk'; this.setPose('walk'); }
 
   setPose(p) {
     if (this.model) { const mine = p === 'walk'; this.model.visible = mine; this.body.visible = !mine; }
@@ -111,6 +112,7 @@ export class Person {
     this.wings.visible = false;
     if (this.canopy) this.canopy.visible = false;
     if (p === 'sit') { l0.rotation.x = l1.rotation.x = -1.45; a0.rotation.x = a1.rotation.x = -0.55; bend(1.4, 0.75); }
+    if (p === 'drive') { l0.rotation.x = l1.rotation.x = -1.3; a0.rotation.x = a1.rotation.x = -0.75; a0.rotation.z = -0.1; a1.rotation.z = 0.1; bend(0.7, 0.75); this.head.rotation.x = 0.3; } else this.head.rotation.x = 0;       // (leaning back in a low seat, eyes on the road)
     if (p === 'moto') { l0.rotation.x = l1.rotation.x = -1.2; l0.rotation.z = 0.25; l1.rotation.z = -0.25; a0.rotation.x = a1.rotation.x = -1.15; bend(1.5, 0.35); this.body.rotation.x = 0.35; }
     if (p === 'fly') { a0.rotation.z = 1.3; a1.rotation.z = -1.3; l0.rotation.z = 0.25; l1.rotation.z = -0.25; this.wings.visible = true; }
     if (p === 'chute') { a0.rotation.z = 2.7; a1.rotation.z = -2.7; this._canopy(true); }
