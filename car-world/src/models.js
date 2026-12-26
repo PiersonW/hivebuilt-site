@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=3cf7831';
-import * as machines from './machines.js?v=3cf7831';
+import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=f67cebc';
+import * as machines from './machines.js?v=f67cebc';
 
 // ---------- models
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25, ...o });
@@ -101,7 +101,29 @@ function lightBar(group, w, y, z, colors = [0xff2020, 0x2050ff]) {
   return [a, b];
 }
 
+// Cars of one kind share their shapes: the first one is built, the rest are copies with their own paint, lamps and
+// moving parts (a car gets its own shape when it's dented). Without this a town of cars takes over 100 MB, too much for an Xbox.
+const MADE = new Map(), ANY = 0x123456;
 export function buildModel(type, color, num) {
+  if (type === 'derby' || (type === 'monster' && color != null)) return makeModel(type, color, num);        // (each has its own number or flames painted on)
+  const key = type + (color == null ? '' : '*'); let T = MADE.get(key);
+  if (!T) {
+    MADE.set(key, T = makeModel(type, color == null ? undefined : ANY));
+    for (const r of [T.root, T.trailer && T.trailer.group]) if (r) r.traverse((o) => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.geometry.userData.shared = true; } });
+  }
+  const objs = new Map(), mats = new Map(), own = new Set();
+  const lamps = (v) => { if (!v) return; if (v.isMaterial) own.add(v); else if (Array.isArray(v)) v.forEach(lamps); };
+  for (const k in T) lamps(T[k]); if (T.trailer) lamps(T.trailer.brake); for (const o of [T.load, T.bucketLoad]) if (o) own.add(o.material);
+  const mine = (m) => {
+    if (!mats.has(m)) { const any = color != null && m.color && m.color.getHex() === ANY; if (own.has(m) || m.userData.paint || any) { const c = m.clone(); if (any) c.color.set(color); mats.set(m, c); } else mats.set(m, m); }
+    return mats.get(m);
+  };
+  const copy = (r) => { const c = r.clone(true), A = [], B = []; r.traverse((o) => A.push(o)); c.traverse((o) => B.push(o)); A.forEach((o, i) => { objs.set(o, B[i]); if (o.material) B[i].material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material); }); };
+  copy(T.root); if (T.trailer) copy(T.trailer.group);
+  const map = (v) => !v || typeof v !== 'object' ? v : v.isObject3D ? objs.get(v) || v : v.isMaterial ? mine(v) : Array.isArray(v) ? v.map(map) : typeof v.clone === 'function' ? v.clone() : Object.fromEntries(Object.entries(v).map(([k, q]) => [k, map(q)]));
+  return map(T);
+}
+function makeModel(type, color, num) {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const wheels = [];

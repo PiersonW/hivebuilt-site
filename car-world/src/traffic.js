@@ -4,8 +4,8 @@
 //
 // LaneDriver is the road-following driver; the police chase's getaway car uses it too, choosing its turns
 // to run away from you.
-import { Vehicle } from './vehicles.js?v=3cf7831';
-import { CITY_LINES } from './layout.js?v=3cf7831';
+import { Vehicle } from './vehicles.js?v=f67cebc';
+import { CITY_LINES } from './layout.js?v=f67cebc';
 
 const LINES = CITY_LINES.map((L) => L.c);
 const W = Object.fromEntries(CITY_LINES.map((L) => [L.c, L.w]));

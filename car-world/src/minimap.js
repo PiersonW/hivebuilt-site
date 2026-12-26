@@ -5,9 +5,9 @@
 // The big map zooms (pinch, mouse wheel, + / - buttons, Xbox RT / LT) and pans (drag). Tap or click a
 // spot to drop a pin there (tap the pin again to take it away): a beam of light shines up from it in
 // the world (main.js), and the small map shows which way it is.
-import { ROADS, BLOCKS, FIELDS, EDGE, DT } from './layout.js?v=3cf7831';
-import { CIRCUIT, TRACK_W, DRAG, SPEEDWAY, PADDOCK } from './track.js?v=3cf7831';
-import { A as AR, R as AR_R, STRAIGHT as AR_S, PITS } from './arenamap.js?v=3cf7831';
+import { ROADS, BLOCKS, FIELDS, EDGE, DT } from './layout.js?v=f67cebc';
+import { CIRCUIT, TRACK_W, DRAG, SPEEDWAY, PADDOCK } from './track.js?v=f67cebc';
+import { A as AR, R as AR_R, STRAIGHT as AR_S, PITS } from './arenamap.js?v=f67cebc';
 
 const SIZE = 1400;                  // pixels for the whole map
 const K = SIZE / (2 * EDGE);        // pixels per metre

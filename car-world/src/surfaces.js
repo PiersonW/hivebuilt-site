@@ -4,15 +4,15 @@
 // behind them. It also adds the far-off shadows: the sun never moves, so the whole town's shadows are drawn
 // once at the start (bakeShadows) and used wherever the sharp shadows round you run out.
 import * as THREE from 'three';
-import { noiseTex } from './noisetex.js?v=3cf7831';
-import { SUN } from './atmos.js?v=3cf7831';
+import { noiseTex } from './noisetex.js?v=f67cebc';
+import { SUN } from './atmos.js?v=f67cebc';
 
 export const uNight = { value: 0 };        // 0 day .. 1 night (daynight.js)
 export const uWet = { value: 0 };          // wet roads (weather.js)
 export const uMapMode = { value: 0 };      // 1 while grass.js takes its picture from above
 export const uSunUp = { value: 1 };        // how strong the sun is, 0..1
 const uNz = { value: null };
-const uFarMap = { value: null }, uFarM = { value: new THREE.Matrix4() };
+const uFarMap = { value: null }, uFarM = { value: new THREE.Matrix4().makeScale(0, 0, 0).setPosition(9, 9, 9) };
 export const uFarC = { value: new THREE.Vector4(0, 0, 60, 80) };   // x, z of the sharp shadows; they fade out from .z to .w
 
 const HEAD = `
@@ -171,7 +171,7 @@ export const KINDS = Object.keys(G);
 
 const lightsWithFar = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= farSh;');
 
-import { uTime } from './atmos.js?v=3cf7831';
+import { uTime } from './atmos.js?v=f67cebc';
 const done = new WeakSet();
 /** Give one material a surface (see the names above). opts.uniforms, opts.head, opts.light: extra shader code (the insides of houses). */
 export function surface(m, kind = 'plain', { uniforms = {}, head = '', light = '', after = '' } = {}) {

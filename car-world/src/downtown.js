@@ -1,8 +1,8 @@
 // The street level of downtown: shop fronts, awnings, signs, ledges and roof edges, things on the roofs,
 // benches, bins and hydrants. And the mountains. (Its own random numbers, so the map stays the same.)
 import * as THREE from 'three';
-import { rng, canvasTex } from './kit.js?v=3cf7831';
-import { CURB } from './layout.js?v=3cf7831';
+import { rng, canvasTex } from './kit.js?v=f67cebc';
+import { CURB } from './layout.js?v=f67cebc';
 
 const NAMES = [['CORNER BAKERY', '#7a2f2a', '#f7e9cf'], ['BLUE MOON DINER', '#1c3f66', '#ffffff'], ['TOY BOX', '#d8432e', '#ffe27a'], ['BOOK NOOK', '#2d4a35', '#efe6cf'], ['PIZZA PLACE', '#a11d1d', '#ffffff'], ['AUTO PARTS', '#20242a', '#ffb52e'], ['FLOWER SHOP', '#5b3a63', '#ffe3ef'], ['CITY BANK', '#e6e1d4', '#26384a'], ['BIKE WORKS', '#0f5a5e', '#ffffff'], ['ICE CREAM', '#f1b7c4', '#5a2434'], ['HARDWARE', '#7a4b1c', '#fff2d6'], ['PET STORE', '#2f6f9f', '#ffffff'], ['BURGERS', '#c9651b', '#fff6e0'], ['BARBER', '#f2efe8', '#a51f1f'], ['GAME WORLD', '#2b2350', '#8ff0ff'], ['COFFEE', '#38261b', '#f3dfc0']];
 const AWN = [0x9c2b2b, 0x1f5a4a, 0x24466f, 0xc98a2b, 0x5a2f55, 0x33383d];

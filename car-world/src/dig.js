@@ -6,8 +6,8 @@
 //   scoop in (up to 5), or drops it on the ground (making a pile, or growing one).
 //   Dump truck, F (tip the bed) with a load: it pours out behind the truck into a new pile.
 import * as THREE from 'three';
-import { addCircle } from './collide.js?v=3cf7831';
-import { groundHeight } from './layout.js?v=3cf7831';
+import { addCircle } from './collide.js?v=f67cebc';
+import { groundHeight } from './layout.js?v=f67cebc';
 
 const FULL = 15;                       // scoops in a full-size pile
 const MAXLOAD = 5;                     // scoops a dump truck holds

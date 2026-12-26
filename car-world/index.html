@@ -8,7 +8,33 @@
 <title>Car World</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=3cf7831">
+<link rel="stylesheet" href="style.css?v=f67cebc">
+<script>
+// Starting up safely. If a try never gets going (the browser ran out of memory, or froze), the next one uses the light
+// graphics. Anything that goes wrong is shown on the screen, so it can be read out or photographed (Xbox has no console).
+(function () {
+  var K = 'carBoot', xb = /Xbox/i.test(navigator.userAgent), n = 0, frames = 0, ok = false, keep = false, t0 = Date.now();
+  function put(v) { try { v ? localStorage.setItem(K, v) : localStorage.removeItem(K); } catch (e) {} }
+  try { n = +localStorage.getItem(K) || 0; } catch (e) {}
+  put(n + 1);
+  function note(m) { var go = function () { var b = document.getElementById('boot-error'); if (!b) { b = document.createElement('div'); b.id = 'boot-error'; document.body.appendChild(b); } if (b.textContent.length < 500) b.textContent += (b.textContent ? '\n' : '') + m; }; if (document.body) go(); else addEventListener('DOMContentLoaded', go); }
+  window.BOOT = {
+    safe: n > 0,
+    frame: function () {
+      if (ok) return; if (!frames++) document.getElementById('go').textContent = 'Start driving';
+      if (frames > 15 && Date.now() - t0 > 3000) { ok = true; keep = xb && n > 0; put(keep ? 1 : 0); var b = document.getElementById('boot-error'); if (b && b.dataset.slow) b.remove(); }
+    },
+    lost: function () {          // the graphics chip gave up: once more in light mode, then say so instead of going round for ever
+      var c = 0; try { c = +sessionStorage.getItem('carLost') || 0; sessionStorage.setItem('carLost', c + 1); } catch (e) { c = 9; }
+      if (c < 2) { keep = true; put(1); setTimeout(function () { location.reload(); }, 1500); } else note('The graphics stopped working (out of memory). Close the browser all the way, then open the game again.');
+    }
+  };
+  addEventListener('pagehide', function () { if (!keep) put(0); });      // (closed on purpose, not a crash)
+  addEventListener('error', function (e) { if (ok) return; var t = e.target; note(t && t !== window && (t.src || t.href) ? 'Could not load ' + String(t.src || t.href).split('/').pop() : 'Problem starting: ' + (e.message || 'unknown') + (e.filename ? ' (' + e.filename.split('/').pop().split('?')[0] + ':' + e.lineno + ')' : '')); }, true);
+  addEventListener('unhandledrejection', function (e) { if (!ok) note('Problem starting: ' + (e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () { if (frames) return; note('Still loading… If it never starts, close the browser all the way and open it again.'); var b = document.getElementById('boot-error'); if (b) b.dataset.slow = 1; }, 40000);
+})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -79,7 +105,7 @@
   <div class="logo">CAR WORLD</div>
   <div class="sub">Drive around the city. Hop out and take a different car.</div>
   <div id="daily-card"></div>
-  <button id="go">Start driving</button>
+  <button id="go">Loading…</button>
   <button id="go-friends" class="alt">👥 Play with friends</button>
   <div class="keys">
     <b>Drive:</b> ↑ gas · ↓ brake / reverse · ← → steer · Shift skid · Space 🚀 boost<br>
@@ -92,6 +118,6 @@
   <div class="keys-touch">Stick: steer and walk · <b>GAS</b> / <b>BRAKE</b> · <b>IN / OUT</b> hops in and out<br>🚀 boost · ⚙️ the vehicle's special trick · 🚨 siren · 📯 horn · ↺ back on the road<br>Drag the screen to look around · tap the map to make it big: pinch to zoom, tap a spot to drop a 📍 pin and follow the light</div>
 </div>
 
-<script type="module" src="src/main.js?v=3cf7831"></script>
+<script type="module" src="src/main.js?v=f67cebc"></script>
 </body>
 </html>

@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js?v=3cf7831';
-import { groundHeight } from './layout.js?v=3cf7831';
-import { pushCircle } from './collide.js?v=3cf7831';
-import { inArena, dirtAt } from './arenamap.js?v=3cf7831';
+import { buildModel } from './models.js?v=f67cebc';
+import { groundHeight } from './layout.js?v=f67cebc';
+import { pushCircle } from './collide.js?v=f67cebc';
+import { inArena, dirtAt } from './arenamap.js?v=f67cebc';
 
 const G = 9.8;
 
@@ -272,7 +272,13 @@ export class Vehicle {
     const len = Math.hypot(lx, lz) || 1, ix = -lx / len, iz = -lz / len, R = 1.3, seed = Math.random() * 10, bend = this.detailed ? buckle : rough;
     this.parts.body.traverse((o) => {
       if (!o.isMesh || o.isSprite || o.geometry.userData.solid || o.rotation.x || o.rotation.y || o.rotation.z || o.scale.x !== 1) return;
-      const g = o.geometry, P = g.attributes.position; if (!P) return;
+      let g = o.geometry; if (!g.attributes.position) return;
+      if (g.userData.shared) {          // (still the shape every car of this kind uses: only take a copy if the hit reaches it)
+        const b = g.boundingBox, qx = lx - o.position.x, qz = lz - o.position.z;
+        if (Math.hypot(Math.max(b.min.x - qx, 0, qx - b.max.x), Math.max(b.min.z - qz, 0, qz - b.max.z)) > R) return;
+        g = o.geometry = g.clone(); g.userData = {};
+      }
+      const P = g.attributes.position;
       if (!g.userData.orig) { g.userData.orig = P.array.slice(); g.userData.origN = g.attributes.normal ? g.attributes.normal.array.slice() : null; }
       const O = g.userData.orig, a = P.array, ox = o.position.x, oz = o.position.z;
       let moved = false;

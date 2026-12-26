@@ -2,48 +2,49 @@
 // vehicle, fly a helicopter and jump out in a wingsuit.
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=3cf7831';       // (first: it changes how every material does haze)
-import { Gfx } from './gfx.js?v=3cf7831';
-import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=3cf7831';
-import { buildCity } from './city.js?v=3cf7831';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=3cf7831';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=3cf7831';
-import { Helicopter } from './heli.js?v=3cf7831';
-import { Person } from './person.js?v=3cf7831';
-import { Input } from './input.js?v=3cf7831';
-import { Sfx } from './sfx.js?v=3cf7831';
-import { Minimap } from './minimap.js?v=3cf7831';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=3cf7831';
-import { Party } from './party.js?v=3cf7831';
-import { DayNight } from './daynight.js?v=3cf7831';
-import { Weather } from './weather.js?v=3cf7831';
-import { Tornado } from './tornado.js?v=3cf7831';
-import { Bunkers } from './bunkers.js?v=3cf7831';
-import { Homes } from './homes.js?v=3cf7831';
-import { Grass } from './grass.js?v=3cf7831';
-import { Damage } from './damage.js?v=3cf7831';
-import { Effects } from './effects.js?v=3cf7831';
-import { spinBrushes } from './carcare.js?v=3cf7831';
-import { Traffic } from './traffic.js?v=3cf7831';
-import { Chase } from './chase.js?v=3cf7831';
-import { Fires } from './fires.js?v=3cf7831';
-import { Radio } from './radio.js?v=3cf7831';
-import { Digging } from './dig.js?v=3cf7831';
-import { Store } from './store.js?v=3cf7831';
-import { Junkyard } from './junkyard.js?v=3cf7831';
-import { Plane } from './planes.js?v=3cf7831';
-import { Military } from './military.js?v=3cf7831';
-import { onRoad } from './layout.js?v=3cf7831';
-import { Racing } from './race.js?v=3cf7831';
-import { GRID, DRAG, PADS, START } from './track.js?v=3cf7831';
-import { ArenaGames } from './stunts.js?v=3cf7831';
-import { Daily } from './daily.js?v=3cf7831';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=3cf7831';
+import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=f67cebc';       // (first: it changes how every material does haze)
+import { Gfx } from './gfx.js?v=f67cebc';
+import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=f67cebc';
+import { buildCity } from './city.js?v=f67cebc';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=f67cebc';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=f67cebc';
+import { Helicopter } from './heli.js?v=f67cebc';
+import { Person } from './person.js?v=f67cebc';
+import { Input } from './input.js?v=f67cebc';
+import { Sfx } from './sfx.js?v=f67cebc';
+import { Minimap } from './minimap.js?v=f67cebc';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=f67cebc';
+import { Party } from './party.js?v=f67cebc';
+import { DayNight } from './daynight.js?v=f67cebc';
+import { Weather } from './weather.js?v=f67cebc';
+import { Tornado } from './tornado.js?v=f67cebc';
+import { Bunkers } from './bunkers.js?v=f67cebc';
+import { Homes } from './homes.js?v=f67cebc';
+import { Grass } from './grass.js?v=f67cebc';
+import { Damage } from './damage.js?v=f67cebc';
+import { Effects } from './effects.js?v=f67cebc';
+import { spinBrushes } from './carcare.js?v=f67cebc';
+import { Traffic } from './traffic.js?v=f67cebc';
+import { Chase } from './chase.js?v=f67cebc';
+import { Fires } from './fires.js?v=f67cebc';
+import { Radio } from './radio.js?v=f67cebc';
+import { Digging } from './dig.js?v=f67cebc';
+import { Store } from './store.js?v=f67cebc';
+import { Junkyard } from './junkyard.js?v=f67cebc';
+import { Plane } from './planes.js?v=f67cebc';
+import { Military } from './military.js?v=f67cebc';
+import { onRoad } from './layout.js?v=f67cebc';
+import { Racing } from './race.js?v=f67cebc';
+import { GRID, DRAG, PADS, START } from './track.js?v=f67cebc';
+import { ArenaGames } from './stunts.js?v=f67cebc';
+import { Daily } from './daily.js?v=f67cebc';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=f67cebc';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
 const gfxQ = new URLSearchParams(location.search).get('gfx');
-const LOW = gfxQ ? gfxQ === 'low' : IS_XBOX || IS_TOUCH;
+const LOW = gfxQ ? gfxQ === 'low' : IS_XBOX || IS_TOUCH || !!window.BOOT?.safe;      // (safe: the last try never got going, see index.html)
+const LITE = IS_XBOX && !!window.BOOT?.safe;      // an Xbox that couldn't start last time: no sky photo, no far shadows
 const MPH = 0.44704;
 
 // ---------- renderer, sky, light
@@ -55,7 +56,7 @@ renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.72;
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => location.reload(), 1500); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (window.BOOT) BOOT.lost(); else setTimeout(() => location.reload(), 1500); });
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 9000);
@@ -76,7 +77,7 @@ function reflections() {
 }
 reflections();
 // the Snow Game's sky photo (atmos.js turns it so its sun lines up with our sunlight)
-new RGBELoader().load('assets/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr', (hdr) => {
+if (!LITE) new RGBELoader().load('assets/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr', (hdr) => {
   hdr.wrapS = THREE.RepeatWrapping; hdr.minFilter = hdr.magFilter = THREE.LinearFilter; hdr.generateMipmaps = false; hdr.needsUpdate = true;
   sky.u.photo.value = hdr; sky.u.hasPhoto.value = 1;
   const { day, dusk, grey } = sky.u, was = [day.value, dusk.value, grey.value]; day.value = 1; dusk.value = grey.value = 0;
@@ -244,7 +245,7 @@ let inBunker = null, twWas = null, rebuildT = 0, wreckTold = false;
 const damage = new Damage(scene, city.houses);
 // everything gets its real surface, and the whole town's shadows get drawn once
 enhance(scene);
-const shadows = () => { city.trees.baking(true); bakeShadows(renderer, city.group, { low: LOW }); city.trees.baking(false); };
+const shadows = () => { if (LITE) return; city.trees.baking(true); bakeShadows(renderer, city.group, { low: LOW }); city.trees.baking(false); };
 shadows();
 const grass = LOW ? null : new Grass(scene, renderer, city.group, { extras });
 const homes = new Homes(scene, city.houses, { sfx, low: LOW, flash: (t, d) => flash(t, d) });
@@ -370,7 +371,7 @@ function begin() { if (started) return; started = true; ui.start.classList.add('
 async function showcar() {
   const v = vehicles[0]; if (LOW || v.detailed || new URLSearchParams(location.search).get('car') === 'simple') return;
   try {
-    const { dress } = await import('./showcar.js?v=3cf7831');
+    const { dress } = await import('./showcar.js?v=f67cebc');
     const swap = await dress(v, (g) => { scene.add(g); return renderer.compileAsync(g, camera, scene).finally(() => scene.remove(g)); });
     const go = () => { if (v.remote) { setTimeout(go, 1000); return; } swap(); if (P.mode === 'drive' && P.vehicle === v) person.sitOn(v); };
     go();
@@ -1118,6 +1119,7 @@ function frame() {
   city.trees.update(camera.position);
   if (grass) grass.update(camera.position, homes.k > 0.9 ? 0 : [1, 0.8, 0.55, 0.35, 0, 0][gfx.tier] ?? 0);
   gfx.render(dt);
+  if (window.BOOT) BOOT.frame();
 }
 
 const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost'), tSkid = $('t-skid'), tRadio = $('t-radio'), tReset = $('t-reset'), tHorn = $('t-horn');

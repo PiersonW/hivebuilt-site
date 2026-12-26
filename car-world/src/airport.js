@@ -1,10 +1,10 @@
 // Car World Airport (the countryside square north-west of town): a long runway with markings and edge
 // lights, an apron with the planes you can fly (planes.js), a terminal with a big airliner at the gate, a
 // control tower, a hangar and a windsock.
-import { airliner } from './planes.js?v=3cf7831';
+import { airliner } from './planes.js?v=f67cebc';
 import * as THREE from 'three';
-import { addBox, addCircle } from './collide.js?v=3cf7831';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=3cf7831';
+import { addBox, addCircle } from './collide.js?v=f67cebc';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=f67cebc';
 
 export function buildAirport(group, cell) {
   const out = { planes: [], lights: null };

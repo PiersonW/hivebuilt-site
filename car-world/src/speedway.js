@@ -4,9 +4,9 @@
 //
 // Returns handles the race code lights up: { lights: [5 materials], tree: [lane0, lane1], board(lines), padRings }.
 import * as THREE from 'three';
-import { SPEEDWAY as S, CIRCUIT, TRACK_W, START, GRID, DRAG, PADDOCK, PADS, GATE, STEP } from './track.js?v=3cf7831';
-import { addBox, addCircle } from './collide.js?v=3cf7831';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=3cf7831';
+import { SPEEDWAY as S, CIRCUIT, TRACK_W, START, GRID, DRAG, PADDOCK, PADS, GATE, STEP } from './track.js?v=f67cebc';
+import { addBox, addCircle } from './collide.js?v=f67cebc';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=f67cebc';
 
 const W2 = TRACK_W / 2;
 
