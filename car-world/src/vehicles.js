@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js?v=20261226';
-import { groundHeight } from './layout.js?v=20261226';
-import { pushCircle } from './collide.js?v=20261226';
-import { inArena, dirtAt } from './arenamap.js?v=20261226';
+import { buildModel } from './models.js?v=20261226b';
+import { groundHeight } from './layout.js?v=20261226b';
+import { pushCircle } from './collide.js?v=20261226b';
+import { inArena, dirtAt } from './arenamap.js?v=20261226b';
 
 const G = 9.8;
 
@@ -19,7 +19,7 @@ const MPH = 0.44704;
 const E = (idle, red, gears, cyl, tone) => ({ idle, red, gears, cyl, tone });
 
 export const SPECS = {
-  sports: { name: 'Sports Car', note: 'Fast! Hold Space to drift.', max: 130 * MPH, accel: 10, brake: 15, rev: 9, grip: 9, lat: 13, steerMax: 0.62, wheelbase: 2.6, mass: 1300, length: 4.4, width: 1.95, cam: { dist: 7.2, height: 2.4 }, engine: E(950, 7800, 6, 8, 'sport'), horn: 'car' },
+  sports: { name: 'Sports Car', note: 'Fast! Hold Shift to skid.', max: 130 * MPH, accel: 10, brake: 15, rev: 9, grip: 9, lat: 13, steerMax: 0.62, wheelbase: 2.6, mass: 1300, length: 4.4, width: 1.95, cam: { dist: 7.2, height: 2.4 }, engine: E(950, 7800, 6, 8, 'sport'), horn: 'car' },
   pickup: { name: 'Pickup Truck', note: 'Big tires, big fun.', max: 100 * MPH, accel: 6.2, brake: 11, rev: 10, grip: 6.5, lat: 9, steerMax: 0.58, wheelbase: 3.6, mass: 2400, length: 5.7, width: 2.1, cam: { dist: 8.5, height: 3.0 }, engine: E(700, 5200, 5, 8, 'truck'), horn: 'truck' },
   police: { name: 'Police Car', note: 'Q for lights and siren.', max: 118 * MPH, accel: 8, brake: 14, rev: 10, grip: 8, lat: 11.5, steerMax: 0.6, wheelbase: 2.9, mass: 1800, length: 4.95, width: 1.98, cam: { dist: 7.8, height: 2.6 }, engine: E(800, 6500, 6, 8, 'sedan'), horn: 'car', siren: 'police' },
   fire: { name: 'Fire Truck', note: 'Q siren · H air horn · F ladder & water hose. Heavy: brake early!', max: 68 * MPH, accel: 3.0, brake: 6.5, rev: 5, grip: 5.5, lat: 5.5, steerMax: 0.55, wheelbase: 5.4, mass: 15000, length: 9.6, width: 2.5, cam: { dist: 15, height: 5.2 }, engine: E(600, 2300, 6, 6, 'diesel'), horn: 'air', siren: 'fire', beeper: true, air: true, action: 'Ladder & water' },

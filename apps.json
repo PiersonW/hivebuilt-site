@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-09",
+ "updated": "2026-12-26",
  "apps": [
   {
    "id": "com.pingmobileapp.ping",
@@ -15,7 +15,7 @@
    "pitch": "The dice dare party game for game nights and get-togethers.",
    "icon": "https://hivebuilt.dev/doubles-for-nothing/icon.png",
    "ios": "6832406576",
-   "android": null
+   "android": "dev.hivebuilt.doublesfornothing"
   },
   {
    "id": "dev.hivebuilt.readyshelf",
@@ -31,7 +31,7 @@
    "pitch": "See what porch and farm stands near you have out right now, or post what your own stand has today.",
    "icon": "https://hivebuilt.dev/porch-stand/icon.png",
    "ios": "6835310225",
-   "android": null
+   "android": "dev.hivebuilt.porchstand"
   },
   {
    "id": "com.tryrvnb.app",
@@ -47,7 +47,7 @@
    "pitch": "The party game where you guess whether your friends are telling the truth.",
    "icon": "https://hivebuilt.dev/he-said-she-said/icon.png",
    "ios": "6832744276",
-   "android": null
+   "android": "dev.hivebuilt.hesaidshesaid"
   },
   {
    "id": "dev.hivebuilt.roadrivals",
@@ -55,7 +55,7 @@
    "pitch": "Road trip spotting games with one live leaderboard for everyone in the car. Passengers only.",
    "icon": "https://hivebuilt.dev/road-rivals/icon.png",
    "ios": "6832172110",
-   "android": null
+   "android": "dev.hivebuilt.roadrivals"
   },
   {
    "id": "dev.hivebuilt.gardenwalk",
@@ -71,7 +71,7 @@
    "pitch": "A hive tracker for walking the bee yard: big buttons, quick notes, and to-dos that keep themselves.",
    "icon": "https://hivebuilt.dev/yard-walk/icon.png",
    "ios": "6832870504",
-   "android": null
+   "android": "dev.hivebuilt.yardwalk"
   },
   {
    "id": "dev.hivebuilt.tidyyear",
@@ -95,7 +95,7 @@
    "pitch": "Save recipes from websites, screenshots and handwritten cards, and bake with cups or grams.",
    "icon": "https://hivebuilt.dev/crumb-box/icon.png",
    "ios": "6838196322",
-   "android": null
+   "android": "dev.hivebuilt.recipebox"
   },
   {
    "id": "dev.hivebuilt.localperks",
@@ -111,7 +111,7 @@
    "pitch": "A candy-matching race game for kids.",
    "icon": "https://hivebuilt.dev/gumdrop-dash/icon.png",
    "ios": "6834923290",
-   "android": null
+   "android": "dev.hivebuilt.sprinklesprint"
   }
  ]
 }

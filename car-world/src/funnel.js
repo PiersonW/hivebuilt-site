@@ -1,9 +1,9 @@
 // The tornado's cloud, drawn as real smoke: the picture card walks along every line of sight and adds up how
 // thick the swirling dust is (tornado.js moves it about). Buildings in front of it hide it properly.
 import * as THREE from 'three';
-import { noiseTex } from './noisetex.js?v=20261226';
-import { uTime, SUN_GLSL } from './atmos.js?v=20261226';
-import { uNight } from './surfaces.js?v=20261226';
+import { noiseTex } from './noisetex.js?v=20261226b';
+import { uTime, SUN_GLSL } from './atmos.js?v=20261226b';
+import { uNight } from './surfaces.js?v=20261226b';
 
 export function funnel(H) {
   const T = 205, g = new THREE.CylinderGeometry(285, 285, T, 40, 1).translate(0, T / 2, 0);

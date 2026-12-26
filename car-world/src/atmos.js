@@ -1,7 +1,7 @@
 // Air and sky: haze that every material in the game shares (thicker down low, clearer up high,
 // glowing toward the sun), and the sky dome that melts into it at the horizon.
 import * as THREE from 'three';
-import { noiseTex } from './noisetex.js?v=20261226';
+import { noiseTex } from './noisetex.js?v=20261226b';
 
 export const SUN = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 38), THREE.MathUtils.degToRad(215));
 const f = (x) => x.toFixed(5);

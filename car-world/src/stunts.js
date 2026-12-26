@@ -8,8 +8,8 @@
 //   - With friends (party.js runs the rules): the host can start a Derby (everyone in a derby car) or
 //     Stunts (everyone in a monster truck, 2 minutes, most points wins).
 import * as THREE from 'three';
-import { Vehicle, impacts } from './vehicles.js?v=20261226';
-import { A, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=20261226';
+import { Vehicle, impacts } from './vehicles.js?v=20261226b';
+import { A, R, STRAIGHT, GATE, JUNK, JUNK_H, CRUSHED_H, DERBY_PAD, inArena, onFloor, junkAt, dirtHeight, derbySpots } from './arenamap.js?v=20261226b';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DERBY_TIME = 150;
@@ -17,6 +17,14 @@ const AI_COLORS = [0x3a86ff, 0x2ec4b6, 0xff006e, 0x8338ec, 0xfb5607, 0x06d6a0, 0
 const AI_NAMES = ['Blue', 'Teal', 'Pink', 'Purple', 'Orange', 'Mint', 'Yellow'];
 const fmtT = (t) => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const onArenaFloor = (v) => inArena(v.pos.x, v.pos.z) && onFloor(v.pos.x - A.x, v.pos.z - A.z);
+
+/** A pile of derby cars can shove one into the wall and out the other side: put it back in (the gate stays open). */
+function keepIn(v) {
+  const u = v.pos.x - A.x, w = v.pos.z - A.z, m = R - 0.8;
+  if (w < 0 && u > GATE.u0 - 1 && u < GATE.u1 + 1) return;
+  const cu = clamp(u, -STRAIGHT, STRAIGHT), d = Math.hypot(u - cu, w);
+  if (d > m) { v.pos.x = A.x + cu + (u - cu) * m / d; v.pos.z = A.z + w * m / d; }
+}
 
 export class ArenaGames {
   /** hooks: { flash(text, t), beep(f, dur), crunch(strength) } */
@@ -167,6 +175,7 @@ export class ArenaGames {
       return;
     }
     if (!d.over) d.clock += dt;
+    for (const c of [d.v, ...d.cars]) keepIn(c);
     for (const c of d.cars) this._driveDerby(c, dt, field);
     // smoke from the hurt ones
     this.puffT -= dt;

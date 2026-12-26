@@ -8,7 +8,7 @@
 <title>Car World</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=20261226">
+<link rel="stylesheet" href="style.css?v=20261226b">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -28,6 +28,7 @@
   <canvas id="minimap" width="170" height="170"></canvas>
   <a id="home" class="hidden" href="#">← Plaza</a>
   <button id="party-btn" class="hud-btn">👥<span class="lbl"> Friends</span></button>
+  <button id="daily-btn" class="hud-btn" title="Today's challenges">📅<span class="lbl"> 0/3</span></button>
   <button id="clock-btn" class="hud-btn" title="Skip ahead 3 hours (T)">☀️ 8:00 AM</button>
   <button id="wx-btn" class="hud-btn" title="Rain on / off (Y)">☀️ Dry</button>
   <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-sub"></div></div>
@@ -72,10 +73,12 @@
   <div id="mapbtns"><button id="map-close" aria-label="Close the map">✕</button><button id="map-in" aria-label="Zoom in">＋</button><button id="map-out" aria-label="Zoom out">－</button><button id="map-unpin" aria-label="Take the pin away">📍✕</button></div></div>
   <div class="maphint" id="maphint">Tap a spot to drop a pin · pinch or scroll to zoom · drag to move · M to close</div></div>
 
+<div id="daily-panel" class="hidden"><div id="daily-body"></div><button id="daily-close">Close</button></div>
 
 <div id="start">
   <div class="logo">CAR WORLD</div>
   <div class="sub">Drive around the city. Hop out and take a different car.</div>
+  <div id="daily-card"></div>
   <button id="go">Start driving</button>
   <button id="go-friends" class="alt">👥 Play with friends</button>
   <div class="keys">
@@ -88,6 +91,6 @@
   <div class="keys-touch">Stick: steer and walk · <b>GAS</b> / <b>BRAKE</b> · <b>IN / OUT</b> hops in and out<br>🚀 boost · ⚙️ the vehicle's special trick · 🚨 siren · 📯 horn · ↺ back on the road<br>Drag the screen to look around · tap the map to make it big: pinch to zoom, tap a spot to drop a 📍 pin and follow the light</div>
 </div>
 
-<script type="module" src="src/main.js?v=20261226"></script>
+<script type="module" src="src/main.js?v=20261226b"></script>
 </body>
 </html>

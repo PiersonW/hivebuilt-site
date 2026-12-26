@@ -6,7 +6,7 @@
 // own; wrecking one moves just those (and remembers where they were). Trees and lamps are instanced
 // (kit.js): each one is tipped over by its instance matrix.
 import * as THREE from 'three';
-import { props } from './kit.js?v=20261226';
+import { props } from './kit.js?v=20261226b';
 
 const CELL = 40;
 

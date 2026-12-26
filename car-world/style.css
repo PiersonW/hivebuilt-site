@@ -208,6 +208,9 @@ body.map-open #minimap, body.map-open #touch, body.map-open #help { display: non
 #daily-btn { top: 100px; right: 16px; }
 .touch-mode #daily-btn { top: 62px; right: 110px; }
 @media (max-width: 600px) { #daily-btn { top: 136px; } }
-@media (max-aspect-ratio: 1/1) { .touch-mode #daily-btn { top: 50px; right: 10px; } }
+/* phone held upright: the button in the empty top left corner, the messages under the map */
+@media (max-aspect-ratio: 1/1) { .touch-mode #daily-btn { top: 10px; left: 10px; right: auto; } .touch-mode #daily-prog { top: 262px; } .touch-mode #daily-toast { top: 304px; width: max-content; } }
+/* the start screen on laptops: smaller, and it scrolls rather than cutting off the title */
+@media (max-height: 940px) { #start { gap: 10px; justify-content: safe center; overflow-y: auto; } #start > * { flex-shrink: 0; } #start .logo { font-size: clamp(34px, min(8vh, 10.5vw), 72px); line-height: 1.1; } #start .sub { display: none; } #start .keys { line-height: 1.5; font-size: 12px; } }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) { .touch-mode #daily-btn { top: 8px; right: 316px; } }
 @media (max-height: 520px) { #start { gap: 8px; justify-content: flex-start; overflow-y: auto; } #start .logo { font-size: 38px; } #start .sub { display: none; } #daily-card .dc-row { padding: 2px 0; font-size: 12px; } #daily-card .dc-bar, #daily-card .dc-tx em { display: none; } }
