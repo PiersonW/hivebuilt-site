@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Reef Runner</title>
+<meta name="description" content="Hold on to your dive scooter and explore a living reef: races, shipwrecks, sharks, whales, waves and an island."><meta name="theme-color" content="#04354a"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=0f5e6aa">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body class="title">
+<canvas id="c" tabindex="0" aria-label="Reef Runner game"></canvas>
+<div id="hud" hidden>
+  <div id="race" hidden></div><div id="surf" hidden></div><div id="threat"></div><div id="reticle"></div><div id="count"></div><div id="big"></div><div id="pops"></div><div id="toasts" role="status"></div><div id="prompt"></div><div id="goal"></div>
+  <div id="tl"><b id="coins">0</b><span id="bag"></span></div>
+  <div id="gauges"><div id="depth"></div><label>Air<i><u id="g-air"></u></i></label><label>Boost<i><u id="g-bat"></u></i></label><label>Health<i><u id="g-hp"></u></i></label></div>
+  <div id="mini"><canvas width="320" height="320"></canvas><span></span></div>
+  <div id="pad"><button data-hold="boost">Boost</button><button data-hold="up">Up</button><button data-hold="down">Down</button><button data-tap="fire">Spear</button><button data-tap="use">Use</button><button data-tap="map">Map</button><button data-tap="pause">Menu</button></div>
+</div>
+<div id="fade"></div>
+<main id="panel" hidden></main>
+<section id="titlecard"><h1>Reef Runner</h1><p>Hold on tight. The whole reef is yours.</p><div id="load"><i></i><span>Filling the ocean</span></div><nav hidden><button id="play" class="go">Dive in</button><button id="how">Controls</button><button id="opts">Settings</button></nav></section>
+<script type="module" src="src/main.js?v=0f5e6aa"></script>
+</body></html>
