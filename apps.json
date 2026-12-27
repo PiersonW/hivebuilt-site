@@ -103,7 +103,7 @@
    "pitch": "Punch-card rewards for local businesses, all in one app.",
    "icon": "https://hivebuilt.dev/main-street-perks/icon.png",
    "ios": "6835002754",
-   "android": null
+   "android": "dev.hivebuilt.localperks"
   },
   {
    "id": "dev.hivebuilt.sprinklesprint",
@@ -119,7 +119,7 @@
    "pitch": "Learn piano by seeing it: the keys to press light up while the sheet music scrolls by, as slowly as you like.",
    "icon": "https://hivebuilt.dev/glow-keys/icon.png",
    "ios": "6844395117",
-   "android": null
+   "android": "dev.hivebuilt.glowkeys"
   },
   {
    "id": "dev.hivebuilt.glowstrings",
@@ -127,7 +127,7 @@
    "pitch": "Learn guitar by seeing it: where each finger goes on the neck and what to strum or pick, as slowly as you like.",
    "icon": "https://hivebuilt.dev/glow-strings/icon.png",
    "ios": "6844687414",
-   "android": null
+   "android": "dev.hivebuilt.glowstrings"
   }
  ]
 }
