@@ -21,6 +21,8 @@
   ul { padding-left: 22px; }
   li { margin: 6px 0; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 20px 0; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+  .btn { display: inline-block; color: var(--accent); text-decoration: none; font-weight: 700; padding: 9px 16px; border-radius: 12px; border: 1.5px solid var(--line); }
   footer { max-width: 720px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -29,7 +31,11 @@
 <div class="top"><img src="/glow-strings/icon.png" alt="" /><div><h1 id="title">A song for you</h1><p class="sub">Practice it in Glow Strings</p></div></div>
 <p>Someone recorded this on their guitar. Open it in Glow Strings to see the music, slow it down and play along.</p>
 <div class="card">
-<p><strong>1.</strong> <a href="https://apps.apple.com/app/id6844687414">Get Glow Strings</a> if you don't have it yet.</p>
+<p><strong>1.</strong> Get Glow Strings if you don't have it yet.</p>
+<div class="btns">
+<a class="btn" href="https://apps.apple.com/app/apple-store/id6844687414?pt=129282446&amp;ct=shared-song&amp;mt=8" aria-label="Glow Strings on the App Store">App Store</a>
+<a class="btn" href="https://play.google.com/store/apps/details?id=dev.hivebuilt.glowstrings&amp;referrer=utm_source%3Dshared-song%26utm_medium%3Dweb%26utm_campaign%3Dhivebuilt" aria-label="Glow Strings on Google Play">Google Play</a>
+</div>
 <p><strong>2.</strong> <a id="open" href="glowstrings://">Open this song in Glow Strings</a></p>
 </div>
 </main>
