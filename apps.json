@@ -112,6 +112,22 @@
    "icon": "https://hivebuilt.dev/gumdrop-dash/icon.png",
    "ios": "6834923290",
    "android": "dev.hivebuilt.sprinklesprint"
+  },
+  {
+   "id": "dev.hivebuilt.glowkeys",
+   "name": "Glow Keys",
+   "pitch": "Learn piano by seeing it: the keys to press light up while the sheet music scrolls by, as slowly as you like.",
+   "icon": "https://hivebuilt.dev/glow-keys/icon.png",
+   "ios": "6844395117",
+   "android": null
+  },
+  {
+   "id": "dev.hivebuilt.glowstrings",
+   "name": "Glow Strings",
+   "pitch": "Learn guitar by seeing it: where each finger goes on the neck and what to strum or pick, as slowly as you like.",
+   "icon": "https://hivebuilt.dev/glow-strings/icon.png",
+   "ios": "6844687414",
+   "android": null
   }
  ]
 }
