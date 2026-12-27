@@ -1,5 +1,5 @@
 // You, the bug: crawling, hurrying, powers, and what happens when a shoe comes down.
-import { clamp, damp, ss, wrap, lerp } from './util.js?v=3512be4'; import { S } from './save.js?v=3512be4';
+import { clamp, damp, ss, wrap, lerp } from './util.js?v=0aaa0da'; import { S } from './save.js?v=0aaa0da';
 const PI = Math.PI, G = 6, segD = (px, pz, c) => { const dx = c[3] - c[0], dz = c[5] - c[2], l = dx * dx + dz * dz, t = l ? clamp(((px - c[0]) * dx + (pz - c[2]) * dz) / l) : 0, x = c[0] + dx * t, z = c[2] + dz * t; return [Math.hypot(px - x, pz - z), x, z, c[1] + (c[4] - c[1]) * t]; };
 export class Player {
   constructor(bug, W, start, goal) { this.bug = bug; this.d = bug.def; this.W = W; this.start = start; this.goal = goal; this.reset(); }
@@ -35,6 +35,6 @@ export class Player {
   }
   kick(nx, nz, v, ev, w) { this.state = 'tumble'; this.st = 0; this.pw = 0; this.jump = 0; this.vx = nx * v; this.vz = nz * v; this.vy = .75; this.y = Math.max(this.y, .004); this.wing = this.fly = 0; ev.push(['kick', w]); }
   pose(dt, sp) {
-    const b = this.bug, g = b.g, tum = this.state === 'tumble'; this.clock = (this.clock || 0) + dt; b.tick(dt, { speed: sp, turn: this.turn, air: this.jump || tum || this.y > .02, vy: this.vy, flat: this.flat, wing: this.wing, roll: this.pw > 0 && this.d.id === 'pill' ? this.roll : tum && b.ballM ? this.tum : null, brace: this.brace, fly: this.fly, crouch: this.danger, look: 0 }); g.position.set(this.x, this.y + .0004, this.z); g.rotation.set(0, this.yaw, 0); if (tum && !b.ballM) { g.rotation.set(this.tum, this.yaw, this.tum * .7, 'YXZ'); g.position.y += this.d.h * .5; } const q = this.sq, w = this.state === 'squish' ? 0 : Math.sin(Math.min(1, this.st * 2.2) * PI * 3) * Math.exp(-this.st * 7) * (this.squished ? .35 : 0); g.scale.set(1 + q * .55, Math.max(.06, 1 - q * .93 + w), 1 + q * .45); g.visible = !(this.safe > 0 && this.squished && Math.sin(this.clock * 34) > .55 && this.state === 'ok');
+    const b = this.bug, g = b.g, tum = this.state === 'tumble'; this.clock = (this.clock || 0) + dt; b.tick(dt, { speed: sp, turn: this.turn, air: this.jump || tum || this.y > .02, vy: this.vy, flat: this.flat, wing: this.wing, roll: this.pw > 0 && this.d.id === 'pill' ? this.roll : tum && b.ballM ? this.tum : null, brace: this.brace, fly: this.fly, crouch: this.danger, look: 0, gaze: this.gaze === undefined || this.state === 'home' ? 0 : wrap(this.gaze - this.yaw) }); g.position.set(this.x, this.y + .0004, this.z); g.rotation.set(0, this.yaw, 0); if (tum && !b.ballM) { g.rotation.set(this.tum, this.yaw, this.tum * .7, 'YXZ'); g.position.y += this.d.h * .5; } const q = this.sq, w = this.state === 'squish' ? 0 : Math.sin(Math.min(1, this.st * 2.2) * PI * 3) * Math.exp(-this.st * 7) * (this.squished ? .35 : 0); g.scale.set(1 + q * .55, Math.max(.06, 1 - q * .93 + w), 1 + q * .45); g.visible = !(this.safe > 0 && this.squished && Math.sin(this.clock * 34) > .55 && this.state === 'ok');
   }
 }

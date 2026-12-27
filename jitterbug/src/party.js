@@ -1,5 +1,5 @@
 // Fills a dance floor: who comes, what they wear, where they start, and which dance they do.
-import * as THREE from 'three'; import { Dancer } from './dancer.js?v=3512be4'; import * as D from './dances.js?v=3512be4'; import { OUTFITS, BRIDE, GROOM, KIDS, choose, fitting } from './outfits.js?v=3512be4'; import { clamp, lerp, rng, TAU } from './util.js?v=3512be4';
+import * as THREE from 'three'; import { Dancer } from './dancer.js?v=0aaa0da'; import * as D from './dances.js?v=0aaa0da'; import { OUTFITS, BRIDE, GROOM, KIDS, choose, fitting } from './outfits.js?v=0aaa0da'; import { clamp, lerp, rng, TAU } from './util.js?v=0aaa0da';
 const PI = Math.PI;
 export class Party {
   constructor(room, mat, crowd, seed) {

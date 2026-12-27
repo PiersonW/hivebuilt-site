@@ -1,5 +1,5 @@
 // Every sound is made here, so there are no sound files. The band plays in time with the dancers' feet.
-import { S } from './save.js?v=3512be4'; import { clamp } from './util.js?v=3512be4';
+import { S } from './save.js?v=0aaa0da'; import { clamp } from './util.js?v=0aaa0da';
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const CH = { C: [48, 52, 55], F: [53, 57, 60], G: [55, 59, 62], Am: [57, 60, 64], Dm: [50, 53, 57], Em: [52, 55, 59], D: [50, 54, 57], A: [57, 61, 64], E: [52, 56, 59], Bb: [58, 62, 65], Gm: [55, 58, 62], Eb: [51, 55, 58], Cm: [48, 51, 55], Fm: [53, 56, 60], Ab: [56, 60, 63], G7: [55, 59, 65], C7: [48, 52, 58], F7: [53, 57, 63], A7: [57, 61, 67], D7: [50, 54, 60] };
 export class Sound {

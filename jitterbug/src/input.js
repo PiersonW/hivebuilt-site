@@ -1,5 +1,5 @@
 // Keyboard, mouse, Xbox controller and touch, turned into: walk x/y, look dx/dy, hurry, power, and button presses.
-import { clamp } from './util.js?v=3512be4'; import { S } from './save.js?v=3512be4';
+import { clamp } from './util.js?v=0aaa0da'; import { S } from './save.js?v=0aaa0da';
 const MAP = { Space: 'power', Enter: 'power', KeyV: 'view', KeyC: 'view', KeyR: 'again', Escape: 'pause', KeyP: 'pause' };
 export class Input {
   constructor(el) {

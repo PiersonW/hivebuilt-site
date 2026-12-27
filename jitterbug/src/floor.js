@@ -1,5 +1,5 @@
 // Dance floors: eight kinds, painted at bug scale, with a true mirror image of the room in the polish.
-import * as THREE from 'three'; import { bake, extend, U } from './mat.js?v=3512be4';
+import * as THREE from 'three'; import { bake, extend, U } from './mat.js?v=0aaa0da';
 const WD = `vec3 wd(vec2 q, float id, vec3 a, vec3 b, inout float h) { float hh2; vec3 k = wood(q, id, a, b, hh2); h += hh2 * 0.08; return k; }`;
 // each: T tile size in metres, code => c, r (roughness), h (height mm), g (glow); refl how mirror-like, F0
 export const FLOORS = {

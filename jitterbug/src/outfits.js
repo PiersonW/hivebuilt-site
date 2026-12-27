@@ -1,5 +1,5 @@
 // What people wear at each party. An outfit is a body recipe plus colours picked per dancer.
-import { person, mt, SL, PAT as P } from './body.js?v=3512be4';
+import { person, mt, SL, PAT as P } from './body.js?v=0aaa0da';
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const SKIN = ['#f3c7a6', '#e8b48f', '#d99e76', '#c68660', '#a56a45', '#7f4e31', '#5d3724', '#f0cdb4', '#8f5a3a', '#e2a987'], HAIR = ['#1b120d', '#2b1a10', '#4a2c17', '#6e4522', '#a8783c', '#d2a95c', '#120d0c', '#7c3216', '#33201a', '#0e0b0b'], GREY = ['#8d8a86', '#bdb9b2'];
 const lipOf = { f: ['#b3303a', '#a8263c', '#c2485a', '#8f2435'], m: ['#a8604f', '#955445'] };

@@ -1,6 +1,6 @@
 // The dances. Each one says where a dancer is on the floor at any beat (root), when each foot steps (cycle), and how the
 // body moves (pose). Feet work out their own landing spots from that, so a step never slides.
-import { clamp, lerp, ss, TAU, rng } from './util.js?v=3512be4';
+import { clamp, lerp, ss, TAU, rng } from './util.js?v=0aaa0da';
 const PI = Math.PI, h = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }, sn = Math.sin, cs = Math.cos, beat = (b) => Math.abs(sn(b * PI)), pop = (b) => { const f = b - Math.floor(b); return (1 - f) ** 2; };
 const S = (b, d, f, o = {}) => ({ b, d, f, ...o });
 // a person's own spot, a slow wander round it, and now and then a full turn
