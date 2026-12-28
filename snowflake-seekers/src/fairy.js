@@ -1,6 +1,6 @@
 // The little garden people. Toy figures on purpose: simple faces, chunky winter coats, two mittened hands.
 import * as THREE from 'three';
-import { damp, dAng, clamp } from './util.js?v=314c506';
+import { damp, dAng, clamp } from './util.js?v=dfb1e0a';
 export const LOOK = {
   skin: ['#ffe0cc', '#f6c9a3', '#dca377', '#b57a50', '#87553a', '#5c3a28'], hairc: ['#3a2618', '#7a4a24', '#c9812f', '#f2cf7a', '#c2452d', '#f0a6c8', '#8fb7ff', '#e9e9f2'],
   hair: ['Bun', 'Long', 'Pigtails', 'Short', 'Curly'], coat: ['#c8344c', '#e8749a', '#f0a03a', '#3f8f5f', '#3a78c2', '#7a55b8', '#2f9c9c', '#6b4a35'],

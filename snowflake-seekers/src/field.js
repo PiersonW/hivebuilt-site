@@ -1,8 +1,8 @@
 // The snow itself: every flake in the garden is a real one you can pick up. Drawn in one go with instancing;
 // shapes come from a stack of small distance pictures, so edges stay sharp up close.
 import * as THREE from 'three';
-import { N, EXT, RANGE, FLAKES, differs, bake } from './flakes.js?v=314c506';
-import { rng, clamp, mix, ease, surf } from './util.js?v=314c506';
+import { N, EXT, RANGE, FLAKES, differs, bake } from './flakes.js?v=dfb1e0a';
+import { rng, clamp, mix, ease, surf } from './util.js?v=dfb1e0a';
 export const R = 0.27, PER = 11;                       // flake radius; flakes per square unit of garden
 export const SIZES = { small: { n: 'Small', W: 8, D: 7 }, medium: { n: 'Medium', W: 11, D: 9 }, large: { n: 'Large', W: 15, D: 12 } };
 export const countFor = (s) => Math.min(N, Math.round(SIZES[s].W * SIZES[s].D * PER));
