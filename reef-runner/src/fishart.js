@@ -1,8 +1,8 @@
 // How sea animals are built: a body skinned round a side profile, painted skin with a pattern for each
 // kind, fins with rays, glassy eyes, and a swimming motion worked out on the graphics card.
 import * as THREE from 'three';
-import { rng, TAU, clamp, lerp, ss, curve, loft, merge, paint, at, C, noise } from './util.js?v=0f5e6aa';
-import { patch } from './ocean.js?v=0f5e6aa';
+import { rng, TAU, clamp, lerp, ss, curve, loft, merge, paint, at, C, noise } from './util.js?v=20b07e5';
+import { patch } from './ocean.js?v=20b07e5';
 
 const WANT = ['position', 'normal', 'uv', 'color'];
 // a flat fin given as rows of [x, y, z] from root (row 0) to tip; double sided; v runs through the fin strip of the skin

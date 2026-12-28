@@ -2,8 +2,8 @@
 // Thunder Bay, and the surface seen from above and below. The JS functions at the top match the shader ones,
 // so boats and swimmers sit exactly on the waves you see.
 import * as THREE from 'three';
-import { clamp, ss, rng, TAU } from './util.js?v=0f5e6aa';
-import { hAt, HALF, place } from './world.js?v=0f5e6aa';
+import { clamp, ss, rng, TAU } from './util.js?v=20b07e5';
+import { hAt, HALF, place } from './world.js?v=20b07e5';
 
 const V = (v) => ({ value: v });
 export const G = {          // shared by every shader

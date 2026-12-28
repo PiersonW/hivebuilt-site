@@ -1,7 +1,7 @@
 // The speargun: fire, spear on a line, fish into the catch bag. Protected animals are off limits.
 import * as THREE from 'three';
-import { S, save } from './save.js?v=0f5e6aa'; import { CAP } from './player.js?v=0f5e6aa'; import { hAt } from './world.js?v=0f5e6aa';
-import { patch } from './ocean.js?v=0f5e6aa';
+import { S, save } from './save.js?v=20b07e5'; import { CAP } from './player.js?v=20b07e5'; import { hAt } from './world.js?v=20b07e5';
+import { patch } from './ocean.js?v=20b07e5';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), UP = V(0, 1, 0), Z = V(0, 0, 1);
 export class Spear {
   constructor(g) { this.g = g; this.m = g.p.d.spear.clone(); this.m.visible = false; g.scene.add(this.m); this.line = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1, 4), patch(new THREE.MeshStandardMaterial({ color: 0xf0f0e0, roughness: .6 }), 'plain')); this.line.visible = false; this.line.frustumCulled = this.m.frustumCulled = false; g.scene.add(this.line); this.st = 0; this.bag = []; this.v = V(); this.from = V(); this.cool = 0; }

@@ -1,7 +1,7 @@
 // Sun, moon, sky and clouds through the day. The sky is also drawn into a small cube that the water mirrors.
 import * as THREE from 'three';
-import { G, GLSL, share } from './ocean.js?v=0f5e6aa';
-import { clamp, lerp, ss } from './util.js?v=0f5e6aa';
+import { G, GLSL, share } from './ocean.js?v=20b07e5';
+import { clamp, lerp, ss } from './util.js?v=20b07e5';
 
 const SKY = /* glsl */`
 uniform vec3 uZen, uHor, uGlow; uniform float uStar; uniform vec3 uMoon;
@@ -53,6 +53,8 @@ void main() { vec3 d = normalize(vD); vec3 c = d.y < 0.0 ? mix(uHor, vec3(0.03, 
     this.sun.color.copy(L); this.sun.intensity = night ? 2.4 : Math.max(hz, 0.15); this.hemi.color.copy(u.uZen.value).lerp(u.uHor.value, 0.45).multiplyScalar(1.05); this.hemi.groundColor.setRGB(0.40, 0.36, 0.28).multiplyScalar(day * 1.35); this.hemi.intensity = 1.0; this.night = night;
   }
   update(dt, focus, force) {
+    // down in the Great Blue Hole the walls shade everything: without this the shadow picture ends in a hard square
+    this.sun.shadow.intensity = 1 - ss(-10, -24, focus.y) * ss(95, 70, Math.hypot(focus.x - 570, focus.z + 170));
     this.sun.target.position.copy(focus); const s = this.rad * 2 / 2048; this.sun.target.position.set(Math.round(focus.x / s) * s, Math.round(focus.y / 2) * 2, Math.round(focus.z / s) * s); this.sun.position.copy(this.sun.target.position).addScaledVector(this.dir, 170); this.sun.target.updateMatrixWorld(); this.next -= dt;
     if (force || this.next <= 0) { this.next = 0.6; const e = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.cc.update(this.r, this.cs); this.r.shadowMap.autoUpdate = e;
       if (force || Math.abs(this.hour - this.last) > 0.25) { this.last = this.hour; const t = this.pm.fromCubemap(this.rt.texture, this.env); this.env = t; this.scene.environment = t.texture; this.scene.environmentIntensity = 0.45; } }

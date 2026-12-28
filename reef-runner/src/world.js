@@ -1,7 +1,7 @@
 // The map: Turtle Island (seen from above it's a sea turtle: shell, head, flippers, tail) and the sea floor
 // round it. Heights are worked out once at the start and kept in a grid. x = east, z = south, y = up, sea level = 0.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, fbm } from './util.js?v=0f5e6aa';
+import { clamp, lerp, ss, noise, fbm } from './util.js?v=20b07e5';
 
 export const HALF = 900, CELL = 1.5, N = 1200;           // the map is 1800 m across
 export const H = new Float32Array((N + 1) * (N + 1)), REEF = new Uint8Array((N + 1) * (N + 1));
@@ -20,6 +20,7 @@ export const PLACES = [
   { id: 'abyss', name: 'The Abyss', x: -560, z: -330, r: 170 },
   { id: 'jelly', name: 'Jellyfish Drift', x: 690, z: 170, r: 95 },
 ];
+export const MERMAID = { x: -130, z: -690, r: 70, y: -38 };          // not on the map: you have to find it
 export const place = (id) => PLACES.find((p) => p.id === id);
 
 // ---- the race channels ----
@@ -88,6 +89,7 @@ function make(x, z) {
     { const r = Math.hypot(x - hole.x, z - hole.z) + noise(x * 0.06, z * 0.06) * 4; m = 1 - ss(78, 125, r); if (m > 0) { h = lerp(h, -4.6 + noise(x * 0.09, z * 0.09) * 1.1, m); reef = lerp(reef, ss(36, 42, r) * 0.95, m); } const s = 1 - ss(30, 41, r); if (s > 0) h = lerp(h, -64 + r * 0.12, s); }
     // flat beds for the wrecks, the city and the kelp
     for (const [id, y, a, b, k] of [['galleon', -25, 40, 95, 0.12], ['city', -24, 70, 125, 0.18], ['plane', -17, 26, 70, 0.3], ['kelp', -18.5, 85, 140, 0.1], ['freighter', -29, 48, 105, 0.1]]) { m = near(x, z, place(id), a, b); if (m > 0) { h = lerp(h, y + fbm(x * 0.04, z * 0.04, 3) * 1.6, m); reef *= lerp(1, k, m); } }
+    m = near(x, z, MERMAID, 58, 112); if (m > 0) { h = lerp(h, MERMAID.y + fbm(x * 0.05, z * 0.05, 3) * 1.4, m); reef = lerp(reef, 0.45 * ss(26, 44, Math.hypot(x - MERMAID.x, z - MERMAID.z)), m); }
     // the Abyss
     { const r = Math.hypot((x - abyss.x) * 0.8, (z - abyss.z) * 1.15) + fbm(x * 0.02, z * 0.02, 3) * 34; const s = 1 - ss(60, 150, r); if (s > 0) { h = lerp(h, -104 + noise(x * 0.05, z * 0.05) * 4, s); reef *= 1 - s; } }
     // never let the floor come out of the water away from the beach

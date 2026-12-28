@@ -1,9 +1,9 @@
 // The fish: 20 kinds with their own shape and paint, living in schools round the map. Thousands are in the
 // world, but only schools near you swim (and get drawn).
 import * as THREE from 'three';
-import { rng, TAU, clamp, lerp, ss, damp, noise, C, at, paint, tube } from './util.js?v=0f5e6aa';
-import { hAt, reefAt, place, HALF } from './world.js?v=0f5e6aa';
-import { fishGeo, skin, swimMat, fin } from './fishart.js?v=0f5e6aa';
+import { rng, TAU, clamp, lerp, ss, damp, noise, C, at, paint, tube } from './util.js?v=20b07e5';
+import { hAt, reefAt, place, HALF } from './world.js?v=20b07e5';
+import { fishGeo, skin, swimMat, fin } from './fishart.js?v=20b07e5';
 
 const bars = (list, col) => (x, W, B) => { x.fillStyle = col; for (const [a, b, bend = 0] of list) { x.beginPath(); x.moveTo(a * W, 0); x.quadraticCurveTo((a + bend) * W, B / 2, a * W, B); x.lineTo(b * W, B); x.quadraticCurveTo((b + bend) * W, B / 2, b * W, 0); x.fill(); } };
 const both = (...f) => (...a) => f.forEach((g) => g(...a));

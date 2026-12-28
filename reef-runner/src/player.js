@@ -1,10 +1,10 @@
 // You: swimming with the scooter, walking on the sand, riding a jet ski or the boat, body-surfing under a
 // wave, and the camera that follows along.
 import * as THREE from 'three';
-import { clamp, lerp, damp, ss, wrap, TAU } from './util.js?v=0f5e6aa';
-import { hAt, nAt, pushOut, floorTop, place } from './world.js?v=0f5e6aa';
-import { G, waveAt, surfAt, SURF, surfA } from './ocean.js?v=0f5e6aa';
-import { S, save } from './save.js?v=0f5e6aa'; import { DOCK } from './props.js?v=0f5e6aa';
+import { clamp, lerp, damp, ss, wrap, TAU } from './util.js?v=20b07e5';
+import { hAt, nAt, pushOut, floorTop, place } from './world.js?v=20b07e5';
+import { G, waveAt, surfAt, SURF, surfA } from './ocean.js?v=20b07e5';
+import { S, save } from './save.js?v=20b07e5'; import { DOCK } from './props.js?v=20b07e5';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _n = V(), UP = V(0, 1, 0);
 export const CAP = { air: [240, 330, 430, 600], bat: [100, 140, 190, 260], motor: [1, 1.12, 1.25], bag: [8, 14, 24], gun: [15, 21, 28] };
 export class Player {
