@@ -1,11 +1,11 @@
 // Builds one place of the body from its description and keeps everything in it moving.
 import * as THREE from 'three';
-import { Field, Lane, smooth } from './field.js?v=3e63900';
-import { flesh, spark, glowTex, U } from './flesh.js?v=3e63900';
-import { FINDS } from './zones.js?v=3e63900';
-import * as B from './beings.js?v=3e63900';
-import { rng, clamp, ss, TAU } from './util.js?v=3e63900';
-import { MORE_STAGE, ShapeField } from './morestage.js?v=3e63900'; import { TINT } from './more.js?v=3e63900';
+import { Field, Lane, smooth } from './field.js?v=6cce306';
+import { flesh, spark, glowTex, U } from './flesh.js?v=6cce306';
+import { FINDS } from './zones.js?v=6cce306';
+import * as B from './beings.js?v=6cce306';
+import { rng, clamp, ss, TAU } from './util.js?v=6cce306';
+import { MORE_STAGE, ShapeField } from './morestage.js?v=6cce306'; import { TINT } from './more.js?v=6cce306'; import { TINT2 } from './more2.js?v=6cce306'; import { STAGE2 } from './morestage2.js?v=6cce306'; Object.assign(TINT, TINT2); Object.assign(MORE_STAGE, STAGE2);
 const V = () => new THREE.Vector3(), T1 = V(), T2 = V(), T3 = V(), Q = new THREE.Quaternion(), O = new THREE.Object3D();
 export const beat = { t: 0, k: 0, phase: 0, rate: 72 };
 

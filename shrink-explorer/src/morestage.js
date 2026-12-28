@@ -1,17 +1,17 @@
 // What lives in the places from more.js. Each function fills one place and sets this.tick, which runs every frame.
 import * as THREE from 'three';
-import { Field } from './field.js?v=3e63900';
-import { flesh, spark, U } from './flesh.js?v=3e63900';
-import { PORES, NUC, TINT, skinH } from './more.js?v=3e63900';
-import * as B from './beings.js?v=3e63900';
-import { rng, clamp, ss, noise3, merge, at, paint, tube, TAU } from './util.js?v=3e63900';
+import { Field } from './field.js?v=6cce306';
+import { flesh, spark, U } from './flesh.js?v=6cce306';
+import { PORES, NUC, TINT, skinH } from './more.js?v=6cce306';
+import * as B from './beings.js?v=6cce306';
+import { rng, clamp, ss, noise3, merge, at, paint, tube, TAU } from './util.js?v=6cce306';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T1 = V(), T2 = V(), T3 = V(), O = new THREE.Object3D(), UP = V(0, 1, 0);
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.4, ...o }), phys = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.15, ...o }), glowM = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
 const spline = (pts, n) => new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p)))).getPoints(n).map((p) => p.toArray());
 const lumpy = (r, k, f, h = 0, d = 5) => { const g = new THREE.SphereGeometry(r, 8 * d, 6 * d), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), q = 1 + noise3(x * f + h, y * f + h, z * f) * k; a.setXYZ(i, x * q, y * q, z * q); } g.computeVertexNormals(); return g; };
 
 // walls from a formula, but guide lines from tubes as usual
-export class ShapeField extends Field { constructor(z) { super(z); this.z = z; [this.lo, this.hi] = z.box; } d(x, y, z) { return this.meshing ? this.z.shell(x, y, z) : this.z.shape(x, y, z, super.d(x, y, z)); }
+export class ShapeField extends Field { constructor(z) { super(z); this.z = z; [this.lo, this.hi] = z.box; } d(x, y, z) { return this.meshing ? this.z.shell(x, y, z, super.d(x, y, z)) : this.z.shape(x, y, z, super.d(x, y, z)); }
   mesh(...a) { this.meshing = !!this.z.shell; const g = super.mesh(...a); this.meshing = false; return g; } }
 
 export const MORE_STAGE = {

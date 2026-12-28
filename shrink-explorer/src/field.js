@@ -2,7 +2,7 @@
 // One description gives both the walls you see (a mesh) and the walls you bump into (a distance).
 //   d(x,y,z) = how far a point is from the nearest wall: positive inside the hollow, negative in the flesh.
 import * as THREE from 'three';
-import { noise3 } from './util.js?v=3e63900';
+import { noise3 } from './util.js?v=6cce306';
 
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
 

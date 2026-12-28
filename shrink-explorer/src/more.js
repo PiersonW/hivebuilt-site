@@ -1,7 +1,7 @@
 // More places: the senses and the brain, a scraped knee, bone, the inside of a cell, the liver and the kidneys.
 // Same rules as zones.js. shape = a formula used instead of tubes (the tubes then only steer the guide light).
 // links = side doors to another place. back = you can turn round and fly out again. need.n counts `word` things.
-import { noise3 } from './util.js?v=3e63900';
+import { noise3 } from './util.js?v=6cce306';
 const len = Math.hypot, exp = Math.exp, sm = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 // the snail shell: two and a half turns, getting tighter and higher
 const snail = [...Array(46)].map((_, i) => { const a = i / 45 * Math.PI * 5, R = 34 - 26 * a / (Math.PI * 5); return [-34 + R * Math.cos(a), -6 + 13 * a / (Math.PI * 2), 58 + R * Math.sin(a), 6.4 - 1.9 * i / 45]; });
@@ -38,14 +38,14 @@ export const MORE = [
   { id: 'skin', group: 'Skin, bone and cells', name: 'Scraped knee', size: [0.1, 0.1], sz: 'as thin as a hair', pilot: 'ship', h: 2.2, start: [0, 20, -96], yaw: 0, fog: [0xa4c4d4, 0.0042], light: [0xfff3e0, 3.2], bg: 0x9cc0d4, far: 1500, sky: 1, exit: 'shrink', to: 'battle', back: 'knee',
     skin: { col: 0xffffff, vein: 0xb86a58, glow: 0x2c120a, bump: 0.45, scale: 0.06, veins: 0.04, rough: 0.5, skin: 0.4 }, shape: (x, y, z) => Math.min((y - skinH(x, z)) * 0.72, 112 - Math.abs(x), z + 124, 172 - z, 62 - y), shell: (x, y, z) => (y - skinH(x, z)) * 0.72, box: [[-108, -62, -118], [108, 30, 166]],
     tubes: { path: { p: [[0, 22, -112, 9], [8, 18, -70, 9], [-6, 16, -20, 9], [0, 15, 30, 9], [0, 8, 66, 8], [0, -14, 90, 8], [0, -23, 104, 7]] } }, lane: ['path'], places: [[0, 'Skin'], [0.72, 'Edge of the scrape'], [0.88, 'Inside the scrape']],
-    goal: 'Cross the skin and dive into the scrape', hello: 'This is a knee! Those giant poles are leg hairs, and that red canyon ahead is a scrape.', links: [{ p: [20, 3, 52], r: 3.4, to: 'cell', say: 'shrink into a skin cell', style: 'shrink' }] },
+    goal: 'Cross the skin and dive into the scrape', hello: 'This is a knee! Those giant poles are leg hairs, and that red canyon ahead is a scrape.', links: [{ p: [20, 3, 52], r: 3.4, to: 'cell', say: 'shrink into a skin cell', style: 'shrink' }, { p: [21, 5, -66], r: 3.2, to: 'root', say: 'slide down to the root of this hair' }] },
 
   { id: 'battle', name: 'Germ battle', size: [0.012, 0.012], pilot: 'white', open: 1, h: 2.2, start: [0, 0, -70], yaw: 0, fog: [0x4c0f12, 0.0125], light: [0xffd8c8, 2.0], bg: 0x2a0608, exit: 'pass', to: 'bone', need: { n: 12 }, word: 'germs to gobble', done: 'You did it! The scrape is clean and the hole is plugged.', flow: 1.5, cells: 60,
     skin: { col: 0xc8544a, vein: 0xf0a088, glow: 0x4a0a0c, bump: 0.8, scale: 0.045, veins: 0.4, wave: 0.2, beat: 0.15, rough: 0.3 },
     tubes: { main: { p: [[0, 0, -76, 20], [0, 0, -36, 30], [0, 2, 16, 35], [0, 0, 62, 26]] }, hole: { p: [[0, 30, 4, 11], [0, 52, 4, 13]] }, out: { p: [[0, 0, 62, 22], [0, -6, 94, 10], [0, -8, 124, 8]] } }, melt: 7, rough: 1.8, lane: ['main', 'out'], places: [[0, 'Inside the scrape'], [0.8, 'Small vein']],
     goal: 'Gobble 12 germs', hello: 'You are a white blood cell now! Germs got in through the scrape. Bump into them to gobble them up.' },
 
-  { id: 'bone', name: 'Inside a bone', size: [0.05, 0.03], sz: 'as thin as a hair', pilot: 'ship', open: 1, h: 1.9, start: [0, 0, -92], yaw: 0, fog: [0x54201c, 0.0125], light: [0xffe8d4, 2.2], bg: 0x2c0e0c, exit: 'pass', to: 'load', need: { n: 6 }, word: 'new red cells to help', done: 'Six new red blood cells, ready for work! Follow them into the blood.',
+  { id: 'bone', name: 'Inside a bone', size: [0.05, 0.03], sz: 'as thin as a hair', pilot: 'ship', open: 1, h: 1.9, start: [0, 0, -92], yaw: 0, fog: [0x54201c, 0.0125], light: [0xffe8d4, 2.2], bg: 0x2c0e0c, exit: 'pass', to: 'load', need: { n: 6 }, word: 'new red cells to help', done: 'Six new red blood cells, ready for work! Follow them into the blood.', links: [{ p: [-10, 7, -26], r: 2.6, to: 'mend', say: 'visit a broken bone' }],
     skin: { col: 0xffffff, vein: 0xb03a34, glow: 0x3c120e, bump: 0.55, scale: 0.07, veins: 0.25, wave: 0.02, rough: 0.5 },
     shape: (x, y, z, base) => Math.min(sm(base, (gyr(x, y, z) + 0.42) * 4.6, 4), 46 - len(x, y * 1.15) + noise3(x * 0.05, y * 0.05, z * 0.05) * 5, z + 106, 134 - z), box: [[-52, -46, -108], [52, 46, 136]],
     tubes: { path: { p: [[0, 0, -104, 8.5], [6, 4, -66, 7.6], [-10, 8, -26, 7.6], [-8, -8, 14, 7.6], [10, -4, 52, 7.6], [4, 2, 90, 7.8], [0, 0, 130, 8]] } }, melt: 3, rough: 0, lane: ['path'], places: [[0, 'Spongy bone'], [0.4, 'Bone marrow'], [0.9, 'Into the blood']],

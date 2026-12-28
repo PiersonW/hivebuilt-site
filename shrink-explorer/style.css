@@ -22,3 +22,5 @@ dl.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 22px; font-si
 .trips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 18px 0; max-width: 900px; } .trips button { display: grid; gap: 6px; text-align: left; padding: 20px; font-weight: 600; } .trips b { font-size: 21px; } .trips span { font-size: 16px; opacity: .85; font-weight: 500; } .stops .hd { font-weight: 800; margin-top: 8px; }
 #panel:not([hidden]) ~ #titlecard { display: none; }
 .touch #prompt { bottom: 330px; white-space: nowrap; font-size: 17px; }
+
+#credit{display:block;margin-top:18px;font-size:12px;line-height:1.4;color:#fff6ea;opacity:.8;text-shadow:0 1px 3px #000a}#credit a{color:inherit}
