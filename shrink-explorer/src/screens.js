@@ -1,5 +1,5 @@
 // Everything drawn on top of the game: labels, fact cards, the map, settings and the finish screen.
-import { S, save, wipe } from './save.js?v=78f1bce'; import { ZONES, FINDS, byId } from './zones.js?v=78f1bce'; import { PAINTS } from './beings.js?v=78f1bce'; import { speak } from './audio.js?v=78f1bce';
+import { S, save, wipe } from './save.js?v=8b38771'; import { ZONES, FINDS, byId } from './zones.js?v=8b38771'; import { PAINTS } from './beings.js?v=8b38771'; import { speak } from './audio.js?v=8b38771';
 const $ = (q) => document.querySelector(q), set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export function sizeText(mm, cell) { return cell ? 'as small as a blood cell' : mm >= 2 ? 'as small as a grain of rice' : mm >= 0.5 ? 'as small as a grain of sand' : mm >= 0.15 ? 'as small as a grain of salt' : mm >= 0.02 ? 'as thin as a hair' : 'about as small as a germ'; }

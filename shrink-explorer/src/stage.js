@@ -1,10 +1,10 @@
 // Builds one place of the body from its description and keeps everything in it moving.
 import * as THREE from 'three';
-import { Field, Lane, smooth } from './field.js?v=78f1bce';
-import { flesh, spark, glowTex, U } from './flesh.js?v=78f1bce';
-import { FINDS } from './zones.js?v=78f1bce';
-import * as B from './beings.js?v=78f1bce';
-import { rng, clamp, ss, TAU } from './util.js?v=78f1bce';
+import { Field, Lane, smooth } from './field.js?v=8b38771';
+import { flesh, spark, glowTex, U } from './flesh.js?v=8b38771';
+import { FINDS } from './zones.js?v=8b38771';
+import * as B from './beings.js?v=8b38771';
+import { rng, clamp, ss, TAU } from './util.js?v=8b38771';
 const V = () => new THREE.Vector3(), T1 = V(), T2 = V(), T3 = V(), Q = new THREE.Quaternion(), O = new THREE.Object3D();
 export const beat = { t: 0, k: 0, phase: 0, rate: 72 };
 
@@ -49,7 +49,7 @@ export class Stage {
     // the strings that hold the valve flaps
     const r = this.R, m = new THREE.MeshStandardMaterial({ color: 0xf4dcc8, roughness: 0.4 }), v = this.valves[0]; for (let i = 0; i < 15; i++) { const a = i / 15 * TAU, s = new THREE.Vector3(Math.cos(a) * 9, Math.sin(a) * 9, 22), e = this.f.hit(s, T2.set(Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0.75).normalize(), 60).p; if (e.y > 6) continue; const c = new THREE.CatmullRomCurve3([s, s.clone().lerp(e, 0.5).multiplyScalar(0.985), e]); this.g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 10, 0.14 + r() * 0.1, 6), m)); } }
   left() { this.heart(); } right() { this.heart(); }
-  artery() { this.sign([-50, 8, 70], 9, 'This part of the body is resting, so its muscle ring is squeezed shut. Try the other branch!'); }
+  artery() { this.sign([-50, 8, 70], 9, 'This part of the body is resting, so its muscle ring is squeezed tight. Try the other branch!'); }
   cells(n) { const I = this.ci = B.discs(n, !!this.z.dark || this.z.id === 'home'), r = this.R; this.g.add(I); this.cp = [...Array(n)].map((_, i) => { const L = this.lanes[i % this.lanes.length], a = r() * TAU, o = 0.25 + Math.sqrt(r()) * 0.55; return { L, s: r() * L.len, u: Math.cos(a) * o, v: Math.sin(a) * o, k: 0.75 + r() * 0.5, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), ax: V().set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), w: 0.2 + r() * 0.5, off: V(), sz: 1.15 + r() * 0.3 }; }); }
   platelets(n) { const g = new THREE.SphereGeometry(0.42, 12, 8).scale(1, 0.35, 1), m = new THREE.MeshStandardMaterial({ color: 0xf3dfa6, roughness: 0.45, emissive: 0x3a2c0c }); const I = this.pi = new THREE.InstancedMesh(g, m, n), r = this.R; I.frustumCulled = false; this.g.add(I); this.pp = [...Array(n)].map((_, i) => { const L = this.lanes[0], a = r() * TAU, o = 0.4 + r() * 0.45; return { L, s: r() * L.len, u: Math.cos(a) * o, v: Math.sin(a) * o, k: 0.9 + r() * 0.3, r: r() * 9 }; }); }
   oxygen(n) { this.gas = []; for (let i = 0; i < n; i++) { const L = this.lanes[i % this.lanes.length], s = (0.10 + i / n * 0.72) * L.len, a = this.R() * TAU, o = 0.5; const m = B.o2Mesh(0.42); m.position.copy(L.at(s, Math.cos(a) * o, Math.sin(a) * o)); m.base = m.position.clone(); const gl = spark(0x58d8ff, 6, 0.4); m.add(gl); m.ph = i; this.g.add(m); this.gas.push(m); } }

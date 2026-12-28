@@ -1,6 +1,6 @@
 // Shrink Explorer: the loop, flying, the camera, shrinking, and the red blood cell mission.
 import * as THREE from 'three';
-import { S, save } from './save.js?v=78f1bce'; import { Input } from './input.js?v=78f1bce'; import { Gfx } from './gfx.js?v=78f1bce'; import { Sound, speak } from './audio.js?v=78f1bce'; import { Screens } from './screens.js?v=78f1bce'; import { ZONES, FINDS, byId } from './zones.js?v=78f1bce'; import { Stage, beat } from './stage.js?v=78f1bce'; import { U, makeNoise, spark } from './flesh.js?v=78f1bce'; import { makeShip, makeCell, o2Mesh, coMesh } from './beings.js?v=78f1bce'; import { clamp, damp, ss, wrap } from './util.js?v=78f1bce';
+import { S, save } from './save.js?v=8b38771'; import { Input } from './input.js?v=8b38771'; import { Gfx } from './gfx.js?v=8b38771'; import { Sound, speak } from './audio.js?v=8b38771'; import { Screens } from './screens.js?v=8b38771'; import { ZONES, FINDS, byId } from './zones.js?v=8b38771'; import { Stage, beat } from './stage.js?v=8b38771'; import { U, makeNoise, spark } from './flesh.js?v=8b38771'; import { makeShip, makeCell, o2Mesh, coMesh } from './beings.js?v=8b38771'; import { clamp, damp, ss, wrap } from './util.js?v=8b38771';
 const canvas = document.querySelector('#c'), $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), low = Q.get('gfx') === 'low' || /Xbox|iPhone|iPad|Android/i.test(navigator.userAgent), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MEDALS = [[150, 'Gold'], [210, 'Silver'], [1e9, 'Bronze']];
 class Game {

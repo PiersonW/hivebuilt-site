@@ -1,5 +1,5 @@
 // Every sound is made here with WebAudio, so there are no sound files.
-import { S } from './save.js?v=78f1bce';
+import { S } from './save.js?v=8b38771';
 export class Sound {
   start() { if (this.c) { this.c.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(), n = this.nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const g = (v, to) => { const q = c.createGain(); q.gain.value = v; q.connect(to); return q; }, comp = c.createDynamicsCompressor(); comp.connect(c.destination); this.out = g(S.sound ? 0.8 : 0, comp); this.mus = g(S.music ? 0.3 : 0, comp);
