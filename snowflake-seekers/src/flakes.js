@@ -1,6 +1,6 @@
 // Every snowflake is six choices (middle, arms, side branches, their angle, tips, what sits between the arms).
 // No two flakes share all six. A flake is symmetric, so only a 30 degree slice is described, as distances to simple parts.
-import { rng, clamp } from './util.js?v=c6a7156';
+import { rng, clamp } from './util.js?v=314c506';
 export const N = 2016, EXT = 1.04, RANGE = 0.32;     // number of different flakes; picture extent; distance range kept in the texture
 const DIM = [8, 6, 7, 3, 9, 6], C30 = Math.cos(Math.PI / 6), S30 = 0.5;
 const SEG = 0, RING = 1, HEX = 2, HEXR = 3, HEXC = 4;

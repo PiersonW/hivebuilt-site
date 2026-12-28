@@ -1,7 +1,7 @@
 // Everything around the snow: the mushroom cottage, the fence, garden things, winter light and falling snow.
 import * as THREE from 'three';
-import { SIZES } from './field.js?v=c6a7156';
-import { rng, surf, clamp } from './util.js?v=c6a7156';
+import { SIZES } from './field.js?v=314c506';
+import { rng, surf, clamp } from './util.js?v=314c506';
 const M = (c, r = .85, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), sph = new THREE.SphereGeometry(1, 28, 20), V2 = (x, y) => new THREE.Vector2(x, y);
 const SNOW = M('#eef5ff', .8), WOOD = M('#8a6242', .9), WOOD2 = M('#6d4a31', .95);
 const ball = (g, m, x, y, z, sx, sy = sx, sz = sx) => { const b = new THREE.Mesh(sph, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
@@ -75,7 +75,10 @@ export class World {
     const bark = M('#6b5648', 1); for (const [x, z, s] of [[-13, -15, 2.4], [6, -20, 3], [17, -12, 2.2], [-21, 1, 2.8], [21, 6, 2.6], [-12, 19, 2.6], [11, 21, 3], [-3, -27, 2.6]]) { mesh(g, lathe([[1.7, -.5], [1.2, .6], [1, 2.5], [.92, 20]].map((p) => [p[0] * s, p[1]])), bark, x, 1, z).castShadow = false; ball(g, SNOW, x, 1.6, z + s * .5, s * 1.9, 1.1, s * 1.7).castShadow = false; }
     const pine = M('#5f7f9c', 1); for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283 + r() * .1, q = 27 + r() * 10, h = 7 + r() * 6, w = 1.5 + r() * .8; for (let k = 0; k < 4; k++) { const f = 1 - k * .23, t = mesh(g, new THREE.ConeGeometry(w * f, h * .42, 9), pine, Math.cos(a) * q, 2 + h * (.2 + k * .21), Math.sin(a) * q); t.castShadow = false; } }
   }
+  // a puff of snow (tackles)
+  burst(x, z) { const n = 70, p = new Float32Array(n * 3), v = []; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = .6 + Math.random() * 2; p.set([x, .6, z], i * 3); v.push(Math.cos(a) * s, 1.2 + Math.random() * 2.6, Math.sin(a) * s); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: .1, transparent: true, depthWrite: false })); m.frustumCulled = false; this.s.add(m); (this.puffs ||= []).push({ m, v, t: 0 }); }
   update(dt, t, focus, px) {
+    for (const b of this.puffs || []) { b.t += dt; const a = b.m.geometry.attributes.position; for (let i = 0; i < b.v.length; i++) { if (i % 3 === 1) b.v[i] -= dt * 7; a.array[i] += b.v[i] * dt; } a.needsUpdate = true; b.m.material.opacity = Math.max(0, 1 - b.t / .9); if (b.t > .9) { this.s.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); } } if (this.puffs?.length) this.puffs = this.puffs.filter((b) => b.t <= .9);
     this.t = t; this.fall.material.uniforms.t.value = t; this.fall.material.uniforms.k.value = this.ring.material.uniforms.k.value = px; this.ring.material.uniforms.t.value = t; this.door += (this.doorTo - this.door) * Math.min(1, dt * 5); if (this.hinge) this.hinge.rotation.y = -this.door * 1.9;
     for (const s of this.smoke) { s.u = (s.u + dt * .13) % 1; s.position.set(.77 + s.u * s.u * 1.3 + Math.sin(t + s.u * 5) * .08, 3.4 + s.u * 2.4, -.35); s.scale.setScalar(.1 + s.u * .42); s.material.opacity = (1 - s.u) * Math.min(1, s.u * 6) * .55; }
     if (this.robin) { const h = Math.floor(t / 2.3) % 3, u = (t % 2.3) / .25; this.robin.position.y = .93 + (h === 1 && u < 1 ? Math.sin(u * 3.14) * .1 : 0); this.robin.rotation.y = .6 + Math.sin(Math.floor(t / 1.7) * 2.3) * .5; } this.sky.position.copy(focus);
