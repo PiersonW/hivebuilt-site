@@ -2,7 +2,7 @@
 // One description gives both the walls you see (a mesh) and the walls you bump into (a distance).
 //   d(x,y,z) = how far a point is from the nearest wall: positive inside the hollow, negative in the flesh.
 import * as THREE from 'three';
-import { noise3 } from './util.js?v=8b38771';
+import { noise3 } from './util.js?v=09877a8';
 
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
 
@@ -19,7 +19,8 @@ export function smooth(pts, step = 3) {
 
 export class Field {
   // tubes: { name: { p: [[x,y,z,r]...], rib: [height, spacing] } }, solids: [{ c, r:[x,y,z] }] lumps that stick into the hollow
-  constructor({ tubes, solids = [], melt = 5, rough = 0.5, grain = 0.16 }) {
+  constructor({ tubes, solids = [], melt = 5, rough = 0.5, grain = 0.16, fold = null }) {
+    this.fold = fold; // long ridges in the wall: { a: height, f: how many, g: how long, z: [from, to] }
     this.k = melt; this.rough = rough; this.grain = grain; this.solids = solids; tubes = this.tubes = { ...tubes }; this.segs = []; this.B = 12; this.bins = new Map();
     let id = 0;
     for (const t of Object.values(tubes)) {
@@ -49,6 +50,7 @@ export class Field {
     v = v < -1e8 ? cur : smax(v, cur, this.k);
     for (const s of this.solids) { const a = (x - s.c[0]) / s.r[0], b = (y - s.c[1]) / s.r[1], c = (z - s.c[2]) / s.r[2], k = Math.sqrt(a * a + b * b + c * c); if (k > 3) continue; const e = (k - 1) * Math.min(s.r[0], s.r[1], s.r[2]); v = -smax(-v, -e, 3); }
     if (this.rough && v > -4 && v < 6) v += noise3(x * this.grain, y * this.grain, z * this.grain) * this.rough;
+    const F = this.fold; if (F && v > -7 && v < 9 && z > F.z[0] && z < F.z[1]) { const n = noise3(x * F.f, y * F.f, z * F.g), e = Math.min(1, (z - F.z[0]) / 14, (F.z[1] - z) / 14); v += F.a * e * (0.35 - Math.exp(-n * n * 14)); }
     return v;
   }
   // direction away from the wall

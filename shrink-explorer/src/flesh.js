@@ -1,6 +1,6 @@
 // Living tissue: wet, soft, veined, gently moving. Used for every wall and most creatures.
 import * as THREE from 'three';
-import { rng } from './util.js?v=8b38771';
+import { rng } from './util.js?v=09877a8';
 export const U = { uT: { value: 0 }, uBeat: { value: 0 }, uNoise: { value: null } };
 
 // a repeating picture: height, its two slopes, and branching veins
@@ -15,15 +15,15 @@ export function makeNoise(n = 512) {
 
 // col: main colour, vein: colour of the veins, glow: light coming through the flesh, bump, scale, veins 0..1,
 // wave: how far the walls move by themselves, beat: how far they move with the heart, local: pattern moves with the object
-export function flesh({ col = 0xd98078, vein = 0x8a1f2a, glow = 0x5a0c10, bump = 0.7, scale = 0.05, veins = 0.5, wave = 0, beat = 0, rough = 0.34, local = false, net = 0, opacity = 1, side = THREE.FrontSide, skin = 1 } = {}) {
+export function flesh({ col = 0xd98078, vein = 0x8a1f2a, glow = 0x5a0c10, bump = 0.7, scale = 0.05, veins = 0.5, wave = 0, beat = 0, rough = 0.34, local = false, net = 0, opacity = 1, side = THREE.FrontSide, skin = 1, squeeze = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0, vertexColors: true, side, transparent: opacity < 1, opacity });
-  const V = { uVein: { value: new THREE.Color(vein) }, uGlow: { value: new THREE.Color(glow) }, uP: { value: new THREE.Vector4(bump, scale, veins, net) }, uW: { value: new THREE.Vector3(wave, beat, skin) } }; m.userData.u = V;
+  const V = { uVein: { value: new THREE.Color(vein) }, uGlow: { value: new THREE.Color(glow) }, uP: { value: new THREE.Vector4(bump, scale, veins, net) }, uW: { value: new THREE.Vector3(wave, beat, skin) }, uSq: { value: squeeze } }; m.userData.u = V;
   m.customProgramCacheKey = () => 'flesh' + local;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, V);
     const inst = `#ifdef USE_INSTANCING\n mat4 mI = modelMatrix * instanceMatrix;\n#else\n mat4 mI = modelMatrix;\n#endif\n`;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ, vN2; uniform float uT, uBeat; uniform vec3 uW;')
-      .replace('#include <begin_vertex>', `vec3 transformed = position; float wv = sin(dot(position, vec3(0.31, 0.23, 0.27)) + uT * 1.6) * uW.x + uBeat * uW.y; transformed += normal * wv;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ, vN2; uniform float uT, uBeat, uSq; uniform vec3 uW; attribute float aS;')
+      .replace('#include <begin_vertex>', `vec3 transformed = position; float wv = sin(dot(position, vec3(0.31, 0.23, 0.27)) + uT * 1.6) * uW.x + uBeat * uW.y; if (uSq > 0.0) wv += uSq * pow(max(0.0, sin(aS * 0.13 - uT * 1.5)), 5.0); transformed += normal * wv;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${inst} ${local ? 'vQ = position * 4.0; vN2 = normal;' : 'vQ = (mI * vec4(position, 1.0)).xyz; vN2 = normalize(mat3(mI) * normal);'}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ, vN2; uniform float uT; uniform sampler2D uNoise; uniform vec3 uVein, uGlow, uW; uniform vec4 uP; float gH, gV; vec3 gG;')
       .replace('#include <color_fragment>', `#include <color_fragment>

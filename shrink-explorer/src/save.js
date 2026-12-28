@@ -1,6 +1,6 @@
 // What the game remembers between visits (this browser only).
 const KEY = 'shrinkExplorer1';
-const NEW = { zones: ['mouth'], finds: [], best: 0, medal: 0, trips: 0, germs: 0, paint: 0, sound: 1, music: 1, voice: 0, sens: 1, inv: false };
+const NEW = { zones: ['mouth'], finds: [], best: 0, medal: 0, trips: 0, germs: 0, meals: 0, paint: 0, sound: 1, music: 1, voice: 0, sens: 1, inv: false };
 let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
 export const S = { ...structuredClone(NEW), ...s };
 let t = 0;

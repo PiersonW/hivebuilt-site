@@ -1,5 +1,6 @@
-// The nine places of the first journey, in order. Shapes are lists of [x, y, z, radius].
-// Forward is +z. lane = which tubes the current and the guide light follow. places = [how far along the lane 0..1, name].
+// Every place, in order: the first nine are breathing and blood, the last three are the food trip. Shapes are lists of [x, y, z, radius].
+// Forward is +z. lane = which tubes the current and the guide light follow. places = [how far along the lane 0..1 (or a point), name].
+// A place can have several routes (lanes): laneInfo gives each one its goal, place names and where its ring leads. entries = ways to start there.
 const v = (x, y, z) => [x, y, z];
 // a bunch of round bubbles around a point (air sacs)
 const bunch = (n, x, y, z, R, r, k = 0) => Object.fromEntries([...Array(n)].map((_, i) => { const a = i * 2.39996 + k, h = 1 - 2 * (i + 0.5) / n, q = Math.sqrt(1 - h * h); return [`b${x}_${y}_${z}_${i}`, { p: [[x + Math.cos(a) * q * R, y + h * R, z + Math.sin(a) * q * R, r * (0.85 + 0.3 * ((i * 7) % 5) / 5)]] }]; }));
@@ -11,16 +12,34 @@ const heart = (left) => ({
   }, lane: ['in', 'atrium', 'gate1', 'ventricleIn', 'gate2', 'out'], via: { ventricleIn: [[0, 0, 20, 10], [2, -4, 36, 20], [4, 6, 50, 12]] }, left,
 });
 
+// one side of the nose (k = 1 or -1): a tall narrow slot made of three tubes, with an outer wall for the shelves
+const nose = (k) => ({
+  ['nose' + k]: { p: [[8 * k, 27, -14, 7], [9 * k, 30, -4, 6.4], [10 * k, 34, 10, 6], [10 * k, 35, 26, 6], [10 * k, 35, 40, 6], [7 * k, 34, 52, 6.6], [0, 30, 62, 8.6], [0, 16, 67, 9], [0, 2, 67, 9.4], [0, -9, 64, 9.4], [0, -17, 66, 8.5]] },
+  ['mid' + k]: { p: [[10 * k, 40, 4, 4.8], [10 * k, 44.5, 14, 5.2], [10 * k, 45, 28, 5.4], [9 * k, 42, 46, 5]] }, ['top' + k]: { p: [[8.6 * k, 50, 13, 4.4], [8.6 * k, 52.5, 26, 5], [8.6 * k, 50, 39, 4.4]] },
+});
+const shelves = (k) => [{ c: v(16.5 * k, 39, 26), r: [6.6, 2.7, 17] }, { c: v(17 * k, 48, 27), r: [5.6, 2, 12] }];
+const LUNG = 'Fly down the airway to the lungs';
+
 export const ZONES = [
-  { id: 'mouth', name: 'Mouth and windpipe', size: [5, 1.2], pilot: 'ship', h: 1.5, start: [0, 2, -3], yaw: 0, fog: [0x4a1a1c, 0.011], light: [0xffe2cf, 2.0], bg: 0x2a0c0e,
+  { id: 'mouth', name: 'Nose, mouth and throat', size: [5, 1.2], pilot: 'ship', h: 1.5, start: [0, 2, -3], yaw: 0, fog: [0x4a1a1c, 0.011], light: [0xffe2cf, 2.0], bg: 0x2a0c0e,
     skin: { col: 0xe08a83, vein: 0xa02a38, glow: 0x4a0f12, bump: 0.75, scale: 0.045, veins: 0.42, wave: 0.10, rough: 0.27 },
     tubes: {
       mouth: { p: [[0, 1, -8, 10], [0, 1, 4, 16], [0, 2, 18, 17], [0, 2, 32, 14], [0, -2, 46, 11], [0, -9, 57, 10], [0, -17, 66, 8.5]] },
       air: { p: [[0, -17, 66, 8.5], [0, -28, 76, 7], [0, -38, 88, 7.5]] }, windpipe: { p: [[0, -38, 88, 7.5], [0, -48, 106, 9], [2, -60, 134, 9.5], [0, -74, 166, 9.5], [-3, -88, 198, 9.5], [0, -98, 226, 9]], rib: [1.0, 7] },
-      food: { p: [[0, -13, 60, 8], [0, -15, 76, 6], [0, -15, 92, 5], [0, -17, 106, 4]] },
-    }, solids: [{ c: v(0, -15, 12), r: [11, 9, 24] }], melt: 5, rough: 0.7, lane: ['mouth', 'air', 'windpipe'],
-    places: [[0, 'Mouth'], [0.21, 'Throat'], [0.31, 'Voice box'], [0.40, 'Windpipe']], side: 'Food tube', exit: 'pass', air: 1,
-    goal: 'Fly down the airway to the lungs', hello: 'You are the size of a grain of rice, and you just flew into a mouth.' },
+      food: { p: [[0, -17, 66, 8], [0, -15.5, 78, 6.6], [0, -16, 94, 6.2], [0, -20, 114, 6.2], [0, -27, 136, 6.2], [0, -33, 152, 6.4]] },
+      ...nose(1), ...nose(-1), sinus: { p: [[13, 44, 27, 3], [21, 45, 27, 2.9], [27, 43, 27, 4]] }, sinusRoom: { p: [[34, 41, 27, 9]] }, ear: { p: [[5, 21, 67, 4], [12, 23, 68, 2.8], [18, 26, 68, 2.4]] },
+    }, solids: [{ c: v(0, -15, 12), r: [11, 9, 24] }, ...shelves(1), ...shelves(-1)], melt: 5, rough: 0.7, exit: 'pass', air: 1,
+    lanes: [['mouth', 'air', 'windpipe'], ['nose1', 'air', 'windpipe'], ['nose-1', 'air', 'windpipe'], ['mouth', 'food']],
+    laneInfo: [
+      { goal: LUNG, to: 'lungs', places: [[0, 'Mouth'], [0.21, 'Throat'], [0.31, 'Voice box'], [0.40, 'Windpipe']] },
+      ...[1, 2].map(() => ({ goal: 'Fly through the nose and down to the lungs', to: 'lungs', places: [[0, 'Nostril'], [[9, 32, 6], 'Nose'], [[0, 30, 62], 'Back of the nose'], [[0, -7, 65], 'Throat'], [[0, -28, 76], 'Voice box'], [[0, -46, 102], 'Windpipe']] })),
+      { goal: 'Follow the food tube to the stomach', to: 'stomach', places: [[0, 'Mouth'], [[0, -8, 56], 'Throat'], [[0, -15.5, 78], 'Food tube']] },
+    ],
+    entries: {
+      mouth: { lane: 0, start: [0, 2, -3], hello: 'You are the size of a grain of rice, and you just flew into a mouth.' },
+      nose: { lane: 1, start: [8.6, 28, -9], hello: 'You are the size of a grain of rice, and you just flew up a nostril. Mind the hairs!' },
+      food: { lane: 3, start: [0, 2, -3], hello: 'Follow a bite of food. It is about to be swallowed, and so are you!' },
+    } },
 
   { id: 'lungs', name: 'Lungs', size: [1.2, 0.08], pilot: 'ship', h: 1.35, start: [0, 0, -34], yaw: 0, fog: [0x57262a, 0.013], light: [0xffe4d6, 1.9], bg: 0x35151a,
     skin: { col: 0xeaa29b, vein: 0xb03a4a, glow: 0x55161a, bump: 0.55, scale: 0.05, veins: 0.6, wave: 0.12, rough: 0.3 },
@@ -77,6 +96,27 @@ export const ZONES = [
     tubes: { a: { p: [[0, 0, -92, 8], [-6, 2, -64, 7], [6, 6, -36, 6.6], [2, 0, -8, 6.6], [-8, -6, 20, 6.6], [0, -4, 48, 7], [6, 0, 72, 8]] } }, melt: 3, rough: 0.4, lane: ['a'], flow: 5, cells: 60, windows: 6,
     places: [[0, 'Lung capillary']], exit: 'finish', need: { out: 4 }, mission: 1,
     goal: 'Drop the carbon dioxide at the bright windows', hello: 'Back where you started. Let the carbon dioxide go so it can be breathed out.' },
+
+  { id: 'stomach', name: 'Food tube and stomach', size: [1.2, 1.2], pilot: 'ship', gut: 1, h: 1.6, start: [0, 58, -146], yaw: 0, fog: [0x54201a, 0.0095], light: [0xffe6d0, 3.6], bg: 0x2e100c,
+    skin: { col: 0xdf8672, vein: 0xa8323a, glow: 0x50140e, bump: 0.7, scale: 0.042, veins: 0.4, wave: 0.12, rough: 0.24, squeeze: 1.5 },
+    tubes: { gullet: { p: [[0, 60, -156, 7], [2, 54, -126, 6.8], [-2, 43, -94, 6.8], [0, 31, -64, 6.2], [0, 25, -46, 5.4]] }, stomach: { p: [[0, 25, -46, 5.4], [1, 20, -32, 10], [4, 12, -14, 22], [6, 0, 14, 28], [4, -15, 42, 26], [-4, -25, 68, 18], [-14, -24, 88, 11.5], [-22, -21, 104, 7.4]] }, dome: { p: [[14, 28, -2, 18]] }, exit: { p: [[-22, -21, 104, 7.4], [-30, -20, 122, 8], [-40, -22, 138, 8.5]] } },
+    melt: 6, rough: 0.8, fold: { a: 4, f: 0.15, g: 0.03, z: [-34, 92] }, lane: ['gullet', 'stomach', 'exit'], flow: 3.2, exit: 'pass', to: 'small', acid: -30,
+    places: [[0, 'Food tube'], [[1, 20, -34], 'Stomach'], [[-22, -21, 106], 'Way out']],
+    goal: 'Cross the stomach and find the way out', hello: 'Down the food tube you go. Feel the walls squeeze you along!' },
+
+  { id: 'small', name: 'Small intestine', size: [0.9, 0.5], pilot: 'ship', gut: 1, h: 1.4, start: [0, 0, -106], yaw: 0, fog: [0x6b3234, 0.0125], light: [0xffe8dc, 2.0], bg: 0x34130f,
+    skin: { col: 0xf0a196, vein: 0xc04858, glow: 0x5c1c1c, bump: 0.45, scale: 0.05, veins: 0.4, wave: 0.12, rough: 0.28, squeeze: 1.0 },
+    tubes: { gut: { p: [[0, 0, -114, 9.4], [0, -2, -86, 9.4], [14, -8, -60, 9], [30, -14, -36, 9], [24, -20, -8, 9], [0, -22, 10, 9], [-24, -18, 28, 9], [-32, -10, 54, 9], [-14, -4, 76, 9], [12, -4, 92, 9], [30, -10, 114, 9], [20, -16, 142, 9], [0, -16, 164, 9]], rib: [1.5, 11] }, bile: { p: [[8, -2, -66, 5], [8, 10, -64, 3.4], [4, 20, -58, 3], [0, 27, -50, 3.4]] } },
+    melt: 4, rough: 0.5, lane: ['gut'], flow: 3, villi: 12500, nuts: 20, exit: 'pass', to: 'large', need: { food: 8 },
+    places: [[0, 'First bend'], [0.22, 'Small intestine'], [0.9, 'Almost at the end']],
+    goal: 'Bump 8 nutrients into the wall', hello: 'See the velvety walls? They soak up food. Touch the glowing nutrients to send them through.' },
+
+  { id: 'large', name: 'Large intestine', size: [0.9, 0.9], pilot: 'ship', gut: 1, h: 1.6, start: [-16, -35, -102], yaw: 0.35, fog: [0x4e3322, 0.0105], light: [0xffe6c8, 2.0], bg: 0x2a120c,
+    skin: { col: 0xdcab8c, vein: 0xa04a44, glow: 0x46240f, bump: 0.6, scale: 0.04, veins: 0.5, wave: 0.12, rough: 0.24, squeeze: 1.1 },
+    tubes: { door: { p: [[-18, -36, -110, 7], [-12, -34, -92, 6.6], [-4, -31, -76, 6]] }, colon: { p: [[0, -30, -66, 13], [0, -10, -46, 13.5], [2, 14, -26, 13.5], [8, 30, -2, 13.5], [20, 32, 26, 13], [32, 28, 54, 13], [36, 8, 80, 12.5], [32, -16, 102, 12], [18, -28, 124, 10.5], [2, -30, 146, 10], [-4, -36, 168, 11], [-4, -42, 190, 10.5]], rib: [4, 19] }, appendix: { p: [[3, -40, -66, 5.4], [6, -50, -60, 3.7], [8, -58, -48, 3.3], [6, -61, -38, 3.6]] } },
+    melt: 5, rough: 0.6, lane: ['door', 'colon'], flow: 2.4, bugs: 190, puffs: 6, clods: 26, exit: 'finish',
+    places: [[0, 'Way in'], [[0, -26, -62], 'Going up'], [[10, 31, 2], 'Going across'], [[36, 12, 76], 'Going down'], [[2, -30, 146], 'Rectum']],
+    goal: 'Fly up, across and down to the way out', hello: 'Welcome to the large intestine. The colorful little things are friendly bacteria.' },
 ];
 export const byId = Object.fromEntries(ZONES.map((z, i) => [z.id, Object.assign(z, { i })]));
 
@@ -89,6 +129,12 @@ export const FINDS = [
   ['cords', 'mouth', [0.36, 0, 0.1], 'Vocal folds', 'When you talk, these two folds shake more than a hundred times every second.'],
   ['cilia', 'mouth', [0.62, 3.0, 0.6], 'Cilia', 'Tiny hairs sweep mucus and dust up and out of your lungs, all day and all night.'],
   ['popcorn', 'mouth', [0.02, 2.2, 0.72], 'Lost popcorn', 'Secret find! A bit of popcorn stuck behind a tooth. Somebody needs to floss.', 1],
+  ['nhair', 'mouth', { p: [9.5, 30, -5] }, 'Nose hairs', 'These hairs catch dirt and dust before it can go any deeper.'],
+  ['shelf', 'mouth', { p: [8.5, 37.5, 22] }, 'Nose shelves', 'These curved shelves warm and dampen the air on its way to your lungs. You have three on each side.'],
+  ['smell', 'mouth', { p: [8.6, 53, 27] }, 'Smell patch', 'Cells up here catch smells. They use about 400 different kinds of smell sensor.'],
+  ['sinus', 'mouth', { p: [35, 41, 27] }, 'Sinus', 'Secret find! This is a sinus, a space full of air inside the bones of your face. It drains into your nose.', 1],
+  ['ear', 'mouth', { p: [6, 21, 66] }, 'Ear tube', 'This little tunnel leads to your ear. It opens when you swallow or yawn, and that can make your ears pop.'],
+  ['booger', 'mouth', { p: [-10, 31.5, 12] }, 'Booger', 'Secret find! A booger is dried mucus mixed with dust, pollen and dirt. Now you know.', 1],
   ['carina', 'lungs', [0.24, 0, 0.1], 'The big split', 'The right tube is wider and steeper, so things breathed in by accident usually end up on that side.', 0, 0],
   ['bronchi', 'lungs', [0.66, 0.6, 0.4], 'Bronchioles', 'Your airways keep splitting into smaller and smaller branches, like an upside-down tree.', 0, 1],
   ['sacs', 'lungs', [0.93, 0, 0.1], 'Air sacs', 'A grown-up has around 480 million of these tiny bubbles. Spread out flat, they would cover the floor of a big room or more.', 0, 2],
@@ -115,4 +161,25 @@ export const FINDS = [
   ['pulm', 'right', [0.8, 0, 0.1], 'Pulmonary artery', 'Most arteries carry blood full of oxygen. This one is the odd one out.'],
   ['trip', 'home', [0.3, 0, 0.1], 'Round trip', 'A red blood cell goes all the way around your body in about a minute when you are resting.'],
   ['life', 'home', [0.75, 0, 0.1], 'A long life', 'A red blood cell works for about 120 days. A grown-up’s bones make about 2 million new ones every second.'],
+  ['gullet', 'stomach', { p: [0, 48, -108] }, 'Food tube', 'Food does not just fall down. Muscles squeeze behind each bite and push it to your stomach in about six seconds.'],
+  ['door', 'stomach', { p: [0, 27, -53] }, 'Stomach door', 'This ring of muscle opens for food, then shuts again. When acid leaks back up through it, you feel heartburn.'],
+  ['folds', 'stomach', { p: [18, 24, 2] }, 'Stomach folds', 'An empty stomach is full of folds. They flatten out as you eat, so there is room for dinner.'],
+  ['acid', 'stomach', { p: [4, -24, 40] }, 'Stomach acid', 'This acid kills many germs and helps take your food apart.'],
+  ['coat', 'stomach', { p: [-10, 2, 18] }, 'Slippery coat', 'A thick layer of mucus covers these walls. It protects your stomach from its own acid.'],
+  ['corn', 'stomach', { p: [16, -26, 26] }, 'Sweet corn', 'Secret find! Your body can digest the soft inside of corn, but not the tough yellow skin.', 1],
+  ['pylorus', 'stomach', { p: [-17, -22, 93] }, 'The way out', 'This door only lets a little mushy food through at a time.'],
+  ['bile', 'small', { p: [9, 0, -65] }, 'Bile', 'This yellow-green juice is bile. Your liver makes it, and it breaks fat up into tiny drops.'],
+  ['villi', 'small', [0.05, 0.6, 0.45], 'Villi', 'These tiny fingers soak up food. They give the wall far more surface to soak it up with.'],
+  ['court', 'small', [0.36, 0, 0.2], 'All folded up', 'Flatten out every fold and finger in a grown-up’s gut, and it would cover about half a badminton court.'],
+  ['toblood', 'small', [0.55, 3, 0.35], 'Into the blood', 'Sugar from your food goes through this wall and into your blood, which carries it around your body.'],
+  ['long', 'small', [0.76, 0, 0.1], 'So long', 'A grown-up’s small intestine is about 20 feet long. It only fits because it is coiled up.'],
+  ['rumble', 'small', { p: [2, 24, -53] }, 'Tummy rumble', 'Secret find! That rumbling is gas and liquid being squeezed along. It can happen even when you are not hungry.', 1],
+  ['appendix', 'large', { p: [7, -60, -42] }, 'Appendix', 'Secret find! Nobody is completely sure what the appendix does. It may be a safe hiding place for helpful bacteria.', 1],
+  ['helpers', 'large', { p: [1, 0, -38] }, 'Friendly bacteria', 'Trillions of tiny living things live in your gut. Most of them are bacteria, and many of them help you.'],
+  ['vitk', 'large', { p: [9, 30, 0] }, 'Vitamin makers', 'Some gut bacteria make vitamins. One of them is vitamin K, which helps your blood clot when you get a cut.'],
+  ['gas', 'large', { p: [27, 31, 42] }, 'Gas', 'Bacteria make gas when they munch on leftovers. You know where that gas goes.'],
+  ['water', 'large', { p: [36, 6, 82] }, 'Soaking up water', 'The large intestine soaks up water. That turns runny leftovers into solid poop.'],
+  ['poop', 'large', { p: [26, -30, 116] }, 'Poop', 'Secret find! Poop is about three quarters water. A lot of what is left is bacteria.', 1],
+  ['slow', 'large', { p: [2, -29, 143] }, 'A slow trip', 'Food takes about six hours to get through the stomach and small intestine. The large intestine takes a day or two more.'],
+  ['bell', 'large', { p: [-4, -37, 170] }, 'Rectum', 'When this part fills up and stretches, nerves tell your brain that it is time to find a bathroom.'],
 ].map(([id, zone, at, name, text, hidden = 0, lane = 0]) => ({ id, zone, at, name, text, hidden, lane }));
