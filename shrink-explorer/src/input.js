@@ -1,5 +1,5 @@
 // Keyboard + mouse, gamepad (Xbox layout) and touch, all turned into the same few numbers.
-import { clamp } from './util.js?v=67110cf'; import { S } from './save.js?v=67110cf';
+import { clamp } from './util.js?v=3e63900'; import { S } from './save.js?v=3e63900';
 const MAP = { KeyE: 'use', KeyF: 'light', KeyV: 'view', KeyT: 'time', KeyM: 'map', Tab: 'log', KeyQ: 'gun', Escape: 'pause', KeyP: 'pause', KeyR: 'reset', Enter: 'use', KeyH: 'help' };
 export class Input {
   constructor(el) {

@@ -1,7 +1,7 @@
 // The ship, and everything that lives in the body.
 import * as THREE from 'three';
-import { flesh, spark, U } from './flesh.js?v=67110cf';
-import { merge, at, paint, tube, rng, noise3, TAU, clamp } from './util.js?v=67110cf';
+import { flesh, spark, U } from './flesh.js?v=3e63900';
+import { merge, at, paint, tube, rng, noise3, TAU, clamp } from './util.js?v=3e63900';
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1, ...o });
 const white = (g) => paint(g, 0xffffff);
 export const PAINTS = [['Sunny', 0xffb52e, 0x2a3a5c], ['Berry', 0xe8467c, 0x3a2358], ['Lagoon', 0x1fb8b0, 0x16364a], ['Lime', 0x93cf3a, 0x24402c], ['Cloud', 0xeef2f6, 0x3c4a5a]];

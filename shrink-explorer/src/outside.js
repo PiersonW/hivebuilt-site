@@ -2,10 +2,10 @@
 // The kid is made up, not a likeness of anyone. One unit is about 2 mm, the same as inside the mouth, so a shrunken ship really is rice sized.
 // The face looks toward -z, so flying in is flying toward +z, just like the tunnels inside.
 import * as THREE from 'three';
-import { Field, Lane, smooth } from './field.js?v=67110cf';
-import { flesh, spark, U } from './flesh.js?v=67110cf';
-import { makeTooth, makeHairs } from './beings.js?v=67110cf';
-import { rng, clamp, ss, noise3, paint, tube, TAU } from './util.js?v=67110cf';
+import { Field, Lane, smooth } from './field.js?v=3e63900';
+import { flesh, spark, U } from './flesh.js?v=3e63900';
+import { makeTooth, makeHairs } from './beings.js?v=3e63900';
+import { rng, clamp, ss, noise3, paint, tube, TAU } from './util.js?v=3e63900';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T1 = V(), T2 = V();
 
 // ---- shapes as distances: positive in the air, negative inside the kid ----
@@ -28,7 +28,7 @@ export function head(x, y, z) {
     // an open mouth with lips round it
     const e = (grin(x, y) - 1) * 10, lz = -44 + x * x * 0.024 - (y < MOUTH[1] ? 1 : 0); d = smin(d, Math.hypot(e, (z - lz) * 0.85) - 2.1, 6); d = cut(d, Math.max((grin(x, y) - 0.9) * 9.5, z + 18), 1.5);
   }
-  if (X > 30) { let e = ell(X, y, z, 45, 32, 5, 5.5, 14, 10); e = cut(e, ell(X, y, z, 51, 33, 2.5, 5.5, 9.5, 6), 2); d = smin(d, e, 4); }
+  if (X > 30) { let e = ell(X, y, z, 45, 32, 5, 5.5, 14, 10); e = cut(e, ell(X, y, z, 51, 33, 2.5, 5.5, 9.5, 6), 2); d = smin(d, e, 4); d = cut(d, cap(X, y, z, 54, 31, 2.5, 36, 31, 5, 3.6), 1.2); }
   return d;
 }
 const arm = (X, y, z) => Math.min(cap(X, y, z, 66, -112, 18, 86, -196, 22, 15, 12), cap(X, y, z, 86, -196, 22, 84, -272, 0, 12, 9));
@@ -55,15 +55,18 @@ export class Outside {
     this.f = new Shape((x, y, z) => Math.min(y > -110 ? head(x, y, z) : 999, y < -20 ? bodyLow(x, y, z) : 999, y + 426), [-60, -90, -66], [60, 96, 60]);
     const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); return m; }, solid = (f, lo, hi, h, pt, mat) => add(new Shape(f, lo, hi).mesh(h, pt), mat);
     const skin = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.5, sheenColor: 0xffb890, emissive: 0x3a1408, emissiveIntensity: 0.55 });
-    solid(head, [-56, -84, -68], [56, 92, 56], game.gfx.low ? 1.6 : 1.15, skinPaint, skin); solid(L1, [-106, -434, -26], [106, -74, 44], 4, (c) => c.copy(SKIN), skin);
+    solid(head, [-56, -84, -68], [56, 92, 56], game.gfx.low ? 1.6 : 1.15, skinPaint, skin); // the arm on one side bends at the elbow, so it can wave
+    const EL = [86, -174, 22], fore = (x, y, z) => (x > 40 && y < EL[1] ? L1(x, y, z) : 99), rest = (x, y, z) => (x > 40 && y < EL[1] + 4 ? Math.hypot(x - EL[0], y - EL[1], z - EL[2]) - 12 : L1(x, y, z)); solid(rest, [-106, -434, -26], [106, -74, 44], 4, (c) => c.copy(SKIN), skin); const fg = new Shape((x, y, z) => fore(x + EL[0], y + EL[1], z + EL[2]), [-24, -132, -48], [24, 3, 24]).mesh(2.6, (c) => c.copy(SKIN)); this.arm = add(fg, skin); this.arm.position.set(...EL); this.wave = game.entry === 'wave' ? 9 : 0;
+    // the scrape on the knee
+    { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'), r = rng(12); for (let i = 0; i < 240; i++) { const a = r() * TAU, q = Math.sqrt(r()) * 82; x.fillStyle = ['#b3221c', '#8c1614', '#d0483a', '#6e0f10', '#c8302a'][i % 5]; x.globalAlpha = 0.5; x.beginPath(); x.ellipse(128 + Math.cos(a) * q, 128 + Math.sin(a) * q * 0.9, 5 + r() * 13, 3 + r() * 6, r() * 3, 0, TAU); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const k = add(new THREE.CylinderGeometry(15.2, 14.6, 19, 24, 1, true, Math.PI - 0.62, 1.24), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -4 })); k.position.set(27, -333, 18); }
     const stripes = new THREE.MeshStandardMaterial({ roughness: 0.92 }); stripes.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY = position.y;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY;').replace('#include <color_fragment>', 'float sb = abs(fract(vY / 26.0) - 0.5) * 26.0, sw = fwidth(vY) + 0.2; diffuseColor.rgb = mix(vec3(0.93, 0.82, 0.62), vec3(0.03, 0.34, 0.30), smoothstep(4.5 - sw, 4.5 + sw, sb));'); };
     const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
     solid(S1, [-106, -224, -26], [106, -40, 62], 3.2, null, stripes); solid(S2, [-62, -304, -22], [62, -178, 60], 4, (c) => c.set(0x34506e), cloth);
     for (const k of [-1, 1]) { const s = add(new THREE.SphereGeometry(1, 26, 18), new THREE.MeshStandardMaterial({ color: 0xe2543c, roughness: 0.6 })); s.scale.set(17, 13, 29); s.position.set(27 * k, -416, 8); const q = add(new THREE.SphereGeometry(1, 26, 14), new THREE.MeshStandardMaterial({ color: 0xfff6ea, roughness: 0.7 })); q.scale.set(18, 5, 31); q.position.set(27 * k, -423, 8); }
     this.eyes(); this.mouth(); this.hair(); this.garden();
     // ways in
-    const T = { mouth: [[0, 14, -470, 60], [0, 8, -240, 40], [0, -2, -110, 20], [0, -3, -64, 9], [0, -3, -34, 8]], n1: [[4, -30, -200, 30], [4.6, -8, -92, 10], [4.7, 2, -62, 4], [4.6, 10, -54, 3.2], [3.9, 15.5, -50, 3]] }; T.n2 = T.n1.map(([x, y, z, r]) => [-x, y, z, r]); for (const k in T) this.f.tubes[k] = { fine: smooth(T[k], 3) };
-    this.lanes = [['mouth', 'mouth', 7, 9], ['n1', 'nose', 2.6, 2.4], ['n2', 'nose2', 2.6, 2.4]].map(([n, entry, r, off]) => { const L = new Lane(this.f, [n]); L.goal = z.goal; L.places = [[0, 'Outside']]; const p = L.at(L.len - off); L.gate = { p, r, to: 'mouth', entry }; const s = spark(0x8ff0ff, r * 2.6, 0.3); s.position.copy(L.at(L.len - off - (entry === 'mouth' ? 14 : 9))); L.mark = s; g.add(s); this.gates.push(L.gate); return L; }); this.L = this.lanes[0];
+    const T = { mouth: [[0, 14, -470, 60], [0, 8, -240, 40], [0, -2, -110, 20], [0, -3, -64, 9], [0, -3, -34, 8]], n1: [[4, -30, -200, 30], [4.6, -8, -92, 10], [4.7, 2, -62, 4], [4.6, 10, -54, 3.2], [3.9, 15.5, -50, 3]] }; T.ear1 = [[190, 30, -190, 30], [130, 33, -70, 16], [84, 32, -8, 7], [60, 31, 2, 3.4], [40, 31, 4.5, 3.2]]; T.eye1 = [[30, 40, -220, 24], [20, 37, -110, 10], [17.5, 36, -66, 5], [17.5, 36, -41, 3]]; T.knee = [[70, -110, -330, 40], [40, -280, -130, 22], [28, -330, -44, 8], [27, -333, 4, 4]]; for (const k of ['n', 'ear', 'eye']) T[k + '2'] = T[k + '1'].map(([x, y, z, r]) => [-x, y, z, r]); for (const k in T) this.f.tubes[k] = { fine: smooth(T[k], 3) };
+    this.lanes = [['mouth', 'mouth', 7, 9], ['n1', 'nose', 2.6, 2.4], ['n2', 'nose2', 2.6, 2.4], ['ear1', 'ear1', 2.6, 8, 'ear', 'Next to an ear'], ['ear2', 'ear2', 2.6, 8, 'ear', 'Next to an ear'], ['eye1', 'eye1', 2.4, 3, 'eye', 'Next to an eye'], ['eye2', 'eye2', 2.4, 3, 'eye', 'Next to an eye'], ['knee', 'knee', 3.4, 4, 'skin', 'Next to a scraped knee']].map(([n, entry, r, off, to = 'mouth', name]) => { const L = new Lane(this.f, [n]); L.goal = z.goal; L.places = name ? [[0, 'Outside'], [0.8, name]] : [[0, 'Outside']]; const p = L.at(L.len - off); L.gate = { p, r, to, entry }; const s = spark(0x8ff0ff, r * 2.6, 0.3); s.position.copy(L.at(L.len - off - (entry === 'mouth' ? 14 : 9))); L.mark = s; g.add(s); this.gates.push(L.gate); return L; }); this.L = this.lanes[0];
     this.guide = spark(0x8ff0ff, 1.5, 0); g.add(this.guide); this.trail = []; for (let i = 0; i < 40; i++) { const s = spark(i % 3 ? 0x9ff4ff : 0xfff0b0, 1, 0); s.v = V(R() - 0.5, R() - 0.5, R() - 0.5).normalize(); g.add(s); this.trail.push(s); }
     this.lastNear = this.near(V(...z.start));
   }
@@ -106,8 +109,9 @@ export class Outside {
     const t = U.uT.value, p = pl.pos, small = pl.size < 2; this.lastNear = this.near(p);
     // the eyes follow the ship, and blink
     const look = this.lookAt || (this.lookAt = V(0, 30, -300)); T1.copy(p); if (Math.abs(T1.y) > 450) T1.set(40, 20, -300); if (T1.z > -48) T1.z = -48; look.lerp(T1, 1 - Math.exp(-dt * 6)); const w = t % 4.3, shut = Math.max(0, 1 - Math.abs(w - 0.12) / 0.12); this.eye.forEach((e, i) => { const k = i ? 1 : -1, d = T2.copy(look).sub(e.position), y = clamp(Math.atan2(-d.x, -d.z), -0.5, 0.5), q = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.4, 0.35); e.rotation.set(q, y, 0, 'YXZ'); e.lid.rotation.x = 0.2 - 1.35 * shut + (1 - shut) * 0.28 - q * 0.3 * (1 - shut); });
-    for (const L of this.lanes) { L.mark.material.opacity = small ? (0.18 + 0.1 * Math.sin(t * 3)) * ss(14, 34, L.mark.position.distanceTo(p)) : 0; }
+    for (const L of this.lanes) { L.mark.material.opacity = L.gate.to !== 'mouth' && !small ? 0.3 + 0.15 * Math.sin(t * 3) : small ? (0.18 + 0.1 * Math.sin(t * 3)) * ss(14, 34, L.mark.position.distanceTo(p)) : 0; }
     if (small) { const n = this.lastNear, s = Math.min(n.L.len - 1, n.s + 7 + n.d * 0.4); this.guide.material.opacity = 0.9; n.L.at(s, 0, 0, T1); this.guide.position.lerp(T1, 1 - Math.exp(-dt * 4)); this.guide.scale.setScalar(1.1 + 0.3 * Math.sin(t * 6) + this.guide.position.distanceTo(p) * 0.02); } else this.guide.material.opacity = 0;
+    { const w = this.wave = Math.max(0, this.wave - dt), k = ss(0, 1.2, 9 - w) * ss(0, 1.2, w); this.arm.rotation.set(0, 0, k * (2.75 + Math.sin(t * 7) * 0.32)); }
     const m = this.game.morph; this.trail.forEach((s, i) => { if (!m) { s.material.opacity = 0; return; } const k = (m.t / m.T * 1.6 + i / 40) % 1; s.position.copy(p).addScaledVector(s.v, pl.size * (4.2 - 3.4 * k)); s.scale.setScalar(pl.size * (0.25 + 0.5 * k)); s.material.opacity = Math.sin(k * Math.PI) * 0.9; });
   }
   dispose() { this.g.traverse((o) => { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); }

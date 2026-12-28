@@ -1,6 +1,7 @@
-// Every place, in order: the first nine are breathing and blood, the last three are the food trip. Shapes are lists of [x, y, z, radius].
+// Every place, in order: nine for breathing and blood, three for the food trip, then the ones in more.js, then the garden. Shapes are lists of [x, y, z, radius].
 // Forward is +z. lane = which tubes the current and the guide light follow. places = [how far along the lane 0..1 (or a point), name].
 // A place can have several routes (lanes): laneInfo gives each one its goal, place names and where its ring leads. entries = ways to start there.
+import { MORE, MORE_FINDS } from './more.js?v=3e63900';
 const v = (x, y, z) => [x, y, z];
 // a bunch of round bubbles around a point (air sacs)
 const bunch = (n, x, y, z, R, r, k = 0) => Object.fromEntries([...Array(n)].map((_, i) => { const a = i * 2.39996 + k, h = 1 - 2 * (i + 0.5) / n, q = Math.sqrt(1 - h * h); return [`b${x}_${y}_${z}_${i}`, { p: [[x + Math.cos(a) * q * R, y + h * R, z + Math.sin(a) * q * R, r * (0.85 + 0.3 * ((i * 7) % 5) / 5)]] }]; }));
@@ -28,7 +29,7 @@ export const ZONES = [
       air: { p: [[0, -17, 66, 8.5], [0, -28, 76, 7], [0, -38, 88, 7.5]] }, windpipe: { p: [[0, -38, 88, 7.5], [0, -48, 106, 9], [2, -60, 134, 9.5], [0, -74, 166, 9.5], [-3, -88, 198, 9.5], [0, -98, 226, 9]], rib: [1.0, 7] },
       food: { p: [[0, -17, 66, 8], [0, -15.5, 78, 6.6], [0, -16, 94, 6.2], [0, -20, 114, 6.2], [0, -27, 136, 6.2], [0, -33, 152, 6.4]] },
       ...nose(1), ...nose(-1), sinus: { p: [[13, 44, 27, 3], [21, 45, 27, 2.9], [27, 43, 27, 4]] }, sinusRoom: { p: [[34, 41, 27, 9]] }, ear: { p: [[5, 21, 67, 4], [12, 23, 68, 2.8], [18, 26, 68, 2.4]] },
-    }, solids: [{ c: v(0, -15, 12), r: [11, 9, 24] }, ...shelves(1), ...shelves(-1)], melt: 5, rough: 0.7, exit: 'pass', air: 1,
+    }, solids: [{ c: v(0, -15, 12), r: [11, 9, 24] }, ...shelves(1), ...shelves(-1)], melt: 5, rough: 0.7, exit: 'pass', air: 1, links: [{ p: [16, 25.2, 68], r: 2.2, to: 'ear', entry: 'tube', say: 'fly up to the ear' }],
     lanes: [['mouth', 'air', 'windpipe'], ['nose1', 'air', 'windpipe'], ['nose-1', 'air', 'windpipe'], ['mouth', 'food']],
     laneInfo: [
       { goal: LUNG, to: 'lungs', places: [[0, 'Mouth'], [0.21, 'Throat'], [0.31, 'Voice box'], [0.40, 'Windpipe']] },
@@ -39,6 +40,7 @@ export const ZONES = [
       mouth: { lane: 0, start: [0, 2, -3], hello: 'You are the size of a grain of rice, and you just flew into a mouth.' },
       nose: { lane: 1, start: [8.6, 28, -9], hello: 'You are the size of a grain of rice, and you just flew up a nostril. Mind the hairs!' },
       nose2: { lane: 2, start: [-8.6, 28, -9], hello: 'You are the size of a grain of rice, and you just flew up a nostril. Mind the hairs!' },
+      eartube: { lane: 1, start: [11, 22.6, 67.8], yaw: -1.57, hello: 'The ear tube brought you out at the back of the nose. The throat is just below.' },
       food: { lane: 3, start: [0, 2, -3], hello: 'Follow a bite of food. It is about to be swallowed, and so are you!' },
     } },
 
@@ -108,7 +110,7 @@ export const ZONES = [
   { id: 'small', name: 'Small intestine', size: [0.9, 0.5], pilot: 'ship', gut: 1, h: 1.4, start: [0, 0, -106], yaw: 0, fog: [0x6b3234, 0.0125], light: [0xffe8dc, 2.0], bg: 0x34130f,
     skin: { col: 0xf0a196, vein: 0xc04858, glow: 0x5c1c1c, bump: 0.45, scale: 0.05, veins: 0.4, wave: 0.12, rough: 0.28, squeeze: 1.0 },
     tubes: { gut: { p: [[0, 0, -114, 9.4], [0, -2, -86, 9.4], [14, -8, -60, 9], [30, -14, -36, 9], [24, -20, -8, 9], [0, -22, 10, 9], [-24, -18, 28, 9], [-32, -10, 54, 9], [-14, -4, 76, 9], [12, -4, 92, 9], [30, -10, 114, 9], [20, -16, 142, 9], [0, -16, 164, 9]], rib: [1.5, 11] }, bile: { p: [[8, -2, -66, 5], [8, 10, -64, 3.4], [4, 20, -58, 3], [0, 27, -50, 3.4]] } },
-    melt: 4, rough: 0.5, lane: ['gut'], flow: 3, villi: 12500, nuts: 20, exit: 'pass', to: 'large', need: { food: 8 },
+    melt: 4, rough: 0.5, lane: ['gut'], flow: 3, villi: 12500, nuts: 20, exit: 'pass', to: 'large', need: { food: 8 }, links: [{ p: [2, 23.4, -54], r: 2.4, to: 'liver', say: 'follow the green tube to the liver', style: 'shrink' }],
     places: [[0, 'First bend'], [0.22, 'Small intestine'], [0.9, 'Almost at the end']],
     goal: 'Bump 8 nutrients into the wall', hello: 'See the velvety walls? They soak up food. Touch the glowing nutrients to send them through.' },
 
@@ -119,13 +121,19 @@ export const ZONES = [
     places: [[0, 'Way in'], [[0, -26, -62], 'Going up'], [[10, 31, 2], 'Going across'], [[36, 12, 76], 'Going down'], [[2, -30, 146], 'Rectum']],
     goal: 'Fly up, across and down to the way out', hello: 'Welcome to the large intestine. The colorful little things are friendly bacteria.' },
 
+  ...MORE,
+
   // outside the body. free = open air: the ship can change size here
   { id: 'outside', name: 'In the garden', free: 1, size: [5, 5], pilot: 'ship', air: 0, start: [62, 6, -400], yaw: 0, fog: [0xa9cbdc, 0.00022], light: [0xfff1dd, 1], far: 7600, exit: 'pass', places: [[0, 'Outside']],
-    goal: 'Shrink the ship, then fly into the mouth or nose', entries: {
-      start: { lane: 0, start: [62, 6, -400], big: 1, hello: 'Someone is saying "aah". Shrink the ship whenever you like, then fly into the mouth or the nose.' },
+    goal: 'Shrink the ship, then pick a way in', entries: {
+      start: { lane: 0, start: [62, 6, -400], big: 1, hello: 'Shrink the ship whenever you like, then pick a way in: mouth, nose, ears, eyes or the scraped knee. Look for the blue lights!' },
       mouth: { lane: 0, start: [0, -3, -74], yaw: Math.PI, hello: 'You flew back out of the mouth. Turn around to go in again.' },
       nose: { lane: 1, start: [4.8, -2, -70], yaw: Math.PI, hello: 'You flew back out of the nose. Turn around to go in again.' },
       nose2: { lane: 2, start: [-4.8, -2, -70], yaw: Math.PI, hello: 'You flew back out of the nose. Turn around to go in again.' },
+      ear1: { lane: 3, start: [72, 31, -2], yaw: Math.PI / 2, hello: 'You flew back out of the ear. Turn around to go in again.' }, ear2: { lane: 4, start: [-72, 31, -2], yaw: -Math.PI / 2, hello: 'You flew back out of the ear. Turn around to go in again.' },
+      eye1: { lane: 5, start: [17.5, 36, -66], yaw: Math.PI, hello: 'You flew back out of the eye. Turn around to go in again.' }, eye2: { lane: 6, start: [-17.5, 36, -66], yaw: Math.PI, hello: 'You flew back out of the eye. Turn around to go in again.' },
+      knee: { lane: 7, start: [27, -332, -26], yaw: Math.PI, hello: 'You are back outside, next to the scraped knee.' },
+      wave: { lane: 0, start: [20, -30, -330], hello: 'Look, a wave! That was the message you carried through the brain.' },
     } },
 ];
 export const byId = Object.fromEntries(ZONES.map((z, i) => [z.id, Object.assign(z, { i })]));
@@ -192,4 +200,5 @@ export const FINDS = [
   ['poop', 'large', { p: [26, -30, 116] }, 'Poop', 'Secret find! Poop is about three quarters water. A lot of what is left is bacteria.', 1],
   ['slow', 'large', { p: [2, -29, 143] }, 'A slow trip', 'Food takes about six hours to get through the stomach and small intestine. The large intestine takes a day or two more.'],
   ['bell', 'large', { p: [-4, -37, 170] }, 'Rectum', 'When this part fills up and stretches, nerves tell your brain that it is time to find a bathroom.'],
+  ...MORE_FINDS,
 ].map(([id, zone, at, name, text, hidden = 0, lane = 0]) => ({ id, zone, at, name, text, hidden, lane }));
