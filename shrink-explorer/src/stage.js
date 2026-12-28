@@ -1,10 +1,10 @@
 // Builds one place of the body from its description and keeps everything in it moving.
 import * as THREE from 'three';
-import { Field, Lane, smooth } from './field.js?v=09877a8';
-import { flesh, spark, glowTex, U } from './flesh.js?v=09877a8';
-import { FINDS } from './zones.js?v=09877a8';
-import * as B from './beings.js?v=09877a8';
-import { rng, clamp, ss, TAU } from './util.js?v=09877a8';
+import { Field, Lane, smooth } from './field.js?v=67110cf';
+import { flesh, spark, glowTex, U } from './flesh.js?v=67110cf';
+import { FINDS } from './zones.js?v=67110cf';
+import * as B from './beings.js?v=67110cf';
+import { rng, clamp, ss, TAU } from './util.js?v=67110cf';
 const V = () => new THREE.Vector3(), T1 = V(), T2 = V(), T3 = V(), Q = new THREE.Quaternion(), O = new THREE.Object3D();
 export const beat = { t: 0, k: 0, phase: 0, rate: 72 };
 

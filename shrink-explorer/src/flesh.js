@@ -1,6 +1,6 @@
 // Living tissue: wet, soft, veined, gently moving. Used for every wall and most creatures.
 import * as THREE from 'three';
-import { rng } from './util.js?v=09877a8';
+import { rng } from './util.js?v=67110cf';
 export const U = { uT: { value: 0 }, uBeat: { value: 0 }, uNoise: { value: null } };
 
 // a repeating picture: height, its two slopes, and branching veins

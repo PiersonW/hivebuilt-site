@@ -38,6 +38,7 @@ export const ZONES = [
     entries: {
       mouth: { lane: 0, start: [0, 2, -3], hello: 'You are the size of a grain of rice, and you just flew into a mouth.' },
       nose: { lane: 1, start: [8.6, 28, -9], hello: 'You are the size of a grain of rice, and you just flew up a nostril. Mind the hairs!' },
+      nose2: { lane: 2, start: [-8.6, 28, -9], hello: 'You are the size of a grain of rice, and you just flew up a nostril. Mind the hairs!' },
       food: { lane: 3, start: [0, 2, -3], hello: 'Follow a bite of food. It is about to be swallowed, and so are you!' },
     } },
 
@@ -117,6 +118,15 @@ export const ZONES = [
     melt: 5, rough: 0.6, lane: ['door', 'colon'], flow: 2.4, bugs: 190, puffs: 6, clods: 26, exit: 'finish',
     places: [[0, 'Way in'], [[0, -26, -62], 'Going up'], [[10, 31, 2], 'Going across'], [[36, 12, 76], 'Going down'], [[2, -30, 146], 'Rectum']],
     goal: 'Fly up, across and down to the way out', hello: 'Welcome to the large intestine. The colorful little things are friendly bacteria.' },
+
+  // outside the body. free = open air: the ship can change size here
+  { id: 'outside', name: 'In the garden', free: 1, size: [5, 5], pilot: 'ship', air: 0, start: [62, 6, -400], yaw: 0, fog: [0xa9cbdc, 0.00022], light: [0xfff1dd, 1], far: 7600, exit: 'pass', places: [[0, 'Outside']],
+    goal: 'Shrink the ship, then fly into the mouth or nose', entries: {
+      start: { lane: 0, start: [62, 6, -400], big: 1, hello: 'Someone is saying "aah". Shrink the ship whenever you like, then fly into the mouth or the nose.' },
+      mouth: { lane: 0, start: [0, -3, -74], yaw: Math.PI, hello: 'You flew back out of the mouth. Turn around to go in again.' },
+      nose: { lane: 1, start: [4.8, -2, -70], yaw: Math.PI, hello: 'You flew back out of the nose. Turn around to go in again.' },
+      nose2: { lane: 2, start: [-4.8, -2, -70], yaw: Math.PI, hello: 'You flew back out of the nose. Turn around to go in again.' },
+    } },
 ];
 export const byId = Object.fromEntries(ZONES.map((z, i) => [z.id, Object.assign(z, { i })]));
 
