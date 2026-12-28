@@ -1,8 +1,8 @@
 // The snow itself: every flake in the garden is a real one you can pick up. Drawn in one go with instancing;
 // shapes come from a stack of small distance pictures, so edges stay sharp up close.
 import * as THREE from 'three';
-import { N, EXT, RANGE, FLAKES, differs, bake } from './flakes.js?v=dfb1e0a';
-import { rng, clamp, mix, ease, surf } from './util.js?v=dfb1e0a';
+import { N, EXT, RANGE, FLAKES, differs, bake } from './flakes.js?v=d438337';
+import { rng, clamp, mix, ease, surf } from './util.js?v=d438337';
 export const R = 0.27, PER = 11;                       // flake radius; flakes per square unit of garden
 export const SIZES = { small: { n: 'Small', W: 8, D: 7 }, medium: { n: 'Medium', W: 11, D: 9 }, large: { n: 'Large', W: 15, D: 12 } };
 export const countFor = (s) => Math.min(N, Math.round(SIZES[s].W * SIZES[s].D * PER));
@@ -81,7 +81,8 @@ export class Field {
   light(i) { if (i === this.hi) return; const o = this.hi; this.hi = i; if (o >= 0 && !this.by[o]) this.settle(o); if (i >= 0 && !this.by[i]) this.settle(i); this.dirty = true; }
   take(i, who) { this.by[i] = who; if (this.hi === i) this.hi = -1; this.fly = this.fly.filter((f) => f.i !== i); }
   // a looked-at flake that isn't the match melts away for the rest of the round. The match itself can never melt.
-  melt(i, from, q) { this.by[i] = null; if (this.hi === i) this.hi = -1; if (i === this.target || this.gone[i]) return; this.gone[i] = 1; this.goneN++; const p = this.g.attributes.aPos.array; this.fly = this.fly.filter((f) => f.i !== i); this.fly.push({ i, t: 0, melt: 1, q: q ? q.clone() : new THREE.Quaternion(), a: from ? [from.x, from.y, from.z] : [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]] }); }
+  // to: knocked out of someone's hands, so it flies there first and then melts
+  melt(i, from, q, to) { this.by[i] = null; if (this.hi === i) this.hi = -1; if (i === this.target || this.gone[i]) return; this.gone[i] = 1; this.goneN++; const p = this.g.attributes.aPos.array; this.fly = this.fly.filter((f) => f.i !== i); this.fly.push({ i, t: 0, melt: 1, to: to && [clamp(to.x, .3 - this.W / 2, this.W / 2 - .3), .75, clamp(to.z, .3 - this.D / 2, this.D / 2 - .3)], w: 0, q: q ? q.clone() : new THREE.Quaternion(), a: from ? [from.x, from.y, from.z] : [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]] }); }
   // which flakes have melted, as a short piece of text (for friends who join late or miss a message)
   meltList() { let s = ''; for (let i = 0; i < this.n; i += 6) { let v = 0; for (let k = 0; k < 6; k++) if (this.gone[i + k]) v |= 1 << k; s += String.fromCharCode(48 + v); } return s; }
   meltFrom(s) { if (typeof s !== 'string') return; for (let i = 0; i < this.n; i++) if (((s.charCodeAt(Math.floor(i / 6)) - 48) >> (i % 6)) & 1 && !this.gone[i] && !this.by[i]) this.melt(i); }
@@ -95,7 +96,7 @@ export class Field {
     if (this.gust) {                                       // a big gust whirls everything up and lays it down somewhere new
       this.gust = Math.max(0, this.gust - dt / 2.1); const g = 1 - this.gust; for (let i = 0; i < this.n; i++) { const u = clamp(g * 1.35 - this.spin[i] * .35, 0, 1), e = ease(u), h = Math.sin(u * Math.PI), w = u * 7 + this.spin[i] * 6; const y1 = this.rest(i); E.set(this.tx[i] + h * 3 * (this.spin[i] - .5), this.yaw[i] + (1 - u) * 5, this.tz[i] + h * 2, 'XZY'); Q.setFromEuler(E); this.y[i] = mix(this.fy[i], y1, e) + h * (.6 + this.spin[i] * 2.2); this.put(i, mix(this.fx[i], this.x[i], e) + Math.cos(w) * h * 1.1, this.y[i], mix(this.fz[i], this.z[i], e) + Math.sin(w) * h * 1.1, Q, R, 0, clamp(-this.off[i] * 5.2, 0, 1) * (1 - h)); } if (!this.gust) this.all = true; this.dirty = true;
     }
-    for (const f of this.fly) { if (f.melt) { f.t = Math.min(1, f.t + dt / .4); this.put(f.i, f.a[0], f.a[1] + f.t * .25, f.a[2], f.q, .28 * (1 - f.t) ** .7, 0, 0); this.dirty = true; continue; } f.t = Math.min(1, f.t + dt / .24); const i = f.i, e = ease(f.t); this.settle(i); if (f.t < 1) { E.set(this.tx[i] + (1 - e) * 1.2, this.yaw[i] + (1 - e) * 3, this.tz[i], 'XZY'); Q.setFromEuler(E); this.put(i, mix(f.a[0], this.x[i], e), mix(f.a[1], this.y[i], e) + Math.sin(f.t * 3.14) * .25, mix(f.a[2], this.z[i], e), Q, R, 0, 0); } this.dirty = true; } if (this.fly.length) this.fly = this.fly.filter((f) => f.t < 1);
+    for (const f of this.fly) { if (f.melt) { if (f.to && f.w < 1) { f.w = Math.min(1, f.w + dt / .5); const e = f.w; this.put(f.i, mix(f.a[0], f.to[0], e), mix(f.a[1], f.to[1], e) + Math.sin(e * 3.14) * .6, mix(f.a[2], f.to[2], e), f.q, .3, 0, 0); if (f.w === 1) f.a = f.to; this.dirty = true; continue; } f.t = Math.min(1, f.t + dt / .4); this.put(f.i, f.a[0], f.a[1] + f.t * .25, f.a[2], f.q, .28 * (1 - f.t) ** .7, 0, 0); this.dirty = true; continue; } f.t = Math.min(1, f.t + dt / .24); const i = f.i, e = ease(f.t); this.settle(i); if (f.t < 1) { E.set(this.tx[i] + (1 - e) * 1.2, this.yaw[i] + (1 - e) * 3, this.tz[i], 'XZY'); Q.setFromEuler(E); this.put(i, mix(f.a[0], this.x[i], e), mix(f.a[1], this.y[i], e) + Math.sin(f.t * 3.14) * .25, mix(f.a[2], this.z[i], e), Q, R, 0, 0); } this.dirty = true; } if (this.fly.length) this.fly = this.fly.filter((f) => f.t < 1);
     if (this.dirty) { this.dirty = false; for (const k of ['aPos', 'aQ', 'aSt']) { const a = this.g.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } }
   }
   // the flake under the pointer: the first one the ray passes well inside of
