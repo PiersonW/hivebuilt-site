@@ -2,7 +2,7 @@
 // The same rules for every season. How the things look comes from the season's kit (season-*.js); the words here say 'flake'.
 // kit: { g, mesh, R size, hold size in the hands, count(size), shapes or assign(), stand (grows upright and springs back), draw, tick, mine }
 import * as THREE from 'three';
-import { rng, clamp, mix, ease, surf } from './util.js?v=95f8937';
+import { rng, clamp, mix, ease, surf } from './util.js?v=b64da1f';
 const N = 2016;                                        // room for the biggest garden of any season
 export const SIZES = { small: { n: 'Small', W: 8, D: 7 }, medium: { n: 'Medium', W: 11, D: 9 }, large: { n: 'Large', W: 15, D: 12 } };
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -37,7 +37,7 @@ export class Field {
       let twins = 0; if (this.kit.shapes) for (let j = 0; j < n; j++) if (j !== i && this.kit.twins(this.sid[i], this.sid[j])) twins++;
       const sc = 10 - twins; if (sc > bs) { bs = sc; best = i; } if (!twins) break;
     }
-    if (best < 0) best = slot.indexOf(0); this.target = best; if (this.kit.shapes) this.off[best] = .02; else this.kit.assign(this, r); const a = r() * 6.283, q = r() * .5; this.hint = [Math.cos(a) * q, Math.sin(a) * q];
+    if (best < 0) best = slot.indexOf(0); this.target = best; if (this.kit.shapes) this.off[best] = .02; else this.kit.assign(this, r, past); const a = r() * 6.283, q = r() * .5; this.hint = [Math.cos(a) * q, Math.sin(a) * q];
     this.fly.length = 0; this.bent.clear(); this.hi = -1; this.hide = -1; this.gust = animate ? 1 : 0; if (!animate) for (let i = 0; i < n; i++) this.y[i] = this.rest(i); this.all = true; return best;
   }
   rest(i) { if (this.kit.stand) return surf(this.x[i], this.z[i]) - .5 + this.kit.stand + this.off[i]; return surf(this.x[i], this.z[i]) + this.off[i] - (this.dent ? this.dent(this.x[i], this.z[i]) * .5 : 0); }

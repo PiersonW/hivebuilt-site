@@ -1,7 +1,7 @@
 // Winter: snowflakes. Every one is different and lies in plain sight; the card shows which one to find.
 // Drawn in one go with instancing; shapes come from a stack of small distance pictures, so edges stay sharp up close.
 import * as THREE from 'three';
-import { N, EXT, RANGE, FLAKES, differs, bake, draw } from './flakes.js?v=95f8937';
+import { N, EXT, RANGE, FLAKES, differs, bake, draw } from './flakes.js?v=b64da1f';
 const tex = (data, S, n) => { const t = new THREE.DataArrayTexture(data, S, S, n); t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.anisotropy = 4; t.needsUpdate = true; return t; };
 async function bakeAll(progress) { const S = 64, b = new Uint8Array(S * S * 2 * N); let t = performance.now(); for (let i = 0; i < N; i++) { bake(i, S, b, i * S * S * 2); if (performance.now() - t > 24) { progress(i / N); await new Promise((r) => setTimeout(r)); t = performance.now(); } } return tex(b, S, N); }
 

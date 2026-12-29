@@ -1,8 +1,8 @@
 // Snowflake Seekers: the game itself, the same in every season. Look through the garden one thing at a time, carry the right one to
 // the machine, first one wins. What the things are and how the garden looks comes from seasons.js. In here they are all called 'flakes'.
 import * as THREE from 'three';
-import { Field, SIZES } from './field.js?v=95f8937'; import { SEASONS } from './seasons.js?v=95f8937'; import { Fairy, LOOK, LABEL, randomLook, cleanLook, nameTag } from './fairy.js?v=95f8937';
-import { World } from './world.js?v=95f8937'; import { Machine } from './machine.js?v=95f8937'; import { Net, newCode, MAX } from './net.js?v=95f8937'; import { A } from './audio.js?v=95f8937'; import { clamp, mix, ease, damp, dAng, newSeed, surf } from './util.js?v=95f8937';
+import { Field, SIZES } from './field.js?v=b64da1f'; import { SEASONS } from './seasons.js?v=b64da1f'; import { Fairy, LOOK, LABEL, randomLook, cleanLook, nameTag } from './fairy.js?v=b64da1f';
+import { World } from './world.js?v=b64da1f'; import { Machine } from './machine.js?v=b64da1f'; import { Net, newCode, MAX } from './net.js?v=b64da1f'; import { A } from './audio.js?v=b64da1f'; import { clamp, mix, ease, damp, dAng, newSeed, surf } from './util.js?v=b64da1f';
 const $ = (q) => document.querySelector(q), menu = $('#menu'), hud = $('#hud'), note = $('#note'), card = $('#card'), cv = $('#c'), Q = new URLSearchParams(location.search), dev = Q.has('dev'), touch = Q.has('touch') || matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', touch);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('sf_' + k)); localStorage.setItem('sf_' + k, JSON.stringify(v)); } catch { return null; } }, now = () => performance.now() / 1000, tidyName = (s) => String(s || '').trim().slice(0, 14) || 'Fairy';
 const REACH = 1.0, SPEED = 2.4, CHECK = 1.5, V = () => new THREE.Vector3(), a = V(), b = V(), up = new THREE.Vector3(0, 1, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = V(), az = V(), bas = new THREE.Matrix4();
