@@ -1,7 +1,7 @@
 // Everything around the snow: the mushroom cottage, the fence, garden things, winter light and falling snow.
 import * as THREE from 'three';
-import { SIZES } from './field.js?v=b64da1f';
-import { rng, surf, clamp } from './util.js?v=b64da1f';
+import { SIZES } from './field.js?v=dbac4a6';
+import { rng, surf, clamp } from './util.js?v=dbac4a6';
 const M = (c, r = .85, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), sph = new THREE.SphereGeometry(1, 28, 20), V2 = (x, y) => new THREE.Vector2(x, y);
 const SNOW = M('#eef5ff', .8), WOOD = M('#8a6242', .9), WOOD2 = M('#6d4a31', .95);
 let snowy = 1, low = 0;      // snow on things only in winter; how far the land around the garden sits lower

@@ -1,6 +1,6 @@
 // Summer: a field of flowers. They stand closed, so from outside you only see their colour; pick one and it opens.
 // The card shows the one to find. Petal shape, the middle and the markings all have to match.
-import * as THREE from 'three'; import { uT, batch, lowBall, daisy, blades, butterfly, floor } from './garden.js?v=b64da1f';
+import * as THREE from 'three'; import { uT, batch, lowBall, daisy, blades, butterfly, floor } from './garden.js?v=dbac4a6';
 const COUNT = { small: 150, medium: 300, large: 500 }, MAXN = 500;
 // what a flower can be. Its number (sid) = shape + 4 * colour + 24 * middle + 96 * markings
 const PETALS = [5, 8, 10, 6], COLOR = ['#f7f3ea', '#ffcf1f', '#ff7fb4', '#e02b35', '#a45fe0', '#4a8df5'], MID = ['#ffb414', '#5a2a14', '#86cf3a', '#fff6dc'];

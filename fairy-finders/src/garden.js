@@ -1,5 +1,5 @@
 // Garden pieces shared by the green seasons: grass that moves, daisies, butterflies, and batch(), which turns many small meshes into one.
-import * as THREE from 'three'; import { surf } from './util.js?v=b64da1f';
+import * as THREE from 'three'; import { surf } from './util.js?v=dbac4a6';
 export const uT = { value: 0 };
 // hundreds of petals and leaves become one mesh, so a phone can keep up
 const lowSph = new THREE.SphereGeometry(1, 8, 5), midSph = new THREE.SphereGeometry(1, 14, 9);

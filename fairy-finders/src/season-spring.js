@@ -1,6 +1,6 @@
 // Spring: a clover garden. Clovers stand folded up (as real ones do at night) and all look alike; lift one and it opens.
 // Exactly one has four leaves. Some three-leaf ones carry a petal or a butterfly where a fourth leaf would be.
-import * as THREE from 'three'; import { uT, batch, lowBall, daisy, blades, butterfly, floor } from './garden.js?v=b64da1f';
+import * as THREE from 'three'; import { uT, batch, lowBall, daisy, blades, butterfly, floor } from './garden.js?v=dbac4a6';
 const COUNT = { small: 150, medium: 300, large: 500 }, MAXN = 500, PLAIN = 3, PETAL = 3, BUTTERFLY = 4, FOUR = 5;      // kinds 0 to 2 are plain three-leaf clovers
 
 // ---------- the clover: four heart leaves and a stem. The fourth leaf only shows while opening, and only on kinds 3 to 5. ----------

@@ -2,7 +2,7 @@
 // The same rules for every season. How the things look comes from the season's kit (season-*.js); the words here say 'flake'.
 // kit: { g, mesh, R size, hold size in the hands, count(size), shapes or assign(), stand (grows upright and springs back), draw, tick, mine }
 import * as THREE from 'three';
-import { rng, clamp, mix, ease, surf } from './util.js?v=b64da1f';
+import { rng, clamp, mix, ease, surf } from './util.js?v=dbac4a6';
 const N = 2016;                                        // room for the biggest garden of any season
 export const SIZES = { small: { n: 'Small', W: 8, D: 7 }, medium: { n: 'Medium', W: 11, D: 9 }, large: { n: 'Large', W: 15, D: 12 } };
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
