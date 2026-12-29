@@ -1,5 +1,5 @@
 // People, built from smooth rings of points and bent by a skeleton. One mesh per outfit, one draw call per dancer.
-import * as THREE from 'three'; import { clamp, lerp, ss, TAU, curve, noise } from './util.js?v=0aaa0da'; import { U, extend } from './mat.js?v=0aaa0da';
+import * as THREE from 'three'; import { clamp, lerp, ss, TAU, curve, noise } from './util.js?v=29cccb4'; import { U, extend } from './mat.js?v=29cccb4';
 export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, uaL: 5, faL: 6, haL: 7, uaR: 8, faR: 9, haR: 10, thL: 11, shL: 12, ftL: 13, toL: 14, thR: 15, shR: 16, ftR: 17, toR: 18, sk1: 19, sk2: 27, tail: 35, N: 36, PAL: 36, ALL: 39 };
 export const PAT = { cloth: 0, denim: 1, plaid: 2, sequin: 3, pin: 4, polka: 5, leather: 6, skin: 7, hair: 8, satin: 9, tulle: 10, floral: 11, rubber: 12, stack: 13, knit: 14, glow: 15, glitter: 16, stripe: 17, tread: 18, stitch: 19 };
 // colour slots in each dancer's own palette

@@ -1,5 +1,5 @@
 // Fills a dance floor: who comes, what they wear, where they start, and which dance they do.
-import * as THREE from 'three'; import { Dancer } from './dancer.js?v=0aaa0da'; import * as D from './dances.js?v=0aaa0da'; import { OUTFITS, BRIDE, GROOM, KIDS, choose, fitting } from './outfits.js?v=0aaa0da'; import { clamp, lerp, rng, TAU } from './util.js?v=0aaa0da';
+import * as THREE from 'three'; import { Dancer } from './dancer.js?v=29cccb4'; import * as D from './dances.js?v=29cccb4'; import { OUTFITS, BRIDE, GROOM, KIDS, choose, fitting } from './outfits.js?v=29cccb4'; import { clamp, lerp, rng, TAU } from './util.js?v=29cccb4';
 const PI = Math.PI;
 export class Party {
   constructor(room, mat, crowd, seed) {
@@ -20,9 +20,11 @@ export class Party {
   side(r, W, V) { if (V.id === 'ballet') return; const O = OUTFITS[V.id], k = V.id === 'rave' ? 8 : 6, x0 = W.w / 2 + (V.id === 'rave' ? .5 : V.id === 'disco' ? .62 : .34); for (let i = 0; i < k; i++) { const s = i % 2 ? 1 : -1; this.add(choose(O, r), D.watch, { hx: s * x0, hz: lerp(-W.l * .38, W.l * .38, (Math.floor(i / 2) + .5 + (r() - .5) * .5) / (k / 2)), hyaw: -s * PI / 2 + (r() - .5) * .7 }); } if (V.id === 'disco' || V.id === 'rave') { this.dj = 1; const d = this.add(O[V.id === 'rave' ? 3 : 0], D.watch, { hx: V.id === 'rave' ? W.w * .27 : W.w * .22, hz: -W.RL / 2 + .32, hyaw: 0 }); d.dj = 1; d.seed = 1; } }
   // Nobody means to step on you. It only feels that way: now and then the nearest shoe lands where you are about to be.
   aim(d, f, q, o) {
-    const p = this.bug; if (!p || q.k === 'tap' || q.up > .02 || this.now < this.next || Math.hypot(d.p[0][0] - p.x, d.p[0][2] - p.z) > 1.3) return; const t = Math.max(0, (q.b + q.d - this.now) * this.spb), k = .55 + .45 * Math.random(), e = .035, px = p.x + p.vx * t * k + (Math.random() - .5) * e, pz = p.z + p.vz * t * k + (Math.random() - .5) * e, gx = px - Math.sin(q.tyaw) * .10 * d.s, gz = pz - Math.cos(q.tyaw) * .10 * d.s; if (Math.hypot(gx - q.tx, gz - q.tz) > this.reach || Math.hypot(gx - o.x, gz - o.z) > .46 * d.s) return;
-    q.tx = gx; q.tz = gz; q.aimed = 1; this.next = this.now + this.gap * (.7 + .6 * Math.random()) / this.spb;
+    if (q.far) { q.tx = q.far[0]; q.tz = q.far[1]; q.aimed = 1; return; } const p = this.bug; if (!p || q.k === 'tap' || q.up > .02 || this.now < this.next || Math.hypot(d.p[0][0] - p.x, d.p[0][2] - p.z) > 1.3) return; const t = Math.max(0, (q.b + q.d - this.now) * this.spb), k = .55 + .45 * Math.random(), e = .035, px = p.x + p.vx * t * k + (Math.random() - .5) * e, pz = p.z + p.vz * t * k + (Math.random() - .5) * e, gx = px - Math.sin(q.tyaw) * .10 * d.s, gz = pz - Math.cos(q.tyaw) * .10 * d.s; if (Math.hypot(gx - q.tx, gz - q.tz) > this.reach || Math.hypot(gx - o.x, gz - o.z) > .46 * d.s) return;
+    q.tx = gx; q.tz = gz; q.aimed = 1; this.mine?.push([d, q]); this.next = this.now + this.gap * (.7 + .6 * Math.random()) / this.spb;
   }
+  // in a race: a step aimed at someone else's bug. If two bugs are after the same step, `first` settles it the same way everywhere
+  aimed(i, f, b, x, z, first) { const d = this.all[i], hit = (q) => q && q.f === f && Math.abs(q.b - b) < .05; if (!d) return; const q = d.queue.find(hit); if (q) { if (q.aimed && !first) return; q.far = [x, z]; if (q.tx !== undefined) { q.tx = x; q.tz = z; q.aimed = 1; } return; } const o = d.foot[f]; if (o.on && hit(o.q0) && (!o.aimed || first)) { o.tx = x; o.tz = z; o.aimed = 1; } }
   // a few dancers drift towards your path
   drift(dt) {
     const p = this.bug, a = []; if (p) for (const d of this.all) if (d.ofs && !d.lead) { const x = d.r.x, z = d.r.z, D = Math.hypot(x - p.x, z - p.z + .35); if (D < 2.6) a.push([D, d]); } a.sort((u, v) => u[0] - v[0]); const top = new Map(a.slice(0, this.keen).map((q, i) => [q[1], i]));
@@ -31,7 +33,7 @@ export class Party {
   begin(b) { for (const d of this.all) d.begin(b); }
   // move everyone to beat b. cam decides who gets the detailed body
   tick(b, dt, cam, T, land) {
-    const W = this.W; this.now = b; W.early = this.bug ? .48 / this.spb : 0; this.drift(dt); for (const d of this.all) { const w = d.foot.map((f) => f.on); d.core(b, dt, W); if (land) for (let i = 0; i < 2; i++) if (w[i] && !d.foot[i].on && d.foot[i].land) land(d, d.foot[i]); }
+    const W = this.W; this.now = b; W.early = this.bug || this.race ? .48 / this.spb : 0; if (!this.race) this.drift(dt); for (const d of this.all) { const w = d.foot.map((f) => f.on); d.core(b, dt, W); if (land) for (let i = 0; i < 2; i++) if (w[i] && !d.foot[i].on && d.foot[i].land) land(d, d.foot[i]); }
     for (const d of this.all) if (d.partner && !d.lead) D.joinHands(d); for (const d of this.all) { if (d.ahead) { const a = d.ahead, p = a.p[2], R = a.R[2]; for (const [k, s] of [['L', 1], ['Rr', -1]]) d.P[k] = { w: [p[0] + (R[0] * .15 * s + R[3] * .20 - R[6] * .02) * a.s, p[1] + (R[1] * .15 * s + R[4] * .20) * a.s, p[2] + (R[2] * .15 * s + R[5] * .20 - R[8] * .02) * a.s], e: [.5, -1, 0] }; } d.arms(); d.skirt(dt || .016); d.pack(); const q = Math.hypot(d.p[0][0] - cam.x, d.p[0][2] - cam.z), g = q < T.near ? d.fit.hi : q < T.mid ? d.fit.mid : d.fit.lo; if (d.mesh.geometry !== g) d.mesh.geometry = g; d.dist = q; }
   }
   free() { for (const d of this.all) d.free(); this.g.removeFromParent(); }

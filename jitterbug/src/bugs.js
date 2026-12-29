@@ -1,5 +1,5 @@
 // The bugs. True to size (a little generous), with legs that really step.
-import * as THREE from 'three'; import { clamp, lerp, ss, TAU, damp, noise, rng, merge, tube, noise3 } from './util.js?v=0aaa0da'; import { M, extend } from './mat.js?v=0aaa0da';
+import * as THREE from 'three'; import { clamp, lerp, ss, TAU, damp, noise, rng, merge, tube, noise3 } from './util.js?v=29cccb4'; import { M, extend } from './mat.js?v=29cccb4';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, C = (c) => new THREE.Color(c), mix = (a, b, t) => C(a).lerp(C(b), clamp(t));
 export const BUGS = [
   { id: 'ladybug', name: 'Ladybug', size: .026, h: .016, r: .012, speed: .43, power: 'Flutter', cd: 7, about: 'Friendly all-rounder. Opens her wings for a short flight.', st: [3, 3, 3] },

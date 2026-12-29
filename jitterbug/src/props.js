@@ -1,5 +1,5 @@
 // Things on the floor: treats to eat, and dropped things to hide by. Dancers step round the hiding places.
-import * as THREE from 'three'; import { clamp, lerp, ss, TAU, rng, tube, noise } from './util.js?v=0aaa0da'; import { M, extend } from './mat.js?v=0aaa0da'; import { Kit, rbox, cyl, ball, lathe, torus, sheet, glowM, GOLDM, CHROME, V3 } from './venues.js?v=0aaa0da';
+import * as THREE from 'three'; import { clamp, lerp, ss, TAU, rng, tube, noise } from './util.js?v=29cccb4'; import { M, extend } from './mat.js?v=29cccb4'; import { Kit, rbox, cyl, ball, lathe, torus, sheet, glowM, GOLDM, CHROME, V3 } from './venues.js?v=29cccb4';
 const PI = Math.PI, lump = (r, n, k, s = 1) => { const g = ball(r, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, f = 1 + k * noise(x * 2.1 * s + z * 1.3 + 5, y * 2.1 * s + z * .9 + 9); p.setXYZ(i, x * r * f, y * r * f, z * r * f); } g.computeVertexNormals(); return g; };
 const TREAT = {
   popcorn(k) { const m = M('#fff4d6', .75), b = M('#d89a2a', .4); for (let i = 0; i < 7; i++) { const a = i * 2.4; k.add(lump(.0065 + (i % 3) * .0012, 14, .45, 1.4), m, Math.cos(a) * .0058, .010 + (i % 3) * .0035, Math.sin(a) * .0058); } k.add(ball(.0042, 10), b, 0, .005, 0); },

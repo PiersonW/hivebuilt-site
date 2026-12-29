@@ -1,5 +1,5 @@
 // One dancer: real footsteps that stay planted, legs and arms that reach where they should, skirts that swing.
-import * as THREE from 'three'; import { B } from './body.js?v=0aaa0da'; import { clamp, lerp, ss, TAU, damp } from './util.js?v=0aaa0da';
+import * as THREE from 'three'; import { B } from './body.js?v=29cccb4'; import { clamp, lerp, ss, TAU, damp } from './util.js?v=29cccb4';
 const S45 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.cos(i / 8 * TAU), Math.sin(i / 8 * TAU)]);
 // 3x3 rotations as [X, Y, Z] columns in one array of nine
 export const rot = (yaw, pitch = 0, roll = 0, o = new Float64Array(9)) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll); // Ry * Rx * Rz

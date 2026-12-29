@@ -1,5 +1,5 @@
 // You, the bug: crawling, hurrying, powers, and what happens when a shoe comes down.
-import { clamp, damp, ss, wrap, lerp } from './util.js?v=0aaa0da'; import { S } from './save.js?v=0aaa0da';
+import { clamp, damp, ss, wrap, lerp } from './util.js?v=29cccb4'; import { S } from './save.js?v=29cccb4';
 const PI = Math.PI, G = 6, segD = (px, pz, c) => { const dx = c[3] - c[0], dz = c[5] - c[2], l = dx * dx + dz * dz, t = l ? clamp(((px - c[0]) * dx + (pz - c[2]) * dz) / l) : 0, x = c[0] + dx * t, z = c[2] + dz * t; return [Math.hypot(px - x, pz - z), x, z, c[1] + (c[4] - c[1]) * t]; };
 export class Player {
   constructor(bug, W, start, goal) { this.bug = bug; this.d = bug.def; this.W = W; this.start = start; this.goal = goal; this.reset(); }
