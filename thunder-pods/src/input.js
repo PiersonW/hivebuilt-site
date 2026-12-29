@@ -1,0 +1,24 @@
+// Keyboard, Xbox controller and touch, turned into: steer x, gas, brake, boost, look back, and button presses.
+import { clamp, damp } from './util.js?v=1ae6d27'; import { S } from './save.js?v=1ae6d27';
+const MAP = { KeyV: 'view', KeyC: 'view', Escape: 'pause', KeyP: 'pause' };
+export class Input {
+  constructor(el) {
+    this.k = {}; this.hit = {}; this.was = {}; this.t = {}; this.kind = 'keys'; this.play = () => false; this.nav = () => {}; this.sx = 0;
+    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') { if (e.code === 'Enter') e.target.blur(); return; } if (this.play() && /^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.metaKey || e.ctrlKey) return; if (this.kind !== 'keys') { this.kind = 'keys'; document.body.classList.remove('touch'); } if (e.repeat) return; this.k[e.code] = 1; if (MAP[e.code]) this.hit[MAP[e.code]] = 1; if (!this.play()) { const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back' }[e.code]; if (d) { e.preventDefault(); this.nav(d); } } });
+    addEventListener('keyup', (e) => { this.k[e.code] = 0; if (e.key === 'Meta') this.k = {}; }); addEventListener('blur', () => { this.k = {}; });
+    const on = () => { if (this.kind !== 'touch') { this.kind = 'touch'; document.body.classList.add('touch'); } }; let st = null; const zone = document.querySelector('#stick'), nub = zone.querySelector('i');
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); on(); for (const t of e.changedTouches) if (!st && t.clientX < innerWidth * .6) { st = { id: t.identifier, x: t.clientX }; zone.style.left = t.clientX + 'px'; zone.style.top = t.clientY + 'px'; zone.style.opacity = 1; } }, { passive: false });
+    el.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (st && t.identifier === st.id) { this.t.x = clamp((t.clientX - st.x) / 62, -1, 1); nub.style.transform = `translate(${this.t.x * 42}px,0)`; } }, { passive: false });
+    const end = (e) => { for (const t of e.changedTouches) if (st && t.identifier === st.id) { st = null; this.t.x = 0; nub.style.transform = ''; zone.style.opacity = 0; } }; el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+    for (const b of document.querySelectorAll('[data-hold]')) { const n = b.dataset.hold, set = (v) => (e) => { if (e.cancelable) e.preventDefault(); on(); this.t[n] = v; b.classList.toggle('on', !!v); }; b.addEventListener('touchstart', set(1), { passive: false }); b.addEventListener('touchend', set(0)); b.addEventListener('touchcancel', set(0)); }
+    for (const b of document.querySelectorAll('[data-tap]')) b.addEventListener('click', () => { this.hit[b.dataset.tap] = 1; });
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) on();
+  }
+  pad() { return [...(navigator.getGamepads?.() || [])].find((p) => p && p.connected && p.mapping === 'standard'); }
+  read(dt) {
+    const k = this.k, on = (...c) => (c.some((x) => k[x]) ? 1 : 0), key = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'); this.sx = damp(this.sx, key, key ? 9 : 14, dt); let x = this.sx, go = on('ArrowUp', 'KeyW'), brake = on('ArrowDown', 'KeyS'), boost = on('Space', 'ShiftLeft', 'ShiftRight'), back = on('KeyB'); if (this.kind === 'touch') { x += this.t.x || 0; brake ||= this.t.brake || 0; boost ||= this.t.boost || 0; }
+    const g = this.pad(), hit = (i, n) => { const b = g.buttons[i]?.pressed; if (b && !this.was[i]) { if (this.play()) { if (n[0]) this.hit[n[0]] = 1; } else if (n[1]) this.nav(n[1]); } this.was[i] = b; }; if (g) { const d = (v) => (Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88), ax = d(g.axes[0]), ay = d(g.axes[1]), b = (i) => g.buttons[i]?.value || 0; if (ax || ay || g.buttons.some((q) => q.pressed)) { this.kind = 'pad'; document.body.classList.remove('touch'); } if (this.kind === 'pad') { x += Math.sign(ax) * Math.abs(ax) ** 1.35 + (b(15) ? 1 : 0) - (b(14) ? 1 : 0); go = Math.max(go, b(7)); brake = Math.max(brake, b(6)); boost ||= b(0) || b(5) ? 1 : 0; back ||= b(1) ? 1 : 0; } hit(3, ['view']); hit(9, ['pause', 'ok']); hit(0, [0, 'ok']); hit(1, [0, 'back']); hit(12, [0, 'up']); hit(13, [0, 'down']); hit(14, [0, 'left']); hit(15, [0, 'right']); if (!this.play()) { const s = ay < -.6 ? 'up' : ay > .6 ? 'down' : ax < -.6 ? 'left' : ax > .6 ? 'right' : ''; if (s && s !== this.stick) this.nav(s); this.stick = s; } }
+    if ((S.gas || this.kind === 'touch') && !brake) go = 1; const o = { x: clamp(x, -1, 1), go: clamp(go), brake: clamp(brake), boost: !!boost, back: !!back, hit: this.hit }; this.hit = {}; return o;
+  }
+  rumble(s, w, ms) { try { this.pad()?.vibrationActuator?.playEffect('dual-rumble', { strongMagnitude: clamp(s), weakMagnitude: clamp(w), duration: ms }); } catch {} }
+}
