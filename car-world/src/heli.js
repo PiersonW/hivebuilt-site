@@ -4,8 +4,8 @@
 // landed, or jumps out in the wingsuit when you're flying. After you jump, it flies itself home.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { groundHeight, EDGE } from './layout.js?v=f67cebc';
-import { floorUnder, pushCircle, topNear } from './collide.js?v=f67cebc';
+import { groundHeight, EDGE } from './layout.js?v=569453b';
+import { floorUnder, pushCircle, topNear } from './collide.js?v=569453b';
 
 const SKID = 1.81;                   // cabin centre to the bottom of the skids
 const PILOT = { fwd: 40, back: 12, climb: 11, turn: 1.15, ceiling: 450 };

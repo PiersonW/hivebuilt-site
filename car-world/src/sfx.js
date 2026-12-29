@@ -254,6 +254,8 @@ export class Sfx {
   /** The parachute opening: a fabric whump. */
   chute() { if (this.live) { this._burst(this.brown, 'lowpass', 500, 0.8, 0.8, 0.5); this._thump(90, 50, 0.5, 0.3); } }
 
+  /** The turn signal's tick-tock. */
+  tick(on) { if (this.live) this._thump(on ? 1700 : 1250, on ? 1300 : 950, 0.09, 0.035); }
   click() { if (this.live) this._thump(900, 700, 0.12, 0.06); }
   /** The booster roaring (0..1). */
   booster(k) { if (this.live) this.jet.g.gain.setTargetAtTime(k * 0.7, this.ctx.currentTime, 0.06); }

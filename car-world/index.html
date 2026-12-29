@@ -8,7 +8,7 @@
 <title>Car World</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=f67cebc">
+<link rel="stylesheet" href="style.css?v=569453b">
 <script>
 // Starting up safely. If a try never gets going (the browser ran out of memory, or froze), the next one uses the light
 // graphics. Anything that goes wrong is shown on the screen, so it can be read out or photographed (Xbox has no console).
@@ -41,8 +41,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<script async src="/visits.js"></script>
-</head>
+<script async src="/visits.js"></script></head>
 <body>
 <canvas id="game"></canvas>
 
@@ -50,7 +49,7 @@
   <div id="veh-tag"></div>
   <div id="prompt" class="hidden"></div>
   <div id="twarn" class="hidden"></div>
-  <div id="speedo" class="hidden"><span id="spd">0</span><small>MPH</small><div id="gear"></div><div id="fuel" title="Gas"><i></i></div><div id="boost" title="Booster"><i></i></div></div>
+  <div id="speedo" class="hidden"><span id="spd">0</span><small>MPH</small><b id="sig-l" class="sig">◀</b><b id="sig-r" class="sig">▶</b><div id="gear"></div><div id="fuel" title="Gas"><i></i></div><div id="boost" title="Booster"><i></i></div></div>
   <div id="help"></div>
   <canvas id="minimap" width="170" height="170"></canvas>
   <a id="home" class="hidden" href="#">← Plaza</a>
@@ -73,6 +72,8 @@
     <button id="t-act" class="tb hidden">⚙️</button>
     <button id="t-siren" class="tb">🚨</button>
     <button id="t-horn" class="tb">📯</button>
+    <button id="t-sigl" class="tb hidden" title="Left turn signal">⬅</button>
+    <button id="t-sigr" class="tb hidden" title="Right turn signal">➡</button>
     <button id="t-skid" class="tb hidden">SKID</button>
     <button id="t-radio" class="tb hidden">📻</button>
     <button id="t-reset" class="tb" title="Back on the road">↺</button>
@@ -110,15 +111,15 @@
   <button id="go-friends" class="alt">👥 Play with friends</button>
   <div class="keys">
     <b>Drive:</b> ↑ gas · ↓ brake / reverse · ← → steer · Shift skid · Space 🚀 boost<br>
-    <b>E</b> hop in / out · <b>Q</b> lights &amp; siren · <b>H</b> horn (twice: a song) · <b>F</b> action (ladder &amp; hose, dig, hook, forks, flip off ramps: ↓ in the air) · <b>N</b> radio · <b>M</b> map (click a spot for a 📍 pin) · <b>P</b> friends · <b>C</b> camera · <b>R</b> back on the road · <b>T</b> skip ahead in time · <b>Y</b> rain, then 🌪️ tornado, then EF5<br>
+    <b>E</b> hop in / out · <b>Q</b> lights &amp; siren · <b>Z</b> / <b>X</b> turn signals · <b>V</b> hazards · <b>H</b> horn (twice: a song) · <b>F</b> action (ladder &amp; hose, dig, hook, forks, flip off ramps: ↓ in the air) · <b>N</b> radio · <b>M</b> map (click a spot for a 📍 pin) · <b>P</b> friends · <b>C</b> camera · <b>R</b> back on the road · <b>T</b> skip ahead in time · <b>Y</b> rain, then 🌪️ tornado, then EF5<br>
     <b>Helicopter:</b> ↑ ↓ fly · ← → turn · Space up · Shift down · E jump out (wingsuit: ↓ dive, ↑ flare, E parachute)<br>
     <b>Plane:</b> hold ↑ down the runway to take off · ↑ ↓ climb / dive · ← → turn · Space / Shift throttle · E jump out<br>
-    <b>Xbox:</b> RT gas / up · LT brake / down · stick steers · Y in / out · X siren · LB horn · RB action · B skid · LS radio · d-pad ↑ time, ↓ rain / tornado · View map (stick + A drops a pin, RT / LT zoom) · Menu friends
+    <b>Xbox:</b> RT gas / up · LT brake / down · stick steers · Y in / out · X siren (or hazards) · d-pad ⬅ ➡ turn signals · LB horn · RB action · B skid · LS radio · d-pad ↑ time, ↓ rain / tornado · View map (stick + A drops a pin, RT / LT zoom) · Menu friends
   </div>
   <div class="credit">Yellow sports car: based on “Car Concept” by Eric Chadwick, DGG (<a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">source</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), changed</div>
-  <div class="keys-touch">Stick: steer and walk · <b>GAS</b> / <b>BRAKE</b> · <b>IN / OUT</b> hops in and out<br>🚀 boost · ⚙️ the vehicle's special trick · 🚨 siren · 📯 horn · ↺ back on the road<br>Drag the screen to look around · tap the map to make it big: pinch to zoom, tap a spot to drop a 📍 pin and follow the light</div>
+  <div class="keys-touch">Stick: steer and walk · <b>GAS</b> / <b>BRAKE</b> · <b>IN / OUT</b> hops in and out<br>🚀 boost · ⚙️ the vehicle's special trick · 🚨 siren · ⬅ ➡ turn signals · ⚠️ hazards · 📯 horn · ↺ back on the road<br>Drag the screen to look around · tap the map to make it big: pinch to zoom, tap a spot to drop a 📍 pin and follow the light</div>
 </div>
 
-<script type="module" src="src/main.js?v=f67cebc"></script>
+<script type="module" src="src/main.js?v=569453b"></script>
 </body>
 </html>

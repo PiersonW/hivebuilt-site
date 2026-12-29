@@ -12,6 +12,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #spd { font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 #speedo small { font-size: 12px; opacity: .8; font-weight: 700; }
 #gear { font-size: 13px; font-weight: 700; color: #ffd23f; margin-top: 2px; }
+#speedo .sig { position: absolute; top: 20%; font-size: 17px; color: rgba(255,255,255,.18); }
+#sig-l { left: 13%; } #sig-r { right: 13%; }
+#speedo .sig.on { color: #4dff88; text-shadow: 0 0 10px #4dff88; }
 #fuel { width: 56px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 5px; overflow: hidden; position: relative; }
 #fuel::before { content: '⛽'; position: absolute; left: -16px; top: -5px; font-size: 11px; }
 #fuel i { display: block; height: 100%; width: 100%; background: #2ec4b6; border-radius: 4px; }
@@ -216,3 +219,7 @@ body.map-open #minimap, body.map-open #touch, body.map-open #help { display: non
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) { .touch-mode #daily-btn { top: 8px; right: 316px; } }
 @media (max-height: 520px) { #start { gap: 8px; justify-content: flex-start; overflow-y: auto; } #start .logo { font-size: 38px; } #start .sub { display: none; } #daily-card .dc-row { padding: 2px 0; font-size: 12px; } #daily-card .dc-bar, #daily-card .dc-tx em { display: none; } }
 #boot-error { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 99; background: #2a0d0d; color: #ffd24a; border: 2px solid #ffd24a; border-radius: 10px; padding: 10px 14px; max-width: 92vw; font: 15px/1.4 system-ui, sans-serif; white-space: pre-wrap; }
+/* (held sideways the button row runs right to left: swap the turn signals so left is on the left) */
+@media (min-aspect-ratio: 1/1) { #tbar { --g: 8px; } #tbar #t-sigl { transform: translateX(calc(-100% - var(--g))); } #tbar #t-sigr { transform: translateX(calc(100% + var(--g))); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) { #tbar { --g: 6px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) and (max-width: 735px) { .touch-mode #tbar .tb { width: 45px; font-size: 16px; } .touch-mode #tbar #t-use { font-size: 11px; } }

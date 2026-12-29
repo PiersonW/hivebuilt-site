@@ -1,8 +1,8 @@
 // Real grass round you: tens of thousands of little tufts that sway. They follow you about, and only grow where
 // a small picture taken from straight above (uGm) says there's grass and nothing standing on it.
 import * as THREE from 'three';
-import { surface, uMapMode } from './surfaces.js?v=f67cebc';
-import { rng } from './kit.js?v=f67cebc';
+import { surface, uMapMode } from './surfaces.js?v=569453b';
+import { rng } from './kit.js?v=569453b';
 
 const HALF = 36, SIZE = 50;
 export class Grass {

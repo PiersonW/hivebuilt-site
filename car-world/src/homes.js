@@ -4,10 +4,12 @@
 // at a time, and taken away when you go to another. Press E (Y on a controller) at things: the TV, the fridge,
 // the piano, the beds, the shower, the pets, and a radio-controlled car you can drive around the house.
 import * as THREE from 'three';
-import { QB, planHouse, frameOf, toWorld, toLocal, pieces, holesOf, doorLeaf, wallOf, DOOR_W, DOOR_H, WALL } from './houses.js?v=f67cebc';
-import { surface, uNight, uSunUp } from './surfaces.js?v=f67cebc';
-import { Kit, F, pictures, toycar, TOYC } from './furniture.js?v=f67cebc';
-import { rng } from './kit.js?v=f67cebc';
+import { QB, planHouse, frameOf, toWorld, toLocal, pieces, holesOf, doorLeaf, wallOf, DOOR_W, DOOR_H, WALL } from './houses.js?v=569453b';
+import { surface, uNight, uSunUp } from './surfaces.js?v=569453b';
+import { Kit, F, pictures, toycar, TOYC } from './furniture.js?v=569453b';
+import { rng } from './kit.js?v=569453b';
+import { groundHeight, EDGE } from './layout.js?v=569453b';
+import { pushCircle, floorUnder } from './collide.js?v=569453b';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const PAINT = { living: ['#d9d2c3', '#c3ccc4', '#cfc0ab', '#b9c4cc', '#e2dccf'], kitchen: ['#ece6d8', '#d5dcd2', '#e6d9bf', '#dfe4e6'], kid: ['#9cc3dc', '#f0d58a', '#a9d3b4', '#c9b4dc', '#f2b8a0'], bed: ['#b6c2c9', '#cdbfb4', '#aab8a6', '#c7c3cf'], bed2: ['#e5c9c9', '#cdd8c4', '#c9d6e2'], bath: ['#d4e4e6', '#e6eceb', '#c9dcd4'], game: ['#46566b', '#5b4a63', '#3f5f5a', '#6b5547'], hall: ['#e2dccf', '#d9d2c3'] };
@@ -260,7 +262,7 @@ export class Homes {
     C.pet.act = { r: 1.1, y: 0.03, label: dog ? 'Pet the dog' : 'Pet the cat', fn: (H) => { C.pet.happy = 2.5; H._heart(); dog ? H.bark() : H.meow(); H.event('pet'); } }; C.acts.push(C.pet.act);
   }
 
-  _clear() { const C = this.cur; if (!C) return; if (this.rc) this.rc = null; this._leaf(C.h, true); this.scene.remove(C.g); C.g.traverse((o) => { if (o.isMesh && !o.geometry.userData.keep) o.geometry.dispose(); }); this.cur = null; this.water_ = null; this.hold = null; }
+  _clear() { const C = this.cur; if (!C) return; if (this.rc) { this.rc = null; this.sfx.rcMotor?.(-1); } this._leaf(C.h, true); this.scene.remove(C.g); C.g.traverse((o) => { if (o.isMesh && !o.geometry.userData.keep) o.geometry.dispose(); }); this.cur = null; this.water_ = null; this.hold = null; }
   _lights() { const C = this.cur; if (!C) return; C.lights.forEach((l, i) => U.uRL.value[i].set(l.x, l.y, l.z, this.lightsOn ? l.k * (0.42 + 0.62 * Math.max(uNight.value, 1 - uSunUp.value)) : 0)); this.mats.glow.color.setScalar(this.lightsOn ? 1.5 : 0.35); }
 
   // ---------------- what you bump into (x, z in the world; pos.y your feet)
@@ -298,7 +300,8 @@ export class Homes {
     if (foot && y < C.h.h - 0.2) { person.home = this; person.skipBox = C.h.boxes[0]; }
     this.inside = inHouse;
     if (inHouse && !this.visited.has(C.h.n)) { this.visited.add(C.h.n); this.event('home'); if (this.visited.size === 1) this.flash('🏠 Come on in! Press ' + (person.padName ? 'Y' : 'E') + ' at things to use them', 3.5); }
-    this.k += ((inHouse ? 1 : 0) - this.k) * Math.min(1, dt * 5);
+    const seen = this.rc ? this._rcIn(C) : inHouse;       // (is the camera's side of things indoors?)
+    this.k += ((seen ? 1 : 0) - this.k) * Math.min(1, dt * 5);
     // the front door
     const want = foot && Math.hypot(u, v * 0.9) < 2.4 && y < 2.2 ? 1 : 0, was = C.open; C.open += clamp(want - C.open, -dt * 2.4, dt * 2.8); if (was === 0 && want) this.sfx.doorOpen?.(); if (was > 0 && C.open === 0) this.sfx.door();
     const e = C.open * C.open * (3 - 2 * C.open); C.door.rotation.y = C.yaw - e * 1.75; C.g.visible = C.open > 0.001 || inHouse || !!this.rc || Math.hypot(u, v) < 16;
@@ -307,7 +310,7 @@ export class Homes {
     this._move(dt, C, person, inHouse, s);
     if (!foot) return;
     // the nearest thing to press E at
-    if (!this.hold && !this.rc && (inHouse || C.open > 0.5)) {
+    if (!this.hold && !this.rc && (inHouse || C.open > 0.5 || C.car && Math.hypot(C.car.pos.x - p.x, C.car.pos.z - p.z) < 1.2)) {
       if (C.pet) { C.pet.act.u = C.pet.u; C.pet.act.v = C.pet.v; } if (C.car) { const [a, b] = toLocal(C.f, C.car.pos.x, C.car.pos.z); C.carAct ||= { r: 0.9, label: 'Drive the remote-control car!', fn: (H) => H.startRc() }; Object.assign(C.carAct, { u: a, v: b, y: C.car.pos.y - C.f.oy }); if (!C.acts.includes(C.carAct)) C.acts.push(C.carAct); }
       let bd = 1; const fu = Math.sin(person.facing) * C.f.ux + Math.cos(person.facing) * C.f.uz, fv = Math.sin(person.facing) * C.f.vx + Math.cos(person.facing) * C.f.vz;
       for (const a of C.acts) { if (Math.abs(a.y - y) > 0.9) continue; const du = a.u - u, dv = a.v - v, d = Math.hypot(du, dv), k = d / a.r - 0.18 * (d > 0.01 ? (du * fu + dv * fv) / d : 0); if (d < a.r && k < bd) { bd = k; this.near = a; } }
@@ -333,7 +336,7 @@ export class Homes {
     }
     if (this.rc) this._rcMove(dt, C, s);
   }
-  _leave(person) { if (this.hold) { person.mode = 'walk'; person.setPose('walk'); this.hold = null; } this.rc = null; }
+  _leave(person) { if (this.hold) { person.mode = 'walk'; person.setPose('walk'); this.hold = null; } if (this.rc) { this.rc = null; this.sfx.rcMotor?.(-1); } }
 
   _petMove(dt, C, person, inHouse) {
     const p = C.pet, r = p.room.in, [pu, pv] = toLocal(C.f, person.pos.x, person.pos.z); p.happy = Math.max(0, p.happy - dt); p.wait -= dt;
@@ -347,15 +350,42 @@ export class Homes {
   }
 
   // ---------------- the remote-control car
-  startRc() { const c = this.cur.car; this.rc = c; this.flash('🎮 Drive it with the arrow keys or the stick! E to stop', 3); this.sfx.beep(900, 0.08); this.event('rc'); }
+  // Indoors it goes round the furniture; out of the front door it can go anywhere in the world (faster out there).
+  startRc() { const c = this.cur.car; this.rc = c; c.home ||= { pos: c.pos.clone(), hd: c.hd }; this.flash('🎮 Drive it anywhere, even out of the front door!', 3.5); this.sfx.beep(900, 0.08); this.event('rc'); }
+  /** Is the remote-control car inside the house? */
+  _rcIn(C) { const [u, v] = toLocal(C.f, C.car.pos.x, C.car.pos.z); return Math.abs(u) < C.P.w / 2 && v > 0 && v < C.P.d; }
+  /** Back to where you found it. */
+  rcHome() { const c = this.cur?.car; if (!c || !c.home) return; c.pos.copy(c.home.pos); c.hd = c.home.hd; c.v = 0; c.steer = 0; this._carSync(); }
   _rcMove(dt, C, s) {
-    const c = this.rc, gas = clamp(Math.max(s.throttle, s.moveY > 0.2 ? s.moveY : 0) - Math.max(s.brake, s.moveY < -0.2 ? -s.moveY : 0), -1, 1), st = clamp(s.steer || -s.moveX, -1, 1); c.steer += (st - c.steer) * Math.min(1, dt * 10); const top = s.boost || s.run ? 4.6 : 3.1;
-    c.v += (gas * (gas < 0 ? 1.7 : top) - c.v) * Math.min(1, dt * (gas ? 2.6 : 2)); c.hd += c.steer * clamp(c.v / 1.2, -1, 1) * 3.4 * dt;
-    const ox = c.pos.x, oz = c.pos.z; c.pos.x += Math.sin(c.hd) * c.v * dt; c.pos.z += Math.cos(c.hd) * c.v * dt; const wx = c.pos.x, wz = c.pos.z; const [, v] = toLocal(C.f, c.pos.x, c.pos.z); const [u] = toLocal(C.f, c.pos.x, c.pos.z);
-    C.open = Math.max(C.open, Math.hypot(u, v) < 2.2 ? 1 : 0); this.push(c.pos, 0.13, 0.17); const hit = Math.hypot(c.pos.x - wx, c.pos.z - wz); if (hit > 0.004 && Math.abs(c.v) > 0.8) { this.sfx.click(); c.v *= -0.35; }
-    if (v < -7.5) { c.pos.x = ox; c.pos.z = oz; c.v = 0; }
-    const f = this.floor(c.pos, C.f.oy); c.pos.y += (f - c.pos.y) * Math.min(1, dt * 14); c.spin += c.v * dt / 0.05; this._carSync(); this.sfx.rcMotor?.(Math.abs(c.v) / 4.6);
-    if (s.use || s.back) { s.use = false; this.rc = null; this.sfx.rcMotor?.(-1); this.sfx.beep(500, 0.08); }
+    const c = this.rc, out = !this._rcIn(C); c.out = (c.out || 0) + ((out ? 1 : 0) - (c.out || 0)) * Math.min(1, dt * 3);
+    const gas = clamp(Math.max(s.throttle, s.boost ? 1 : 0, s.moveY > 0.2 ? s.moveY : 0) - Math.max(s.brake, s.moveY < -0.2 ? -s.moveY : 0), -1, 1), st = clamp(s.steer || -s.moveX, -1, 1); c.steer += (st - c.steer) * Math.min(1, dt * 10);
+    const fast = s.boost || s.run, top = out ? (fast ? 16 : 9) : fast ? 4.6 : 3.1;
+    c.v += (gas * (gas < 0 ? (out ? 3 : 1.7) : top) - c.v) * Math.min(1, dt * (gas ? 2.6 : 2)); c.hd += c.steer * clamp(c.v / 1.2, -1, 1) * 3.4 / (1 + Math.max(0, Math.abs(c.v) - 3) * 0.13) * dt;
+    // small steps, so it can't jump through a wall
+    const n = Math.max(1, Math.ceil(Math.abs(c.v) * dt / 0.08)), h = dt / n, skip = C.h.boxes[0]; let hit = 0;
+    for (let i = 0; i < n; i++) {
+      c.pos.x += Math.sin(c.hd) * c.v * h; c.pos.z += Math.cos(c.hd) * c.v * h; const wx = c.pos.x, wz = c.pos.z;
+      const [u, v] = toLocal(C.f, wx, wz); if (Math.hypot(u, v) < 2.2) C.open = 1;
+      if (Math.abs(u) < C.P.w / 2 + 2 && v > -2 && v < C.P.d + 2) this.push(c.pos, 0.13, 0.17);
+      const [px, pz] = pushCircle(c.pos.x, c.pos.z, 0.13, c.pos.y, 0.4, skip); c.pos.x = clamp(c.pos.x + px, 3 - EDGE, EDGE - 3); c.pos.z = clamp(c.pos.z + pz, 3 - EDGE, EDGE - 3);
+      hit = Math.max(hit, Math.hypot(c.pos.x - wx, c.pos.z - wz)); if (hit > 0.004 && Math.abs(c.v) > 0.8) break;
+    }
+    if (hit > 0.004 && Math.abs(c.v) > 0.8) { this.sfx.click(); c.v *= -0.35; }
+    const f = this.floor(c.pos, floorUnder(c.pos.x, c.pos.z, c.pos.y, groundHeight(c.pos.x, c.pos.z), 0.4, skip)); c.pos.y += (f - c.pos.y) * Math.min(1, dt * 14); c.spin += c.v * dt / 0.05; this._carSync(); this.sfx.rcMotor?.(Math.min(1.3, Math.abs(c.v) / (out ? 11 : 4.6)));
+    if (s.use || s.back) {
+      s.use = false; this.rc = null; this.sfx.rcMotor?.(-1); this.sfx.beep(500, 0.08); c.v = 0;
+      // left far away: it comes home by itself, so you can always find it again
+      const [u, v] = toLocal(C.f, c.pos.x, c.pos.z); if (Math.abs(u) > C.P.w / 2 + 6 || v < -9 || v > C.P.d + 6) { this.rcHome(); this.flash('🏠 The remote-control car is back at the house', 2.5); }
+    }
+  }
+  /** Real cars knock the little one about. */
+  rcBump(list) {
+    const c = this.rc; if (!c) return; const p = c.pos;
+    for (const v of list) {
+      if (Math.abs(v.pos.x - p.x) > 14 || Math.abs(v.pos.z - p.z) > 14 || Math.abs(v.pos.y - p.y) > 1.5) continue;
+      for (const q of v.circles(_rcC)) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), m = q.r + 0.13; if (d >= m || d < 1e-4) continue; p.x += dx / d * (m - d); p.z += dz / d * (m - d); if (Math.abs(c.v) + Math.abs(v.speed) > 1) { this.sfx.click(); c.v *= -0.35; } }
+    }
+    this._carSync();
   }
 
   // ---------------- pressing E
@@ -401,10 +431,10 @@ export class Homes {
     const o = C.f.oy, P = C.P, [hu, hv] = toLocal(C.f, head.x, head.z), [cu, cv] = toLocal(C.f, cam.x, cam.z), hy = head.y - o, cy = cam.y - o, R = 0.13; let t = 1;
     const cut = (a, b, y0, c, d, y1) => { let lo = 0, hi = 1; for (const [s, e, m, M] of [[hu, cu, a, c], [hv, cv, b, d], [hy, cy, y0, y1]]) { const D = e - s; if (Math.abs(D) < 1e-6) { if (s < m || s > M) return; continue; } let t0 = (m - s) / D, t1 = (M - s) / D; if (t0 > t1) [t0, t1] = [t1, t0]; lo = Math.max(lo, t0); hi = Math.min(hi, t1); if (lo > hi) return; } if (lo > 0) t = Math.min(t, lo); };
     for (const b of C.blocks) if (b.wall || b.y1 - b.y0 > 1.5) cut(b.a - R, b.b - R, b.y0 - R, b.c + R, b.d + R, b.y1 + R);
-    const fl = hy > 2.9 && P.two ? 1 : 0; if (hv > 0) { const top = fl || !P.two ? P.ceil[fl] - 0.12 : P.ceil[0] - 0.12, S = P.stairs, onS = S && hv > S.v0 && (hu - S.u0) / (S.u1 - S.u0) > 0 && (hu - S.u0) / (S.u1 - S.u0) < 1; if (!onS && cy > top && hy < top) t = Math.min(t, (top - hy) / (cy - hy)); if (onS && cy > P.ceil[1] - 0.12) t = Math.min(t, (P.ceil[1] - 0.12 - hy) / (cy - hy)); }
+    const fl = hy > 2.9 && P.two ? 1 : 0; if (hv > 0 && hv < P.d && Math.abs(hu) < P.w / 2) { const top = fl || !P.two ? P.ceil[fl] - 0.12 : P.ceil[0] - 0.12, S = P.stairs, onS = S && hv > S.v0 && (hu - S.u0) / (S.u1 - S.u0) > 0 && (hu - S.u0) / (S.u1 - S.u0) < 1; if (!onS && cy > top && hy < top) t = Math.min(t, (top - hy) / (cy - hy)); if (onS && cy > P.ceil[1] - 0.12) t = Math.min(t, (P.ceil[1] - 0.12 - hy) / (cy - hy)); }
     if (t < 1) { t = Math.max(0.02, t - 0.02); cam.x = head.x + (cam.x - head.x) * t; cam.y = head.y + (cam.y - head.y) * t; cam.z = head.z + (cam.z - head.z) * t; }
     return t;
   }
 }
-const _w = new THREE.Vector3(), P_room = (C, t) => C.P.rooms.find((o) => o.type === t);
+const _rcC = [], _w = new THREE.Vector3(), P_room = (C, t) => C.P.rooms.find((o) => o.type === t);
 F.fridge2 = { w: 1, d: 1, make() {} };

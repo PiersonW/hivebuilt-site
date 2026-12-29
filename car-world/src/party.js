@@ -8,8 +8,8 @@
 // Games are run by the host (the first to join): Tag and Cops & Robbers. Players report touches
 // ("I tagged X", "I caught X") and the host decides and sends the game state to everyone.
 import * as THREE from 'three';
-import { Net, newCode, MAX_PLAYERS } from './net.js?v=f67cebc';
-import { Person } from './person.js?v=f67cebc';
+import { Net, newCode, MAX_PLAYERS } from './net.js?v=569453b';
+import { Person } from './person.js?v=569453b';
 
 export const PLAYER_COLORS = ['#e5383b', '#3a86ff', '#2ec4b6', '#ffbe0b', '#8338ec', '#fb5607', '#06d6a0', '#ff006e'];
 const SEND_EVERY = 1 / 12;
@@ -159,7 +159,7 @@ export class Party {
   }
 
   _unbind(r) {
-    if (r.vehicle) { const v = r.vehicle; v.remote = null; v.vx = v.vz = v.yaw = 0; v.speed = 0; v.siren = 0; v.asleep = true; v.dead = false; v.derby = false; v.hp = 100; r.vehicle = null; }
+    if (r.vehicle) { const v = r.vehicle; v.remote = null; v.vx = v.vz = v.yaw = 0; v.speed = 0; v.siren = 0; v.signal = 0; v.asleep = true; v.dead = false; v.derby = false; v.hp = 100; r.vehicle = null; }
     if (r.heli) { const h = r.heli; h.remote = null; r.heli = null; h.state = h.landed ? 'parked' : 'auto'; }
     if (r.plane) { const q = r.plane; q.remote = null; r.plane = null; if (q.landed) q.state = 'parked'; else { q.state = 'away'; q.awayT = 0; } }
   }
@@ -199,7 +199,7 @@ export class Party {
       if (tw && !tw.driven) { v.towing = tw; tw.towedBy = v; tw.towRear = !!s.tr; v._pullTow(); }
       if (typeof s.hp === 'number') { v.hp = s.hp; v.dead = s.hp <= 0; v.derby = true; } else v.derby = false;
       v.speed = s.sp || 0; v.vx = fx * v.speed; v.vz = fz * v.speed;
-      v.siren = s.si || 0; v.action = !!s.a; v.braking = !!s.br;
+      v.siren = s.si || 0; if ((s.sg || 0) !== v.signal) { v.signal = s.sg || 0; v.sigT = 0; } v.action = !!s.a; v.braking = !!s.br;
       if (v.type === 'moto') v.roll = s.rl || 0;
       if (v.trailer && typeof s.th === 'number') { const h = v.hitch(); v.trailer.heading = s.th; v.trailer.x = h.x - Math.sin(s.th) * v.trailer.len; v.trailer.z = h.z - Math.cos(s.th) * v.trailer.len; }
     }

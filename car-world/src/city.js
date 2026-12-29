@@ -1,17 +1,17 @@
 // The map: downtown (tall glass towers, the town square, police and fire stations, the hospital and
 // the car lot where you start), the suburbs around it (suburbs.js) and the countryside (rural.js).
 // Roads come from layout.js; what you bump into goes into collide.js.
-import { PLAZA_ON } from './avatarworld.js?v=f67cebc';
+import { PLAZA_ON } from './avatarworld.js?v=569453b';
 import * as THREE from 'three';
-import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=f67cebc';
-import { addBox, addCircle } from './collide.js?v=f67cebc';
-import { addTrees } from './trees.js?v=f67cebc';
-import { dress, mountains, jets } from './downtown.js?v=f67cebc';
-import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addLamps, blockLamps } from './kit.js?v=f67cebc';
-import { buildSuburbs } from './suburbs.js?v=f67cebc';
-import { buildCountry } from './rural.js?v=f67cebc';
-import { buildCarCare } from './carcare.js?v=f67cebc';
-import { bunkerClear } from './bunkers.js?v=f67cebc';
+import { BLOCKS, ROADS, CITY, DT, EDGE, CURB, blockAt, groundHeight } from './layout.js?v=569453b';
+import { addBox, addCircle } from './collide.js?v=569453b';
+import { addTrees } from './trees.js?v=569453b';
+import { dress, mountains, jets } from './downtown.js?v=569453b';
+import { Geo, rng, facade, noiseTex, canvasTex, signMesh, helipad, props, addLamps, blockLamps } from './kit.js?v=569453b';
+import { buildSuburbs } from './suburbs.js?v=569453b';
+import { buildCountry } from './rural.js?v=569453b';
+import { buildCarCare } from './carcare.js?v=569453b';
+import { bunkerClear } from './bunkers.js?v=569453b';
 
 export { groundHeight, CURB };
 const WALK = 4.5;                 // downtown sidewalk width

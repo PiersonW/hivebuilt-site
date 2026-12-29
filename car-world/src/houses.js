@@ -5,8 +5,8 @@
 //
 // A house is laid out in its own directions: u along the street, y up, v from the street wall into the block.
 import * as THREE from 'three';
-import { rng } from './kit.js?v=f67cebc';
-import { CURB } from './layout.js?v=f67cebc';
+import { rng } from './kit.js?v=569453b';
+import { CURB } from './layout.js?v=569453b';
 
 /** A growing mesh: quads and boxes in a house's own directions, stored compactly (there are 1,300 houses). */
 export class QB {

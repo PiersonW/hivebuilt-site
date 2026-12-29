@@ -8,10 +8,10 @@
 //
 // heading 0 = facing +z; left is +x. Models are in models.js.
 import * as THREE from 'three';
-import { buildModel } from './models.js?v=f67cebc';
-import { groundHeight } from './layout.js?v=f67cebc';
-import { pushCircle } from './collide.js?v=f67cebc';
-import { inArena, dirtAt } from './arenamap.js?v=f67cebc';
+import { buildModel } from './models.js?v=569453b';
+import { groundHeight } from './layout.js?v=569453b';
+import { pushCircle } from './collide.js?v=569453b';
+import { inArena, dirtAt } from './arenamap.js?v=569453b';
 
 const G = 9.8;
 
@@ -72,6 +72,7 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0;
     this.siren = 0;            // 0 off, 1 lights only, 2 siren, 3 second siren tone
     this.flash = 0;
+    this.signal = 0; this.sigT = 0; this.sigTurn = 0;   // turn signals: 0 off, 1 left, 2 right, 3 both (hazards)
     this.action = false; this.actionT = 0;   // dump bed up / ladder up / stop arm out
     this.lastHit = 0;
     this.driven = false; this.asleep = true;
@@ -112,6 +113,11 @@ export class Vehicle {
   }
 
   wake() { this.asleep = false; }
+
+  /** Turn signal on (1 left, 2 right, 3 hazards); the same one again turns it off. */
+  setSignal(k) { this.signal = this.signal === k ? 0 : k; this.sigT = 0; this.sigTurn = 0; }
+  /** Are the lamps lit right now? */
+  get sigLit() { return this.signal > 0 && (this.sigT * 1.5) % 1 < 0.5; }
 
   /** ctl: { throttle 0..1, brake 0..1, steer -1..1 (+ = left), handbrake } or null (parked). */
   update(dt, ctl) {
@@ -367,6 +373,10 @@ export class Vehicle {
     }
     if (P.brake) P.brake.emissiveIntensity = this.braking ? 2.4 : this.speed < -0.3 ? 1.2 : 0.35;
     this.flash += dt;
+    if (P.sig) {
+      if (this.signal) this.sigT += dt;
+      const lit = this.sigLit; for (const k of [0, 1]) { const on = lit && !!(this.signal & (k + 1)); P.sig[k].visible = on; if (this.trailer?.sig) this.trailer.sig[k].visible = on; }
+    }
     if (P.bar) {
       const on = this.siren > 0, ph = Math.floor(this.flash * 7) % 4;
       P.bar.forEach((m, i) => { m.emissiveIntensity = on && ((i % 2 === 0) === (ph < 2)) ? 6 : 0.15; });

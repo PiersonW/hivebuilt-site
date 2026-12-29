@@ -2,10 +2,10 @@
 // Every tree is always there in a simple version (that's the one that casts shadows and that the tornado
 // knocks over: damage.js); the ones near you are swapped for the full version.
 import * as THREE from 'three';
-import { surface } from './surfaces.js?v=f67cebc';
-import { groundHeight } from './layout.js?v=f67cebc';
-import { addCircle } from './collide.js?v=f67cebc';
-import { rng } from './kit.js?v=f67cebc';
+import { surface } from './surfaces.js?v=569453b';
+import { groundHeight } from './layout.js?v=569453b';
+import { addCircle } from './collide.js?v=569453b';
+import { rng } from './kit.js?v=569453b';
 
 const NEAR = 62, PI = Math.PI;
 
@@ -67,7 +67,7 @@ function leafMat(map, far) {
   };
   m.customProgramCacheKey = () => 'leaf' + (far ? 'F' : 'N'); return m;
 }
-import { SUN } from './atmos.js?v=f67cebc';
+import { SUN } from './atmos.js?v=569453b';
 const SUNV = SUN.clone().normalize();
 
 export function addTrees(group, props, R, low) {

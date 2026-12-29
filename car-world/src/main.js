@@ -2,43 +2,43 @@
 // vehicle, fly a helicopter and jump out in a wingsuit.
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=f67cebc';       // (first: it changes how every material does haze)
-import { Gfx } from './gfx.js?v=f67cebc';
-import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=f67cebc';
-import { buildCity } from './city.js?v=f67cebc';
-import { groundHeight, nearestRoad, EDGE } from './layout.js?v=f67cebc';
-import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=f67cebc';
-import { Helicopter } from './heli.js?v=f67cebc';
-import { Person } from './person.js?v=f67cebc';
-import { Input } from './input.js?v=f67cebc';
-import { Sfx } from './sfx.js?v=f67cebc';
-import { Minimap } from './minimap.js?v=f67cebc';
-import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=f67cebc';
-import { Party } from './party.js?v=f67cebc';
-import { DayNight } from './daynight.js?v=f67cebc';
-import { Weather } from './weather.js?v=f67cebc';
-import { Tornado } from './tornado.js?v=f67cebc';
-import { Bunkers } from './bunkers.js?v=f67cebc';
-import { Homes } from './homes.js?v=f67cebc';
-import { Grass } from './grass.js?v=f67cebc';
-import { Damage } from './damage.js?v=f67cebc';
-import { Effects } from './effects.js?v=f67cebc';
-import { spinBrushes } from './carcare.js?v=f67cebc';
-import { Traffic } from './traffic.js?v=f67cebc';
-import { Chase } from './chase.js?v=f67cebc';
-import { Fires } from './fires.js?v=f67cebc';
-import { Radio } from './radio.js?v=f67cebc';
-import { Digging } from './dig.js?v=f67cebc';
-import { Store } from './store.js?v=f67cebc';
-import { Junkyard } from './junkyard.js?v=f67cebc';
-import { Plane } from './planes.js?v=f67cebc';
-import { Military } from './military.js?v=f67cebc';
-import { onRoad } from './layout.js?v=f67cebc';
-import { Racing } from './race.js?v=f67cebc';
-import { GRID, DRAG, PADS, START } from './track.js?v=f67cebc';
-import { ArenaGames } from './stunts.js?v=f67cebc';
-import { Daily } from './daily.js?v=f67cebc';
-import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=f67cebc';
+import { SUN as SUN_DIR, uTime, makeSkyDome } from './atmos.js?v=569453b';       // (first: it changes how every material does haze)
+import { Gfx } from './gfx.js?v=569453b';
+import { enhance, bakeShadows, uSunUp, uFarC } from './surfaces.js?v=569453b';
+import { buildCity } from './city.js?v=569453b';
+import { groundHeight, nearestRoad, EDGE } from './layout.js?v=569453b';
+import { Vehicle, SPECS, collideStatic, collideVehicles, impacts } from './vehicles.js?v=569453b';
+import { Helicopter } from './heli.js?v=569453b';
+import { Person } from './person.js?v=569453b';
+import { Input } from './input.js?v=569453b';
+import { Sfx } from './sfx.js?v=569453b';
+import { Minimap } from './minimap.js?v=569453b';
+import { fromPlaza, plazaHomeUrl, plazaPlayer, plazaParty, familyPartyCode, awayFromFamily, backWithFamily, isFamilyParty, lookModel } from './avatarworld.js?v=569453b';
+import { Party } from './party.js?v=569453b';
+import { DayNight } from './daynight.js?v=569453b';
+import { Weather } from './weather.js?v=569453b';
+import { Tornado } from './tornado.js?v=569453b';
+import { Bunkers } from './bunkers.js?v=569453b';
+import { Homes } from './homes.js?v=569453b';
+import { Grass } from './grass.js?v=569453b';
+import { Damage } from './damage.js?v=569453b';
+import { Effects } from './effects.js?v=569453b';
+import { spinBrushes } from './carcare.js?v=569453b';
+import { Traffic } from './traffic.js?v=569453b';
+import { Chase } from './chase.js?v=569453b';
+import { Fires } from './fires.js?v=569453b';
+import { Radio } from './radio.js?v=569453b';
+import { Digging } from './dig.js?v=569453b';
+import { Store } from './store.js?v=569453b';
+import { Junkyard } from './junkyard.js?v=569453b';
+import { Plane } from './planes.js?v=569453b';
+import { Military } from './military.js?v=569453b';
+import { onRoad } from './layout.js?v=569453b';
+import { Racing } from './race.js?v=569453b';
+import { GRID, DRAG, PADS, START } from './track.js?v=569453b';
+import { ArenaGames } from './stunts.js?v=569453b';
+import { Daily } from './daily.js?v=569453b';
+import { A as ARENA, R as ARENA_R, DERBY_PAD, derbySpots, inArena, onFloor } from './arenamap.js?v=569453b';
 
 const IS_XBOX = /Xbox/i.test(navigator.userAgent || '');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !IS_XBOX;
@@ -123,7 +123,7 @@ const junkyard = new Junkyard(scene, city.junkCell, {
 });
 extras.push(...scene.children.filter((o) => !kidsBefore.has(o) && !o.userData.mover && !o.isLight));
 const L = city.lot.spaces;
-[['sports', 0xffc300], ['police'], ['pickup', 0x2f6db5], ['fire'], ['sports', 0xd62828], ['moto', 0x1f1f1f],
+[['sports', 0xffc300], ['police'], ['tow'], ['fire'], ['sports', 0xd62828], ['moto', 0x1f1f1f],
   ['suv', 0x2d6a4f], ['van'], ['ambulance'], ['moto', 0xc1121f], ['pickup', 0xf1f1f1], ['suv', 0x22252a]].forEach(([t, c], i) => add(t, L[i], c));
 add('police', { x: city.police.x - 6, z: city.police.z, facing: 0 });
 add('police', { x: city.police.x + 6, z: city.police.z, facing: 0 });
@@ -152,6 +152,8 @@ const raceCars = [0xe5383b, 0x3a86ff, 0xffbe0b, 0x2ec4b6, 0x8338ec, 0xfb5607, 0x
 // the Monster Arena's pits: monster trucks and derby cars
 const monsters = [0x1d4ed8, 0x16a34a, 0xdc2626, 0x9333ea, 0xf59e0b, 0x111111].map((c, k) => add('monster', { x: ARENA.x - 64 + (k % 3) * 14 + (k >= 3 ? 86 : 0), z: 700, facing: 0 }, c));
 const derbyCars = [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x8d99ae, 0x6d597a, 0x588157].map((c, k) => { const v = new Vehicle('derby', scene, { x: ARENA.x - 62 + (k % 3) * 10 + (k >= 3 ? 90 : 0), z: 640, heading: 0, color: c, num: [7, 13, 21, 42, 69, 88][k] }); vehicles.push(v); return v; });
+// another tow truck by the junkyard's gate, ready to haul things to the crusher (added last: friends' games count vehicles in order)
+add('tow', { x: (junkyard.area.x0 + junkyard.area.x1) / 2 - 13, z: junkyard.area.z0 + 9, facing: Math.PI });
 const helis = [new Helicopter(scene, city.hospital.pad, 0), new Helicopter(scene, city.heliport.pad, 0)];
 // planes at the airport
 const planes = city.airport.planes.map((s) => new Plane(scene, s.kind, s, s.color));
@@ -371,7 +373,7 @@ function begin() { if (started) return; started = true; ui.start.classList.add('
 async function showcar() {
   const v = vehicles[0]; if (LOW || v.detailed || new URLSearchParams(location.search).get('car') === 'simple') return;
   try {
-    const { dress } = await import('./showcar.js?v=f67cebc');
+    const { dress } = await import('./showcar.js?v=569453b');
     const swap = await dress(v, (g) => { scene.add(g); return renderer.compileAsync(g, camera, scene).finally(() => scene.remove(g)); });
     const go = () => { if (v.remote) { setTimeout(go, 1000); return; } swap(); if (P.mode === 'drive' && P.vehicle === v) person.sitOn(v); };
     go();
@@ -439,7 +441,7 @@ function exitVehicle() {
   if (v.parts.seat) person.unseat();
   person.place(spot.x, spot.z, v.heading + Math.PI / 2);
   person.show(true);
-  v.driven = false; v.throttle = 0; v.braking = false;
+  v.driven = false; v.throttle = 0; v.braking = false; if (v.signal !== 3) v.signal = 0;
   party.parked(vehicles.indexOf(v), v);
   P.vehicle = null; P.mode = 'foot';
   sfx.door(); sfx.horn(false); sfx.hydraulic(false);
@@ -487,6 +489,7 @@ function leaveHeli() {
 /** R: back on the nearest road (driving), or down on the street (on foot, e.g. stuck on a roof). */
 function reset() {
   if (P.mode === 'plane') { if (P.plane.landed) { P.plane._reset(); P.plane.board(); P.camYaw = P.plane.heading; } return; }
+  if (homes.rc) { homes.rcHome(); flash('🏠 Back at the house', 1.5); return; }
   if (P.mode === 'drive' && racing.reset(P.vehicle)) { P.camYaw = P.vehicle.heading; return; }
   if (P.mode === 'drive' && inArena(P.vehicle.pos.x, P.vehicle.pos.z) && onFloor(P.vehicle.pos.x - ARENA.x, P.vehicle.pos.z - ARENA.z, -2)) {
     // stuck in the arena: back on your wheels at the nearest spot round the floor
@@ -685,6 +688,7 @@ function snapshot() {
   if (P.vehicle && P.vehicle.derby) me.hp = Math.round(P.vehicle.hp);
   if (P.vehicle && P.vehicle.paintHex !== undefined) me.pc = P.vehicle.paintHex;
   if (P.vehicle && P.vehicle.boosting) me.bs = 1;
+  if (P.vehicle && P.vehicle.signal) me.sg = P.vehicle.signal;
   if (P.vehicle && P.vehicle.towing) { me.tw = vehicles.indexOf(P.vehicle.towing); me.tr = P.vehicle.towing.towRear ? 1 : 0; }      // (friends see your paint job)
   if (party.game?.kind === 'stunts') me.fs = games.score;
   return me;
@@ -701,22 +705,34 @@ let fps = 60;
 function towHook(v) {
   if (v.towing) {
     const t = v.towing; v.towing = null; t.towedBy = null; t.vx = t.vz = 0; t.speed = 0; t.asleep = true;
-    party.parked(vehicles.indexOf(t), t);
+    if (!t.traffic) party.parked(vehicles.indexOf(t), t);
     flash(`🪝 Let go of the ${t.spec.name}`, 1.5); return;
   }
   const fx = Math.sin(v.heading), fz = Math.cos(v.heading), hx = v.pos.x - fx * (v.spec.length / 2 + 0.5), hz = v.pos.z - fz * (v.spec.length / 2 + 0.5);
   let best = null, bd = 4.5, rear = false;
-  for (const o of vehicles) {
-    if (o === v || o.driven || o.remote || o.towedBy || o.type === 'semi' || o.spec.mass > 9000) continue;
+  for (const o of all) {       // (parked ones, and cars out on the road too)
+    if (o === v || o.driven || o.remote || o.towedBy || o.ai && !o.traffic || o.type === 'semi' || o.spec.mass > 9000) continue;
     const ox = Math.sin(o.heading), oz = Math.cos(o.heading), L = o.spec.length / 2;
     const dF = Math.hypot(o.pos.x + ox * L - hx, o.pos.z + oz * L - hz), dB = Math.hypot(o.pos.x - ox * L - hx, o.pos.z - oz * L - hz);
     if (Math.min(dF, dB) < bd) { bd = Math.min(dF, dB); best = o; rear = dB < dF; }
   }
   if (!best) { flash('🪝 Back up close to a car, then press F', 2); return; }
+  if (best.traffic) traffic.hooked(best);
   v.towing = best; best.towedBy = v; best.towRear = rear; best.wake();
   sfx.hydraulic(true); setTimeout(() => sfx.hydraulic(false), 500);
   flash(`🪝 Hooked the ${best.spec.name}! F lets it go`, 2);
 }
+/** Your turn signals: on with a press, off by themselves once you've made the turn. */
+function turnSignals(dt, v, s) {
+  if (s.stickSteer !== undefined && P.mode === 'drive') s.steer = s.stickSteer;
+  if (s.sigL) v.setSignal(1); if (s.sigR) v.setSignal(2); if (s.hazard) v.setSignal(3);
+  if (v.signal === 1 || v.signal === 2) {
+    v.sigTurn = Math.max(0, v.sigTurn + v.yaw * dt * (v.signal === 1 ? 1 : -1));
+    if (v.sigTurn > 0.9 && Math.abs(v.steer) < 0.08) v.signal = 0;
+  }
+  if (v.sigLit !== sigWas) { sigWas = v.sigLit; sfx.tick(sigWas); }
+}
+let sigWas = false;
 let cansGot = 0;
 function grabCan(v) {
   const C = city.cans; if (!C || v.action) return;
@@ -840,8 +856,8 @@ function frame() {
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   const s = input.poll();
   if (!started && s.any && !partyOpen()) begin();
-  if (paintOpen()) { paintNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = 0; s.handbrake = true; }
-  else if (partyOpen()) { partyNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = s.climb = s.sink = 0; s.handbrake = false; }
+  if (paintOpen()) { paintNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather', 'sigL', 'sigR', 'hazard']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = 0; s.handbrake = true; }
+  else if (partyOpen()) { partyNav(s); for (const k of ['use', 'siren', 'action', 'reset', 'camera', 'map', 'horn', 'party', 'time', 'weather', 'sigL', 'sigR', 'hazard']) s[k] = false; s.throttle = s.brake = s.steer = s.moveX = s.moveY = s.climb = s.sink = 0; s.handbrake = false; }
   else if (s.party && started) openParty();
   // games: the cops (or whoever is IT) wait while the others get a head start
   const G = party.game;
@@ -867,6 +883,7 @@ function frame() {
       else if (P.mode === 'foot') { if (homes.near) { homes.use(person); s.use = false; } else if (!homes.inside && !homes.rc && !homes.hold) { const n = nearest(); if (n) enter(n); } }
     }
     if (v && s.siren && v.spec.siren === 'lights') { v.siren = v.siren ? 0 : 1; sfx.click(); }      // (the school bus: flashing lights, no siren)
+    else if (v && s.siren && !v.spec.siren) v.setSignal(3);      // (no siren: the hazard lights)
     else if (v && s.siren && v.spec.siren) { v.siren = [2, 0, 3, 1][v.siren]; sfx.click(); }
     if (v && s.action && v.type === 'monster') v.hop();
     else if (v && s.action && v.type === 'tow') towHook(v);
@@ -875,6 +892,7 @@ function frame() {
     else if (v && s.action && v.type === 'garbage') grabCan(v);
     else if (v && s.action && v.type === 'icecream') { v.action = !v.action; radio.iceCream(v.action); flash(v.action ? '🍦 Ding-a-ling! Ice cream!' : '🍦 Music off', 1.5); }
     else if (v && s.action && v.spec.action) { v.action = !v.action; }
+    if (v) turnSignals(dt, v, s);
     if (s.reset) reset();
     if (s.camera) P.far = !P.far;
     if (s.time) { dayNight.skip(3); flash(dayNight.label(), 1.5); }
@@ -902,9 +920,9 @@ function frame() {
   games.update(dt, P.mode === 'drive' ? P.vehicle : null, all);
   racing.update(dt, P.mode === 'drive' ? P.vehicle : null);
   // traffic, the getaway car, fires
-  const here = P.mode === 'drive' ? P.vehicle.pos : P.mode === 'heli' ? P.heli.pos : P.mode === 'plane' ? P.plane.pos : person.pos;
+  const here = homes.rc ? homes.rc.pos : P.mode === 'drive' ? P.vehicle.pos : P.mode === 'heli' ? P.heli.pos : P.mode === 'plane' ? P.plane.pos : person.pos;
   traffic.on = !(party.game && !party.game.over && (racing.active || games.active));
-  traffic.update(dt, here, all, P.mode === 'foot' ? person : null);
+  traffic.update(dt, here, all, homes.rc || (P.mode === 'foot' ? person : null));
   chase.update(dt, P.mode === 'drive' ? P.vehicle : null, all);
   fires.update(dt, here, all, started);
   const aiKey = racing.ais.length + ':' + (racing.ais[0]?.group.id || 0) + ':' + games.aiVer + ':' + traffic.ver + ':' + chase.ver;
@@ -951,6 +969,7 @@ function frame() {
 
   // ---- you
   homes.update(dt, person, P.mode === 'foot', s);
+  homes.rcBump(all);
   person.indoors = homes.inside;
   if (P.mode === 'foot') { const still = !started || homes.rc; if (!homes.hold) { person.update(dt, still ? 0 : s.moveX, still ? 0 : s.moveY, s.run, P.camYaw + (homes.inside ? P.lookYaw : 0)); if (!homes.inside) bumpPerson(); } }
   else if (P.mode === 'fly') {
@@ -1018,7 +1037,7 @@ function frame() {
   else if (P.mode === 'heli') { focus = P.heli.pos; followYaw = P.heli.heading; C = { dist: 20, height: 7 }; moving = !P.heli.landed; }
   else if (P.mode === 'plane') { focus = P.plane.pos; followYaw = P.plane.heading; C = P.plane.spec.cam; moving = P.plane.speed > 1; }
   else if (P.mode === 'fly') { focus = person.pos; followYaw = person.flyYaw; C = person.chute ? { dist: 12, height: 5 } : { dist: 8, height: 3 }; moving = true; }
-  else if (homes.rc) { focus = homes.rc.pos; followYaw = homes.rc.hd; C = { dist: 1.25, height: 0.5 }; moving = Math.abs(homes.rc.v) > 0.2; }
+  else if (homes.rc) { focus = homes.rc.pos; followYaw = homes.rc.hd; C = { dist: 1.25 + homes.rc.out * 1.1, height: 0.5 + homes.rc.out * 0.35 }; moving = Math.abs(homes.rc.v) > 0.2; }
   else { focus = person.pos; followYaw = person.facing; C = homes.inside ? { dist: 2.5, height: 2.2 } : { dist: 5.2, height: 2 }; moving = person.speed > 0.3; }
   if (s.lookX || s.lookY) { P.lookYaw -= s.lookX; P.camPitch = THREE.MathUtils.clamp(P.camPitch + s.lookY, -0.1, 1.1); P.lookT = 1.5; }
   P.lookT -= dt;
@@ -1027,7 +1046,7 @@ function frame() {
   if (moving || P.mode === 'foot') P.camYaw += dy * Math.min(1, dt * (P.mode === 'foot' ? 2.2 : 4));
   const yaw = P.camYaw + P.lookYaw;
   const portrait = camera.aspect < 1 ? 1.35 : 1;
-  const spd = P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : P.mode === 'plane' ? Math.min(40, P.plane.speed) : 0;
+  const spd = homes.rc ? Math.abs(homes.rc.v) : P.mode === 'drive' ? Math.abs(v.speed) : P.mode === 'heli' ? Math.abs(P.heli.speed) : P.mode === 'plane' ? Math.min(40, P.plane.speed) : 0;
   const dist = C.dist * portrait * (P.far ? 1.6 : 1) + Math.min(3, spd * 0.04);
   camTarget.set(focus.x, focus.y + (homes.rc ? 0.15 : P.mode === 'foot' ? 1.5 : C.height * 0.45), focus.z);
   camPos.set(focus.x - Math.sin(yaw) * dist * Math.cos(P.camPitch), focus.y + C.height * 0.5 + Math.sin(P.camPitch) * dist, focus.z - Math.cos(yaw) * dist * Math.cos(P.camPitch));
@@ -1042,6 +1061,7 @@ function frame() {
   if (bunkers.clampCam(focus, camPos) && (camera.position.y > camPos.y + 0.5 || !bunkers.at(camera.position.x, camera.position.z))) camera.position.copy(camPos);
   // in a house: never through a wall, and hide yourself when it's right behind your head
   if (homes.cur) homes.clampCam(camTarget, camPos);
+  if (camera.position.distanceTo(camPos) > 60) camera.position.copy(camPos);      // (somewhere else altogether: don't fly there)
   camera.position.lerp(camPos, Math.min(1, dt * 10));
   if (homes.inside || homes.rc) homes.clampCam(camTarget, camera.position);
   if (P.mode === 'foot') person.show(homes.rc ? true : !homes.inside || camera.position.distanceTo(camTarget) > 0.62);
@@ -1104,7 +1124,7 @@ function frame() {
   sfx.update(dt, started && P.mode === 'drive' ? v : started && P.mode === 'plane' ? planeSound : null, { walk: P.mode === 'foot' ? person.speed / 6.5 : 0, sirenFrom, sirenDist: sd, heli: loudHeli, heliDist: hd, wind });
 
   // ---- map
-  const me = P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : P.mode === 'plane' ? { x: P.plane.pos.x, z: P.plane.pos.z, heading: P.plane.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
+  const me = homes.rc ? { x: homes.rc.pos.x, z: homes.rc.pos.z, heading: homes.rc.hd } : P.mode === 'drive' ? { x: v.pos.x, z: v.pos.z, heading: v.heading } : P.mode === 'heli' ? { x: P.heli.pos.x, z: P.heli.pos.z, heading: P.heli.heading } : P.mode === 'plane' ? { x: P.plane.pos.x, z: P.plane.pos.z, heading: P.plane.heading } : { x: person.pos.x, z: person.pos.z, heading: P.mode === 'fly' ? person.flyYaw : person.facing };
   me.heading = yaw;   // the map turns with the camera
   const friends = [...party.remotes.values()].filter((r) => r.cur).map((r) => ({ x: r.pos.x, z: r.pos.z, color: party.colorOf(r.id), it: party.game?.kind === 'tag' && party.game.it === r.id }));
   for (const f of fires.markers()) friends.push({ x: f.x, z: f.z, color: '#ff4500', it: true });
@@ -1122,7 +1142,7 @@ function frame() {
   if (window.BOOT) BOOT.frame();
 }
 
-const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost'), tSkid = $('t-skid'), tRadio = $('t-radio'), tReset = $('t-reset'), tHorn = $('t-horn');
+const bannerEl = $('banner'), rosterEl = $('roster'), lightsEl = $('lights'), fuelEl = $('fuel'), fuelBar = fuelEl.firstElementChild, boostEl = $('boost'), boostBar = boostEl.firstElementChild, tBoost = $('t-boost'), tSkid = $('t-skid'), tRadio = $('t-radio'), tReset = $('t-reset'), tHorn = $('t-horn'), tSigL = $('t-sigl'), tSigR = $('t-sigr'), hSigL = $('sig-l'), hSigR = $('sig-r');
 let lightsKey = '';
 /** The race start lights at the top of the screen (five reds, or the drag strip's tree). */
 function lightsHud() {
@@ -1180,9 +1200,11 @@ function hud(dt) {
     }).join('');
   }
   lightsHud();
-  ui.siren.classList.toggle('hidden', !(v && v.spec.siren));
+  ui.siren.classList.toggle('hidden', !v); if (v) { const t = v.spec.siren ? '🚨' : '⚠️'; if (ui.siren.textContent !== t) ui.siren.textContent = t; }
+  tSigL.classList.toggle('hidden', !v); tSigR.classList.toggle('hidden', !v);
+  { const on = v && v.sigLit ? v.signal : 0; hSigL.classList.toggle('on', !!(on & 1)); hSigR.classList.toggle('on', !!(on & 2)); }
   ui.act.classList.toggle('hidden', !(v && v.spec.action));
-  tBoost.classList.toggle('hidden', !v);
+  tBoost.classList.toggle('hidden', !v && !homes.rc);
   tSkid.classList.toggle('hidden', !v); tRadio.classList.toggle('hidden', !v);
   tHorn.classList.toggle('hidden', !v);
   tReset.classList.toggle('hidden', P.mode === 'fly' || P.mode === 'heli');
@@ -1195,8 +1217,8 @@ function hud(dt) {
     ui.gear.textContent = v.speed < -0.3 ? 'R' : Math.abs(v.speed) < 0.3 ? 'N' : 'D' + Math.max(1, sfx.gear);
     fuelEl.classList.remove('hidden'); fuelEl.classList.toggle('low', v.fuel < 0.15); fuelBar.style.width = Math.round(v.fuel * 100) + '%';
     boostEl.classList.remove('hidden'); boostEl.classList.toggle('on', v.boosting); boostBar.style.width = Math.round(v.boost * 100) + '%';
-    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Shift skid · Space 🚀 boost<br>E hop out · ' + (v.spec.siren ? (v.spec.siren === 'lights' ? 'Q lights · ' : 'Q siren · ') : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'H horn (twice: a song) · N radio · M map (click to drop a 📍 pin) · R back on the road',
-      'RT gas · LT brake · stick steers · B skid · A 🚀 boost<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : '') + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · LS radio · View map · Menu back on the road', '');
+    ui.help.innerHTML = key('↑ gas · ↓ brake/reverse · ← → steer · Shift skid · Space 🚀 boost<br>E hop out · ' + (v.spec.siren ? (v.spec.siren === 'lights' ? 'Q lights · ' : 'Q siren · ') : '') + (v.spec.action ? `F ${v.spec.action.toLowerCase()} · ` : '') + 'Z ⬅ ➡ X turn signals · V hazards · H horn (twice: a song) · N radio · M map (click to drop a 📍 pin) · R back on the road',
+      'RT gas · LT brake · stick steers · B skid · A 🚀 boost<br>Y hop out · ' + (v.spec.siren ? 'X siren · ' : 'X hazards · ') + 'd-pad ⬅ ➡ turn signals · ' + (v.spec.action ? `RB ${v.spec.action.toLowerCase()} · ` : '') + 'LB horn · LS radio · View map · Menu back on the road', '');
   } else if (P.mode === 'plane') {
     const pl = P.plane, S = pl.spec, fast = pl.speed > S.vrot;
     ui.tag.innerHTML = `${S.name}<small>${pl.landed ? (fast ? 'Fast enough: lift off!' : pl.speed > 1 ? 'Rolling…' : 'On the ground') : 'Flying'} · ${alt(pl.pos.y - groundHeight(pl.pos.x, pl.pos.z))} ft up</small>`;
@@ -1218,9 +1240,10 @@ function hud(dt) {
     ui.spd.textContent = Math.round(Math.hypot(person.vel.x, person.vel.z) / MPH); ui.gear.textContent = person.chute ? '🪂' : '🦅'; fuelEl.classList.add('hidden');
     ui.help.innerHTML = key(person.chute ? '← → steer the parachute' : '↓ dive · ↑ flare · ← → turn · E opens the parachute', person.chute ? 'Stick steers' : 'Stick: down dives, up flares · Y parachute', '');
   } else {
-    ui.tag.innerHTML = homes.rc ? 'Remote-control car<small>Press E (Y) to stop</small>' : homes.inside ? 'Inside a house<small>Look around! Every house is different</small>' : 'On foot<small>Walk up to any vehicle, helicopter or house</small>';
-    ui.speedo.classList.add('hidden');
-    ui.help.innerHTML = key('Arrows / WASD walk · Shift runs · M map (click to drop a 📍 pin) · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
+    ui.tag.innerHTML = homes.rc ? 'Remote-control car<small>Drive it out of the front door and go anywhere!</small>' : homes.inside ? 'Inside a house<small>Look around! Every house is different</small>' : 'On foot<small>Walk up to any vehicle, helicopter or house</small>';
+    ui.speedo.classList.toggle('hidden', !homes.rc);
+    if (homes.rc) { ui.spd.textContent = Math.round(Math.abs(homes.rc.v) / MPH); ui.spd.style.color = ''; ui.gear.textContent = '🎮'; fuelEl.classList.add('hidden'); }
+    ui.help.innerHTML = homes.rc ? key('↑ gas · ↓ brake/reverse · ← → steer · Space 🚀 faster<br>E stop · R brings it home · M map', 'RT gas · LT brake · stick steers · A 🚀 faster<br>Y stop · right stick click brings it home', '') : key('Arrows / WASD walk · Shift runs · M map (click to drop a 📍 pin) · R back to the street', 'Left stick walks · View map · Menu back to the street', '');
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) ui.prompt.classList.add('hidden'); }
   else if (P.mode === 'foot' && started) {

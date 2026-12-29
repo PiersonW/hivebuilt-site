@@ -6,6 +6,7 @@
 // https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
 // Changed: logos removed, simplified, packed (tools/make-sportscar.mjs).
 import * as THREE from 'three';
+import { addSignals } from './models.js?v=569453b';
 
 const BACK = -0.238;              // the model's middle is a little in front of its axles' middle
 const S = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
@@ -70,6 +71,6 @@ export async function dress(v, warm) {
     const riders = P.body.children.filter((o) => !o.isMesh && !o.isGroup); P.body.clear(); P.body.add(...body.children, ...riders);
     for (const w of P.wheels) P.root.remove(w.pivot); P.wheels.splice(0, 9, ...wheels); for (const w of wheels) P.root.add(w.pivot);
     P.brake = M.brake; P.head = M.head; P.seat = { x: 0, y: -0.38, z: 0.52, pose: 'drive', scale: 0.8, lean: -0.36 };
-    v._paints = null; v.paints(); v.showDirt(); v.dented = false; v.detailed = true;
+    addSignals(P); v._paints = null; v.paints(); v.showDirt(); v.dented = false; v.detailed = true;
   };
 }

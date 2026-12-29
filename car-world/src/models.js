@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=f67cebc';
-import * as machines from './machines.js?v=f67cebc';
+import { Shell, Canopy, mirrors, wheelGeo, sheet, curve } from './carbody.js?v=569453b';
+import * as machines from './machines.js?v=569453b';
 
 // ---------- models
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25, ...o });
@@ -459,7 +459,39 @@ function makeModel(type, color, num) {
   parts.head = lastHead;
   mergeStatic(body);
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  addSignals(parts);
   return parts;
+}
+
+const SIGNAL = new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0xff5000, emissiveIntensity: 2.6, roughness: 0.3 });
+/**
+ * Turn signals: amber lamps at the outer ends of the headlights and tail lights, one mesh for each side
+ * (parts.sig = [left, right]). They're only there while they're lit, so they cost nothing the rest of the time.
+ */
+export function addSignals(parts) {
+  const { body } = parts, v = new THREE.Vector3(), all = new THREE.Box3(), ends = { front: [], rear: [] };
+  body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), M = new THREE.Matrix4();
+  body.traverse((o) => {
+    if (!o.isMesh) return; M.multiplyMatrices(inv, o.matrixWorld); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); all.union(o.geometry.boundingBox.clone().applyMatrix4(M));
+    const to = o.material === parts.head ? ends.front : o.material === parts.brake ? ends.rear : null; if (!to) return;
+    const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) to.push(v.fromBufferAttribute(P, i).applyMatrix4(M).toArray());
+  });
+  const lamp = (pts, s, f) => {
+    let y = 0, x = 0, z = 0, w = 0.2;
+    const side = pts.filter((p) => p[0] * s > 0.15);
+    if (side.length) { x = Math.max(...side.map((p) => p[0] * s)); const edge = side.filter((p) => p[0] * s > x - 0.1); y = (Math.min(...edge.map((p) => p[1])) + Math.max(...edge.map((p) => p[1]))) / 2; z = f * Math.max(...edge.map((p) => p[2] * f)); }
+    else if (pts.length) { x = 0.26; w = 0.1; y = pts.reduce((a, p) => a + p[1], 0) / pts.length; z = f * Math.max(...pts.map((p) => p[2] * f)) - f * 0.05; }       // (a motorcycle: one lamp in the middle)
+    else { x = Math.min(all.max.x, -all.min.x) - 0.15; y = 1.1; z = (f > 0 ? all.max.z : all.min.z); }
+    return new RoundedBoxGeometry(w, 0.13, 0.12, 2, 0.04).translate(s * (x - 0.02), y, z);
+  };
+  if (parts.sig) for (const m of parts.sig) m.removeFromParent();
+  parts.sig = [1, -1].map((s) => { const m = new THREE.Mesh(mergeGeometries([lamp(ends.front, s, 1), lamp(ends.rear, s, -1)]), SIGNAL); m.visible = false; body.add(m); return m; });
+  // a semi's trailer has its own at the back
+  const T = parts.trailer; if (T && !T.sig) {
+    const pts = []; T.group.updateMatrixWorld(true); const ti = T.group.matrixWorld.clone().invert();
+    T.group.traverse((o) => { if (!o.isMesh || o.material !== T.brake) return; M.multiplyMatrices(ti, o.matrixWorld); const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(M).toArray()); });
+    T.sig = [1, -1].map((s) => { const m = new THREE.Mesh(lamp(pts, s, -1), SIGNAL); m.visible = false; T.group.add(m); return m; });
+  }
 }
 
 /** Flames for the monster truck's sides (on clear, so the paint shows through). */

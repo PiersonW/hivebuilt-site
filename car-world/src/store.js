@@ -5,9 +5,9 @@
 // Lower it onto the floor (or a shelf) and it stays there. Bring pallets to SHIPPING to deliver them; they
 // come back to their shelves after a while.
 import * as THREE from 'three';
-import { CURB, blockAt } from './layout.js?v=f67cebc';
-import { addBox } from './collide.js?v=f67cebc';
-import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=f67cebc';
+import { CURB, blockAt } from './layout.js?v=569453b';
+import { addBox } from './collide.js?v=569453b';
+import { Geo, canvasTex, noiseTex, signMesh } from './kit.js?v=569453b';
 
 export const STORE_BLOCK = [9, 6];
 const SHELF = 2.3;            // height of the shelf level

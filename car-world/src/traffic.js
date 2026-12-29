@@ -4,8 +4,11 @@
 //
 // LaneDriver is the road-following driver; the police chase's getaway car uses it too, choosing its turns
 // to run away from you.
-import { Vehicle } from './vehicles.js?v=f67cebc';
-import { CITY_LINES } from './layout.js?v=f67cebc';
+//
+// Emergency vehicles with their lights on (police, fire, ambulance): cars on the same road, both ways, pull to
+// the side and stop until it's gone by, and cars on side roads wait at the corner.
+import { Vehicle } from './vehicles.js?v=569453b';
+import { CITY_LINES } from './layout.js?v=569453b';
 
 const LINES = CITY_LINES.map((L) => L.c);
 const W = Object.fromEntries(CITY_LINES.map((L) => [L.c, L.w]));
@@ -25,7 +28,7 @@ export class LaneDriver {
   /** seg: { axis, c, dir } (start on it at distance t). */
   constructor(v, seg, { speed = 12, flee = null } = {}) {
     this.v = v; this.seg = seg; this.turn = null; this.speed = speed; this.flee = flee;   // flee: () => {x, z} to run from
-    this.stuck = 0; this.backT = 0; this.wait = 0;
+    this.stuck = 0; this.backT = 0; this.wait = 0; this.pulled = false; this.pk = 0; this.mergeT = 0; this.sig = 0;
     v.ai = v.ai || {}; v.ai.ctl = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }
   _along() { return this.seg.axis === 'x' ? this.v.pos.x : this.v.pos.z; }
@@ -57,8 +60,24 @@ export class LaneDriver {
     return turns[Math.floor(Math.random() * turns.length)] || straight;
   }
 
+  /** Emergency vehicles about? { pull: get over to the side, hold: how far until we must stop for a side road } */
+  _yield(evs, a, nx) {
+    const { axis, c: line, dir } = this.seg, half = (W[line] || 11) / 2, X = axis === 'x';
+    let pull = false, hold = Infinity;
+    for (const e of evs) {
+      const ea = X ? e.x : e.z, ec = X ? e.z : e.x, ef = X ? e.fx : e.fz, eo = X ? e.fz : e.fx, reach = 60 + e.speed * 2;
+      if (Math.abs(ec - line) < half + 3) {           // on our road: until it's well past us
+        const rel = Math.abs(ef) > 0.5 ? (a - ea) * Math.sign(ef) : Math.abs(a - ea);
+        if (rel > -12 && rel < reach + (this.pulled ? 30 : 0)) pull = true;
+      } else if (nx !== null && Math.abs(ea - nx) < (W[nx] || 11) / 2 + 3 && Math.abs(eo) > 0.5) {      // coming along the road we're about to cross
+        const to = (line - ec) * Math.sign(eo); if (to > -12 && to < reach) hold = Math.min(hold, Math.abs(nx - a) - (W[nx] || 11) / 2 - this.v.spec.length / 2 - 2.5);
+      }
+    }
+    return { pull, hold: hold > -1 ? hold : Infinity };        // (already in the crossing: carry on through)
+  }
+
   /** others: things to not drive into ([{ pos }]). Fills v.ai.ctl. */
-  drive(dt, others) {
+  drive(dt, others, evs = []) {
     const v = this.v, c = v.ai.ctl, S = v.spec;
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading), lx = fz, lz = -fx;
     c.handbrake = false;
@@ -71,19 +90,33 @@ export class LaneDriver {
       // (the crossing is where the new road meets ours: at our road's line coordinate along it)
       const T = this.turn;
       tgt = lanePoint(T.axis, T.c, T.dir, line + T.dir * 9); want = Math.min(want, 7.5);
-      if (Math.abs(wrap(v.heading - headingOf(T.axis, T.dir))) < 0.35) { this.seg = { axis: T.axis, c: T.c, dir: T.dir }; this.turn = null; }
+      if (Math.abs(wrap(v.heading - headingOf(T.axis, T.dir))) < 0.35) { this.seg = { axis: T.axis, c: T.c, dir: T.dir }; this.turn = null; this.sig = 0; }
     } else {
       const dist = nx === null ? Infinity : Math.abs(nx - a);
-      if (nx !== null && dist < 13 && !this.decided) {
+      if (nx !== null && dist < (this.flee ? 13 : 32) && !this.decided) {
         const ch = this._chooseTurn(nx); this.decided = nx;
-        if (!ch.straight) this.pending = ch;
+        if (!ch.straight) { this.pending = ch; this.sig = wrap(headingOf(ch.axis, ch.dir) - headingOf(axis, dir)) > 0 ? 1 : 2; }
       }
-      if (this.decided !== undefined && this.decided !== null && Math.abs(this.decided - a) > 20 && (this.decided - a) * dir < 0) { this.decided = null; this.pending = null; }
+      if (this.decided !== undefined && this.decided !== null && Math.abs(this.decided - a) > 20 && (this.decided - a) * dir < 0) { this.decided = null; this.pending = null; this.sig = 0; }
       if (this.pending && dist < 13) want = Math.min(want, 7.5);
       if (this.pending && (nx === null || Math.abs(this.pending.c - a) < 6)) { this.turn = this.pending; this.pending = null; this.decided = null; }
       if (nx === null && !this.turn) want = Math.min(want, 4);
       tgt = lanePoint(axis, line, dir, a + dir * Math.max(8, Math.abs(v.speed) * 0.7));
+      const w = W[line] || 11, y = evs.length ? this._yield(evs, a, nx) : NONE;
+      const clear = !LINES.some((L) => Math.abs(L - a) < (W[L] || 11) / 2 + S.length / 2 + 1);       // (never stop in the middle of a crossing)
+      if (this.pulled && !y.pull) this.mergeT = 1.6;
+      this.pulled = y.pull;
+      this.pk += clamp((y.pull && clear ? 1 : 0) - this.pk, -dt * 1.2, dt * 2);
+      const side = (axis === 'x' ? 1 : -1) * dir, over = (w / 4 - 1.15) * this.pk;       // from the lane to the curb
+      if (axis === 'x') tgt.z += side * over; else tgt.x += side * over;
+      if (y.pull && clear) {
+        const off = ((axis === 'x' ? v.pos.z : v.pos.x) - line) * side, short = w / 2 - 1.15 - off;
+        want = short > 0.45 && dist > w / 2 + 6 ? Math.min(want, 5.5) : 0;
+      }
+      if (y.hold < 40) want = Math.min(want, Math.max(0, (y.hold - 0.5) * 0.7));
     }
+    this.mergeT = Math.max(0, this.mergeT - dt);
+    if (!this.flee) { const g = this.pulled ? 2 : this.sig || (this.mergeT > 0 ? 1 : 0); if (g !== v.signal) { v.signal = g; v.sigT = 0; } }
     // steer toward the target
     const dx = tgt.x - v.pos.x, dz = tgt.z - v.pos.z, D = Math.hypot(dx, dz) || 1;
     const alpha = Math.atan2(dx * lx + dz * lz, dx * fx + dz * fz);
@@ -99,7 +132,7 @@ export class LaneDriver {
     }
     if (!this.flee && block < 12) want = Math.min(want, Math.max(0, (block - 2) * 1.2));
     c.throttle = v.speed < want - 0.5 ? 1 : v.speed < want ? 0.3 : 0;
-    c.brake = v.speed > want + 1 ? 1 : 0;
+    c.brake = v.speed > want + (want <= 0 ? 0.2 : 1) ? 1 : 0;
     if (want <= 0.1 && v.speed < 0.5) { c.brake = 0; c.handbrake = true; c.throttle = 0; }
     // stuck (crashed into something): back up a bit
     this.stuck = Math.abs(v.speed) < 1 && want > 2 ? this.stuck + dt : 0;
@@ -107,6 +140,7 @@ export class LaneDriver {
   }
 }
 
+const NONE = { pull: false, hold: Infinity }, EMERGENCY = new Set(['police', 'fire', 'ambulance']);
 const TYPES = ['suv', 'van', 'pickup', 'sports', 'suv', 'pickup', 'van', 'sports'];
 const COLORS = [0x22252a, 0x8d99ae, 0x7f1d1d, 0x2d6a4f, 0xf4f5f7, 0x3a86ff, 0xe5383b, 0xffbe0b, 0x6c757d, 0x1d3557, 0xfb8500, 0x8338ec];
 
@@ -127,7 +161,8 @@ export function streetSpot(x, z, rMin, rMax) {
 
 export class Traffic {
   constructor(scene, { low = false } = {}) {
-    this.scene = scene; this.cars = []; this.ver = 0; this.max = low ? 9 : 16;
+    this.scene = scene; this.cars = []; this.loose = []; this.ver = 0;      // loose: ones a tow truck has taken
+     this.max = low ? 9 : 16;
     this.on = true; this.spawnT = 0;
   }
   update(dt, focus, all, person) {
@@ -136,6 +171,7 @@ export class Traffic {
       const v = d.v;
       if (Math.hypot(v.pos.x - focus.x, v.pos.z - focus.z) > 330 || (d.stuckT || 0) > 20) this._remove(d);
     }
+    for (const v of [...this.loose]) if (!v.towedBy && Math.hypot(v.pos.x - focus.x, v.pos.z - focus.z) > 330) { this.scene.remove(v.group); this.loose.splice(this.loose.indexOf(v), 1); this.ver++; }
     const inCity = Math.abs(focus.x) < 640 && Math.abs(focus.z) < 640;
     this.spawnT -= dt;
     if (this.on && inCity && this.cars.length < this.max && this.spawnT <= 0) {
@@ -149,11 +185,20 @@ export class Traffic {
       }
     }
     const others = person ? [...all, { pos: person.pos }] : all;
+    // emergency vehicles with their lights on (one that has parked, like at a fire, stops counting after a few seconds)
+    const evs = [];
+    for (const o of all) {
+      if (!(o.siren > 0) || !EMERGENCY.has(o.spec.siren)) { o.stillT = 0; continue; }
+      o.stillT = Math.abs(o.speed) < 1 ? (o.stillT || 0) + dt : 0; if (o.stillT > 6) continue;
+      const k = o.speed < -0.5 ? -1 : 1; evs.push({ x: o.pos.x, z: o.pos.z, fx: Math.sin(o.heading) * k, fz: Math.cos(o.heading) * k, speed: Math.abs(o.speed) });
+    }
     for (const d of this.cars) {
-      d.drive(dt, others);
-      d.stuckT = Math.abs(d.v.speed) < 0.5 ? (d.stuckT || 0) + dt : 0;
+      d.drive(dt, others, evs);
+      d.stuckT = Math.abs(d.v.speed) < 0.5 && !d.pulled ? (d.stuckT || 0) + dt : 0;
     }
   }
   _remove(d) { this.scene.remove(d.v.group); this.cars.splice(this.cars.indexOf(d), 1); this.ver++; }
-  get vehicles() { return this.cars.map((d) => d.v); }
+  /** A tow truck has hooked this one: nobody's driving it any more. */
+  hooked(v) { const d = this.cars.find((q) => q.v === v); if (!d) return; this.cars.splice(this.cars.indexOf(d), 1); v.ai = null; v.signal = 3; v.sigT = 0; this.loose.push(v); this.ver++; }
+  get vehicles() { return [...this.cars.map((d) => d.v), ...this.loose]; }
 }

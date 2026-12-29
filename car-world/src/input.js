@@ -6,7 +6,7 @@ const KEYS = {
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'],
   handbrake: ['ShiftLeft', 'ShiftRight'], run: ['ShiftLeft', 'ShiftRight'], boost: ['Space', 'KeyB'],
   use: ['KeyE', 'Enter', 'NumpadEnter'], siren: ['KeyQ'], horn: ['KeyH'], camera: ['KeyC'], reset: ['KeyR'],
-  action: ['KeyF'], map: ['KeyM'], time: ['KeyT'], weather: ['KeyY'], radio: ['KeyN'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
+  action: ['KeyF'], map: ['KeyM'], time: ['KeyT'], weather: ['KeyY'], radio: ['KeyN'], sigL: ['KeyZ'], sigR: ['KeyX'], hazard: ['KeyV'], climb: ['Space'], sink: ['ShiftLeft', 'ShiftRight'], party: ['KeyP'],
   navUp: ['ArrowUp'], navDown: ['ArrowDown'], back: ['Escape'],
 };
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -63,7 +63,7 @@ export class Input {
     };
     hold('t-gas', 'gas'); hold('t-brake', 'brake'); hold('t-horn', 'horn'); hold('t-boost', 'boost'); hold('t-skid', 'skid');
     const tap = (elId, name) => document.getElementById(elId).addEventListener('pointerdown', (e) => { e.preventDefault(); this.touch.taps.add(name); });
-    tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map'); tap('t-reset', 'reset'); tap('t-radio', 'radio');
+    tap('t-use', 'use'); tap('t-siren', 'siren'); tap('t-act', 'action'); tap('minimap', 'map'); tap('t-reset', 'reset'); tap('t-radio', 'radio'); tap('t-sigl', 'sigL'); tap('t-sigr', 'sigR');
   }
 
   _k(name) { return KEYS[name].some((k) => this.keys.has(k) || this.tapped.has(k)); }
@@ -83,7 +83,7 @@ export class Input {
       moveY: (this._k('up') ? 1 : 0) - (this._k('down') ? 1 : 0),
       handbrake: this._k('handbrake'), run: this._k('run'), horn: this._k('horn'), boost: this._k('boost'),
       use: this._t('use'), siren: this._t('siren'), camera: this._t('camera'), reset: this._t('reset'),
-      action: this._t('action'), map: this._t('map'), party: this._t('party'), time: this._t('time'), weather: this._t('weather'), radio: this._t('radio'),
+      action: this._t('action'), map: this._t('map'), party: this._t('party'), time: this._t('time'), weather: this._t('weather'), radio: this._t('radio'), sigL: this._t('sigL'), sigR: this._t('sigR'), hazard: this._t('hazard'),
       navUp: this._t('navUp'), navDown: this._t('navDown'), ok: false, back: this._t('back'), climb: this._k('climb') ? 1 : 0, sink: this._k('sink') ? 1 : 0,
       lookX: this.mdx * 0.005, lookY: this.mdy * 0.005, padLook: false, any: this.tapped.size > 0,
     };
@@ -104,6 +104,8 @@ export class Input {
       s.zoomIn = v(BTN.RT); s.zoomOut = v(BTN.LT);
       if (Math.abs(lx) > Math.abs(s.steer)) s.steer = -lx;
       if (Math.hypot(lx, ly) > 0.95) s.run = true;
+      if (b(BTN.LEFT) || b(BTN.RIGHT)) s.stickSteer = s.steer;                   // (driving: the d-pad is the turn signals, not steering)
+      s.sigL = s.sigL || tap(BTN.LEFT); s.sigR = s.sigR || tap(BTN.RIGHT);
       if (b(BTN.LEFT)) s.steer = 1; if (b(BTN.RIGHT)) s.steer = -1;
       if (lx || ly) { s.moveX = lx; s.moveY = -ly; }
       if (b(BTN.UP)) s.moveY = 1; if (b(BTN.DOWN)) s.moveY = -1;
@@ -137,6 +139,8 @@ export class Input {
     if (t.skid) s.handbrake = true;
     if (t.taps.has('reset')) s.reset = true;
     if (t.taps.has('radio')) s.radio = true;
+    if (t.taps.has('sigL')) s.sigL = true;
+    if (t.taps.has('sigR')) s.sigR = true;
     if (t.boost) { s.boost = true; s.throttle = 1; }
     if (t.taps.has('use')) s.use = true;
     if (t.taps.has('siren')) s.siren = true;
