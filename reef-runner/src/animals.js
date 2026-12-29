@@ -1,10 +1,10 @@
 // The big animals: how each is built and how it behaves. Sharks patrol, get curious and may charge;
 // turtles, rays, dolphins and whales go about their day; eels wait in holes; jellyfish drift.
 import * as THREE from 'three';
-import { rng, TAU, clamp, lerp, ss, damp, wrap, curve, loft, merge, paint, at, tube, C, noise, box } from './util.js?v=20b07e5';
-import { hAt, place, HALF, reefAt, pushOut } from './world.js?v=20b07e5';
-import { fishGeo, skin, swimMat, bigBody, wingFin, eye, join, fin } from './fishart.js?v=20b07e5';
-import { G, patch, GLSL, waveAt } from './ocean.js?v=20b07e5';
+import { rng, TAU, clamp, lerp, ss, damp, wrap, curve, loft, merge, paint, at, tube, C, noise, box } from './util.js?v=8a46a8f';
+import { hAt, place, HALF, reefAt, pushOut } from './world.js?v=8a46a8f';
+import { fishGeo, skin, swimMat, bigBody, wingFin, eye, join, fin } from './fishart.js?v=8a46a8f';
+import { G, patch, GLSL, waveAt } from './ocean.js?v=8a46a8f';
 
 const V = (...a) => new THREE.Vector3(...a), mir = (g) => { const h = g.clone().applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)), i = h.index.array; for (let k = 0; k < i.length; k += 3) { const t = i[k]; i[k] = i[k + 1]; i[k + 1] = t; } return h; };
 const pair = (g) => [g, mir(g)], mix = (a, b, t) => C(a).clone().lerp(C(b), clamp(t));
@@ -143,16 +143,17 @@ export class Animals {
       if (o.k === 'moray') { this.moray(o, dt, t, p, pd); if (o.mat) { o.mat.u.uPh.value = -t * 1.6 + o.seed; o.mat.u.uAct.value = .5; } continue; }
       let sp = K.sp, turn = K.turn, target = o.goal; o.cool = Math.max(0, o.cool - dt);
       if (o.pos.distanceTo(o.goal) < 3 + K.r * 3 || o.t > 45) { o.t = 0; this.goal(o); }
-      if (K.hunt) { const s = this.hunt(o, K, dt, t, p, pd); sp = s.sp; turn = s.turn; target = s.target; }
+      const far = this.far?.(o, dt, t);   // a friend's device is running this one
+      if (far) { /* moved by friends.js */ } else if (K.hunt) { const s = this.hunt(o, K, dt, t, p, pd); sp = s.sp; turn = s.turn; target = s.target; }
       else if (o.k === 'squid') { const s = this.lurk(o, K, dt, t, p, pd); sp = s.sp; turn = s.turn; target = s.target; }
       else if (o.visit > 0 || K.visit && o.size > .8 && this.vcool <= 0 && !(o.vt > t) && p.under && !p.race && pd > 16 && pd < 150) { target = this.come(o, dt, t, p, pd); sp = pd > 42 ? 5.6 : 3; turn = K.turn * (pd > 42 ? 4 : 2.6); }
       else if (o.flee > 0) { o.flee -= dt; sp = K.sp * 3; turn = K.turn * 2; _a.copy(o.pos).sub(p.pos).setY(0).normalize(); target = _b.copy(o.pos).addScaledVector(_a, 20); target.y = o.pos.y; }
       else if (K.wary && pd < (p.boosting ? 9 : 5) && p.under) { o.flee = 2.5; }
       else if (K.curious && pd < 26 && p.under) { const a = t * .25 + o.seed; target = _b.set(p.pos.x + Math.cos(a) * 9, p.pos.y + 1.5, p.pos.z + Math.sin(a) * 9); sp = K.sp * 1.35; if (K.fear) { this.threat = Math.max(this.threat, K.fear * ss(26, 9, pd)); } }
       else if (K.play && pd < 45 && (p.under || p.craft) && p.vel.length() > 3) { const a = o.seed; target = _b.copy(p.pos).addScaledVector(p.vel, .9); target.x += Math.cos(a) * 4; target.z += Math.sin(a) * 4; target.y = clamp(p.pos.y + Math.sin(t * .7 + a) * 1.5, -8, -.6); sp = Math.min(14, p.vel.length() * 1.12 + 1); turn = 3; }
-      if (K.breach && !o.jump) this.rise(o, dt, t, p, pd);
+      if (K.breach && !o.jump && !far) this.rise(o, dt, t, p, pd);
       if (o.jump) { o.jump.v -= 9.8 * dt; o.pos.x += Math.sin(o.yaw) * o.v * dt; o.pos.z += Math.cos(o.yaw) * o.v * dt; o.pos.y += o.jump.v * dt; o.pitch = -Math.atan2(o.jump.v, o.v); if (o.jump.v < 0 && o.pos.y < -.2) { this.splash?.(o.pos, K.r * 3); o.jump = null; o.cool = 7 + this.r() * 12; } }
-      else {
+      else if (!far) {
         const dx = target.x - o.pos.x, dy = target.y - o.pos.y, dz = target.z - o.pos.z, h = Math.hypot(dx, dz), want = Math.atan2(dx, dz); let da = wrap(want - o.yaw); const tr = clamp(da * 1.6, -turn, turn); o.yr = damp(o.yr || 0, tr, 2.5, dt); o.yaw += o.yr * dt; let wp = -Math.atan2(dy, h + .5); const ax = o.pos.x + Math.sin(o.yaw) * (2 + K.r * 3), az = o.pos.z + Math.cos(o.yaw) * (2 + K.r * 3), fl = Math.max(hAt(ax, az), hAt(o.pos.x, o.pos.z)) + (K.floor ? .1 : .5 + K.r); if (o.pos.y < fl) { wp = -.8; o.pos.y = damp(o.pos.y, fl, K.floor ? 6 : 1.6, dt); if (hAt(ax, az) > -2.2 - K.r) { o.yaw += dt * 1.6; if (o.t > 4) { o.t = 0; this.goal(o); } } } const ceil = waveAt(o.pos.x, o.pos.z, t) - (o.k === 'dolphin' ? .35 : .6 + K.r); if (o.pos.y > ceil) { wp = Math.max(wp, .15); o.pos.y = damp(o.pos.y, ceil, 4, dt); }
         o.pitch = damp(o.pitch, clamp(wp, -.8, .8), 1.8, dt); o.v = damp(o.v, sp * (.85 + .3 * Math.sin(o.t * .4 + o.seed)), 1.6, dt); const c = Math.cos(o.pitch); if (!K.floor || o.k !== 'octopus') { o.pos.x += Math.sin(o.yaw) * c * o.v * dt; o.pos.z += Math.cos(o.yaw) * c * o.v * dt; o.pos.y -= Math.sin(o.pitch) * o.v * dt; }
         if (K.visit && p.under && pd < K.r + 4.5 && pd > .01) { const q = (K.r + 4.5 - pd) * Math.min(1, dt * 1.5) / pd; o.pos.x += (o.pos.x - p.pos.x) * q; o.pos.z += (o.pos.z - p.pos.z) * q; }

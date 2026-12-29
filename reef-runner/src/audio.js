@@ -1,5 +1,5 @@
 // Every sound is made here with WebAudio, so there are no sound files to load.
-import { S } from './save.js?v=20b07e5'; import { clamp } from './util.js?v=20b07e5';
+import { S } from './save.js?v=8a46a8f'; import { clamp } from './util.js?v=8a46a8f';
 export class Sound {
   constructor() { this.on = false; }
   start() {

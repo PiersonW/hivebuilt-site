@@ -1,7 +1,7 @@
 // The map: Turtle Island (seen from above it's a sea turtle: shell, head, flippers, tail) and the sea floor
 // round it. Heights are worked out once at the start and kept in a grid. x = east, z = south, y = up, sea level = 0.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, fbm } from './util.js?v=20b07e5';
+import { clamp, lerp, ss, noise, fbm } from './util.js?v=8a46a8f';
 
 export const HALF = 900, CELL = 1.5, N = 1200;           // the map is 1800 m across
 export const H = new Float32Array((N + 1) * (N + 1)), REEF = new Uint8Array((N + 1) * (N + 1));

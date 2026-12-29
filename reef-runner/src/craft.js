@@ -1,9 +1,9 @@
 // The jet skis and the speedboat: shapes, how they float, jump and turn, and the wake behind them.
 import * as THREE from 'three';
-import { clamp, lerp, damp, ss, merge, at, loft, tube, box, cyl, ball, C, paint } from './util.js?v=20b07e5';
-import { hAt, pushOut, nAt } from './world.js?v=20b07e5';
-import { patch, waveAt, G, GLSL } from './ocean.js?v=20b07e5';
-import { DOCK } from './props.js?v=20b07e5';
+import { clamp, lerp, damp, ss, merge, at, loft, tube, box, cyl, ball, C, paint } from './util.js?v=8a46a8f';
+import { hAt, pushOut, nAt } from './world.js?v=8a46a8f';
+import { patch, waveAt, G, GLSL } from './ocean.js?v=8a46a8f';
+import { DOCK } from './props.js?v=8a46a8f';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = [1, 0, 0], Y = [0, 1, 0];
 const hull = (rows, n = 22, pow = .8) => loft(rows.map(([z, y, w, u, d, k]) => ({ c: [0, y, z], r: X, y: Y, w, u, d, k })), n, { pow });
 export function skiGeo(a, b) {

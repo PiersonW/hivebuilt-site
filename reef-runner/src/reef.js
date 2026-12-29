@@ -1,9 +1,9 @@
 // Everything that grows: corals, sponges, fans, anemones, kelp, seagrass, rocks, and the plants on the island.
 // Shapes are built in code; plants are worked out square by square the first time you get near.
 import * as THREE from 'three';
-import { rng, TAU, clamp, ss, lerp, merge, paint, at, tube, loft, noise, noise3, fbm, C } from './util.js?v=20b07e5';
-import { hAt, reefAt, nAt, shore, place, solidBall, HALF, CANYON } from './world.js?v=20b07e5';
-import { patch, G } from './ocean.js?v=20b07e5';
+import { rng, TAU, clamp, ss, lerp, merge, paint, at, tube, loft, noise, noise3, fbm, C } from './util.js?v=8a46a8f';
+import { hAt, reefAt, nAt, shore, place, solidBall, HALF, CANYON } from './world.js?v=8a46a8f';
+import { patch, G } from './ocean.js?v=8a46a8f';
 
 const W = ['position', 'normal', 'uv', 'color', 'sway', 'part'];
 const attr = (g, name, f) => { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = typeof f === 'function' ? f(p.getX(i), p.getY(i), p.getZ(i), i) : f; g.setAttribute(name, new THREE.BufferAttribute(a, 1)); return g; };

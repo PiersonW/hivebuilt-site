@@ -1,8 +1,8 @@
 // You: a diver in a wetsuit with tank, mask and fins (one skinned body on a small skeleton, arms and legs
 // placed by simple reach maths), the underwater scooter you hold on to, and the speargun.
 import * as THREE from 'three';
-import { TAU, clamp, lerp, damp, ss, loft, merge, paint, at, tube, box, cyl, ball, C, curve } from './util.js?v=20b07e5';
-import { patch } from './ocean.js?v=20b07e5';
+import { TAU, clamp, lerp, damp, ss, loft, merge, paint, at, tube, box, cyl, ball, C, curve } from './util.js?v=8a46a8f';
+import { patch } from './ocean.js?v=8a46a8f';
 
 const W = ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'], V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mat = (o) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), 'plain');

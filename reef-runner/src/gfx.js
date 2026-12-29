@@ -4,8 +4,8 @@
 //   const gfx = new Gfx(renderer, scene, camera, { low });   gfx.render(dt);
 // ?gfx=low skips all of this (Xbox, phones). ?q=0..5 holds one quality level (0 is best).
 import * as THREE from 'three';
-import { G, GLSL } from './ocean.js?v=20b07e5';
-import { hAt } from './world.js?v=20b07e5';
+import { G, GLSL } from './ocean.js?v=8a46a8f';
+import { hAt } from './world.js?v=8a46a8f';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // how many pixels to draw (million), edge smoothing, contact shadows, sun shafts, tree shadows

@@ -1,12 +1,12 @@
 // The other jet ski racers: five riders with names who really drive (same waves, bumps and turns as you), hurry
 // when they're behind and ease off when they're far ahead, so there is always somebody near you.
 import * as THREE from 'three';
-import { clamp, damp, wrap } from './util.js?v=20b07e5';
-import { CRAFT, Wake, skiGeo } from './craft.js?v=20b07e5'; import { Diver } from './diver.js?v=20b07e5'; import { waveAt } from './ocean.js?v=20b07e5';
+import { clamp, damp, wrap } from './util.js?v=8a46a8f';
+import { CRAFT, Wake, skiGeo } from './craft.js?v=8a46a8f'; import { Diver } from './diver.js?v=8a46a8f'; import { waveAt } from './ocean.js?v=8a46a8f';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V();
 // name, ski colours, suit, skin, long hair, usual speed, where on the start line [across, back]
 const CAST = [['Marlin', 0x7a40d0, 0xf0c020, 2, 0xe0ac85, false, 26.2, [3.8, -4]], ['Coral', 0xff5a9c, 0xffffff, 3, 0x8a5a3c, true, 24.2, [-3.8, -4]], ['Finn', 0x18b890, 0x14181c, 4, 0xf0c4a0, false, 22, [7.4, -5]], ['Pearl', 0xf4f4f4, 0x40c8e0, 0, 0xc89060, true, 19.4, [-7.4, -5]], ['Turbo Tim', 0xf07818, 0x16181c, 1, 0x6a4430, false, 17, [11, -5]]];
-function tag(name, col) {
+export function tag(name, col) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '800 38px ui-rounded, system-ui, sans-serif'; const w = Math.min(244, x.measureText(name).width + 34); x.fillStyle = 'rgba(3,36,52,.72)'; x.beginPath(); x.roundRect(128 - w / 2, 6, w, 52, 18); x.fill(); x.fillStyle = '#' + new THREE.Color(col).lerp(new THREE.Color(0xffffff), .45).getHexString(); x.textAlign = 'center'; x.fillText(name, 128, 45);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, toneMapped: false, depthWrite: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 12; return s;
 }

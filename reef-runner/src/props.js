@@ -1,9 +1,9 @@
 // Built things: the galleon, the freighter, the seaplane, the Sunken City, the dock and dive shop, plus
 // treasure chests, coins, giant clams and the hidden golden turtles.
 import * as THREE from 'three';
-import { rng, TAU, clamp, lerp, ss, noise, merge, paint, at, tube, box, cyl, ball, C, loft, noise3 } from './util.js?v=20b07e5';
-import { hAt, place, solidBox, solidBall, PLACES, nAt } from './world.js?v=20b07e5';
-import { patch, G } from './ocean.js?v=20b07e5';
+import { rng, TAU, clamp, lerp, ss, noise, merge, paint, at, tube, box, cyl, ball, C, loft, noise3 } from './util.js?v=8a46a8f';
+import { hAt, place, solidBox, solidBall, PLACES, nAt } from './world.js?v=8a46a8f';
+import { patch, G } from './ocean.js?v=8a46a8f';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), W = ['position', 'normal', 'uv', 'color', 'part'];
 const tag = (g, n) => { g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); return g; };

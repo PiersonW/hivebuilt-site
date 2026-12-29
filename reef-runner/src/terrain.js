@@ -1,7 +1,7 @@
 // The ground, above and below the water, in square pieces that get simpler with distance.
 import * as THREE from 'three';
-import { hAt, HALF, N, H, CELL } from './world.js?v=20b07e5';
-import { patch, G } from './ocean.js?v=20b07e5';
+import { hAt, HALF, N, H, CELL } from './world.js?v=8a46a8f';
+import { patch, G } from './ocean.js?v=8a46a8f';
 
 const CH = 48, NC = N / CH, SZ = CH * CELL;
 const TEX = /* glsl */`

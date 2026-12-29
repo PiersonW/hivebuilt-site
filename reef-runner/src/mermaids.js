@@ -1,9 +1,9 @@
 // The hidden Mermaid City: glowing shell towers in the deep behind the Sunken City. It isn't on the map until you
 // find it. A line of glowing pearls and faint singing show the way. The mermaids come over, wave, and share their air.
 import * as THREE from 'three';
-import { rng, TAU, clamp, lerp, damp, ss, wrap, noise, loft, merge, paint, at, tube, box, cyl, ball, C } from './util.js?v=20b07e5';
-import { hAt, MERMAID as M, solidBox, solidBall, place } from './world.js?v=20b07e5';
-import { PLAIN, propMat } from './props.js?v=20b07e5'; import { patch, G } from './ocean.js?v=20b07e5'; import { bigBody, wingFin, swimMat, join } from './fishart.js?v=20b07e5'; import { S, save } from './save.js?v=20b07e5';
+import { rng, TAU, clamp, lerp, damp, ss, wrap, noise, loft, merge, paint, at, tube, box, cyl, ball, C } from './util.js?v=8a46a8f';
+import { hAt, MERMAID as M, solidBox, solidBall, place } from './world.js?v=8a46a8f';
+import { PLAIN, propMat } from './props.js?v=8a46a8f'; import { patch, G } from './ocean.js?v=8a46a8f'; import { bigBody, wingFin, swimMat, join } from './fishart.js?v=8a46a8f'; import { S, save } from './save.js?v=8a46a8f';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), W = ['position', 'normal', 'uv', 'color', 'part'], mix = (a, b, t) => C(a).clone().lerp(C(b), clamp(t));
 
 // ---------- people of the city ----------
