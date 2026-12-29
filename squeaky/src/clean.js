@@ -1,7 +1,7 @@
 // The two washing activities. The picture on screen is done by the graphics card (gl.js); this file moves the tools,
 // keeps a coarse copy of what has been covered so it knows when a spot, a round or the whole thing is finished, and
 // quietly finishes the last missed bits.
-import { Surface } from './gl.js?v=ab7d87b'; import { VIEWS, paintView } from './views.js?v=ab7d87b'; import { RUGS, paintRug } from './rugs.js?v=ab7d87b'; import { A } from './audio.js?v=ab7d87b';
+import { Surface } from './gl.js?v=4c028a5'; import { VIEWS, paintView } from './views.js?v=4c028a5'; import { RUGS, paintRug } from './rugs.js?v=4c028a5'; import { A } from './audio.js?v=4c028a5';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
 const ID = { sponge: 1, squeegee: 2, spray: 3 };
 const WASH = [.80, .55, .22], PULL = [.67, .36, 0], MURK = [[.36, .25, .15], [.62, .53, .40], [.76, .88, .92]], ROUND = ['Round 1 of 3', 'Round 2 of 3', 'Last round'];

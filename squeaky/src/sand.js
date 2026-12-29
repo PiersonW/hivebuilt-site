@@ -1,6 +1,6 @@
 // Kinetic sand: a loaf of soft sand is fed out from the left, you drag the knife down through it, and slices tip over
 // and slide away. Colors come from a pattern that runs through the solid, so every cut shows a clean picture.
-import * as T from 'three'; import { A } from './audio.js?v=ab7d87b';
+import * as T from 'three'; import { A } from './audio.js?v=4c028a5';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
 const sq = (w, h, r) => { const p = []; for (const [cx, cy, a] of [[w - r, h - r, 0], [-w + r, h - r, 1], [-w + r, r, 2], [w - r, r, 3]]) for (let i = 0; i <= 8; i++) { const t = (a + i / 8) * Math.PI / 2; p.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return p; };
 const flat = (p) => { let m = 9; for (const q of p) m = Math.min(m, q[1]); return p.map(([a, b]) => [a, b - m]); };
