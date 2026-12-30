@@ -1,13 +1,13 @@
 // The racing pods: two big engines out in front, pulling a small cockpit on cables. Every part can be swapped and painted,
 // and each upgrade can be seen on the pod. Forward is -z.
 import * as THREE from 'three';
-import { loft, merge, paint, at, cyl, box, ball, clamp, damp, lerp, rng, TAU } from './util.js?v=1ae6d27'; import { patch, G } from './shade.js?v=1ae6d27';
+import { loft, merge, paint, at, cyl, box, ball, clamp, damp, lerp, rng, TAU } from './util.js?v=77aab49'; import { patch, G } from './shade.js?v=77aab49';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A = 0xff0000, B = 0x00ff00, C = 0x0000ff;      // paint 1, paint 2, paint 3 (trim)
 const ring = (z, w, u = w, x = 0, y = 0, k = A) => ({ c: [x, y, z], r: [1, 0, 0], y: [0, 1, 0], w, u, d: u, k });
 export const ENGINES = [['Barrel', 0], ['Dart', 0], ['Twin stack', 700], ['Turbine', 1500]], COCKPITS = [['Bucket', 0], ['Skiff', 0], ['Bubble', 700], ['Needle', 1500]], FINS = [['None', 0], ['Blades', 0], ['Wings', 500], ['Halo', 1200]];
 export const COLORS = ['#8a5a3a', '#b8412c', '#e2701f', '#eab62c', '#f2ead8', '#7fae3e', '#2f7d5b', '#2fa9b8', '#2f66c4', '#28306e', '#6e3fa8', '#d95a9b', '#9aa3ab', '#4a4f57', '#17191d'], FLAMES = [['Orange', '#ff7a22'], ['Blue', '#3f8cff'], ['Violet', '#b04dff'], ['Green', '#4dff7c'], ['Pink', '#ff4da6'], ['White', '#cfe4ff']], PATTERNS = ['Plain', 'Stripe', 'Checks', 'Flames', 'Camo'];
-export const BASIC = { e: 0, c: 0, f: 0, c1: 0, c2: 12, c3: 13, fl: 0, pt: 0, n: 7, lv: [0, 0, 0, 0, 0] };
-export const cleanLook = (l) => { const o = { ...BASIC }, n = (v, m) => (Number.isFinite(+v) ? clamp(+v | 0, 0, m) : 0); l = l || {}; o.e = n(l.e, 3); o.c = n(l.c, 3); o.f = n(l.f, 3); o.c1 = n(l.c1, 14); o.c2 = n(l.c2, 14); o.c3 = n(l.c3, 14); o.fl = n(l.fl, 5); o.pt = n(l.pt, 4); o.n = n(l.n, 99); o.lv = [0, 1, 2, 3, 4].map((i) => n(l.lv?.[i], 5)); return o; };
+export const BASIC = { e: 0, c: 0, f: 0, c1: 0, c2: 12, c3: 13, fl: 0, pt: 0, n: 7, lv: [0, 0, 0, 0, 0, 0] };
+export const cleanLook = (l) => { const o = { ...BASIC }, n = (v, m) => (Number.isFinite(+v) ? clamp(+v | 0, 0, m) : 0); l = l || {}; o.e = n(l.e, 3); o.c = n(l.c, 3); o.f = n(l.f, 3); o.c1 = n(l.c1, 14); o.c2 = n(l.c2, 14); o.c3 = n(l.c3, 14); o.fl = n(l.fl, 5); o.pt = n(l.pt, 4); o.n = n(l.n, 99); o.lv = [0, 1, 2, 3, 4, 5].map((i) => n(l.lv?.[i], 5)); return o; };
 const lathe = (pts, n, k, y = 0) => loft(pts.map(([z, r, kk]) => ring(z, r, r, 0, y, kk ?? k)), n, { caps: false });
 // painted parts and bare metal parts of the right-hand engine
 function engine(L) {
@@ -34,6 +34,8 @@ function cockpit(L) {
   if (L.c === 0) { M.push(box(.08, .9, .08, st, .62, 1.0, 1.05, -.2), box(.08, .9, .08, st, -.62, 1.0, 1.05, -.2), box(1.32, .08, .08, st, 0, 1.45, 1.14)); for (let i = 0; i < 4; i++) M.push(box(.5, .04, .4, 0x7a6248, (i % 2 - .5) * 1.25, .1, -.5 + i * .5, 0, 0, i % 2 ? -.9 : .9)); }
   if (L.c === 1 || L.c === 3) { P.push(at(paint(new THREE.BoxGeometry(.08, 1.1, 1.2), C), 0, 1.0, L.c === 3 ? 2.3 : 1.9, -.5)); }
   if (L.f === 2) for (const s of [-1, 1]) P.push(at(paint(new THREE.BoxGeometry(1.5, .07, .9), B), s * 1.35, .1, .9, 0, s * .35, s * -.16)); if (L.f === 1) for (const s of [-1, 1]) P.push(at(paint(new THREE.BoxGeometry(.07, .8, .8), C), s * .74, .72, 1.35, -.4, 0, s * -.2)); if (L.f === 3) P.push(at(paint(new THREE.TorusGeometry(1.0, .07, 8, 32), C), 0, .5, 1.5));
+  // ram bars: rails down both sides, heavier with each level
+  if (L.lv[5] >= 1) for (const s of [-1, 1]) for (let i = 0; i < (L.lv[5] > 2 ? 2 : 1); i++) M.push(at(cyl(.05 + L.lv[5] * .012, .05 + L.lv[5] * .012, 2.4, 8, L.lv[5] > 3 ? 0xd8b04a : 0xaab0b6), s * (1.12 + L.lv[5] * .02), .28 - i * .34, .1, Math.PI / 2)); if (L.lv[5] >= 1) for (const s of [-1, 1]) for (const z of [-.8, 1]) M.push(at(cyl(.05, .05, .5, 6, 0x6a7076), s * .98, .2, z, 0, 0, Math.PI / 2));
   if (L.lv[4] >= 1) for (const s of [-1, 1]) P.push(at(paint(new THREE.BoxGeometry(.09, .55, 1.3), L.lv[4] >= 3 ? C : B), s * .92, .1, .1, 0, 0, s * .12)); if (L.lv[4] >= 3) P.push(at(paint(new THREE.BoxGeometry(1.0, .1, .9), C), 0, .30, -1.2, .25)); for (let i = 0; i < L.lv[3]; i++) M.push(at(cyl(.12, .12, .9, 10, 0x3a86c8), (i - (L.lv[3] - 1) / 2) * .27, .42, 1.62, Math.PI / 2));
   return { P, M, eye, dash };
 }

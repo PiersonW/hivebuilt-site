@@ -1,6 +1,6 @@
 // The race course: a closed ribbon through the world. Everything (pods, walls, obstacles) lives in "track space":
 // s = metres along the course, d = metres to the right of its middle. That makes hits exact and the racing smooth.
-import { clamp, lerp, ss, noise, fbm, rng } from './util.js?v=1ae6d27';
+import { clamp, lerp, ss, noise, fbm, rng } from './util.js?v=77aab49';
 export const DS = 2;                                 // metres between samples
 export const HOVER = 1.7;
 const cat = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); };
@@ -17,7 +17,7 @@ export class Track {
     this.soft(this.x, 6, 2); this.soft(this.z, 6, 2); this.soft(this.y, 8, 2);
     for (let i = 0; i < N; i++) { const p = (i + 1) % N, q = (i - 1 + N) % N; this.a[i] = Math.atan2(this.z[p] - this.z[q], this.x[p] - this.x[q]); }
     for (let i = 0; i < N; i++) { let d = this.a[(i + 1) % N] - this.a[(i - 1 + N) % N]; d = Math.atan2(Math.sin(d), Math.cos(d)); this.k[i] = d / (2 * DS); this.tx[i] = Math.cos(this.a[i]); this.tz[i] = Math.sin(this.a[i]); } this.soft(this.k, 10, 2);
-    for (let i = 0; i < N; i++) this.b[i] = clamp(-this.k[i] * 62, -.36, .36); this.soft(this.b, 14, 2);
+    for (let i = 0; i < N; i++) this.b[i] = clamp(-this.k[i] * 62, -.36, .36); for (const [a, b] of D.flat || []) for (let i = 0; i < N; i++) this.b[i] *= clamp(Math.max(a - this.u[i], this.u[i] - b) / .25); this.soft(this.b, 14, 2);
     this.obs = []; this.spans = []; this.solid = []; this.buckets = [];
   }
   soft(a, r, times) { const N = a.length, t = new Float32Array(N); while (times--) { let s = 0; for (let i = -r; i <= r; i++) s += a[(i + N) % N]; for (let i = 0; i < N; i++) { t[i] = s / (2 * r + 1); s += a[(i + r + 1) % N] - a[(i - r + N) % N]; } a.set(t); } }

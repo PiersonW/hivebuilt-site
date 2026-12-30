@@ -1,6 +1,6 @@
 // Giant sequoias and everything else made of wood and leaves.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at } from './util.js?v=1ae6d27'; import { patch } from './shade.js?v=1ae6d27';
+import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at } from './util.js?v=77aab49'; import { patch } from './shade.js?v=77aab49';
 const BUMP = 'vec3 bumpN(vec3 n, vec3 vp, float h) { vec3 sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1); vec3 gr = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * n - gr); }\n';
 export function barkMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0, envMapIntensity: .25, side: THREE.DoubleSide }), 'bark', { vhead: 'attribute vec2 tk; varying vec2 vTk; varying float vUp;\n', v: [['#include <begin_vertex>', '#include <begin_vertex>\nvTk = tk; vUp = position.y;\n#ifdef USE_INSTANCING\nvTk.x += instanceMatrix[3].x * 0.37; vUp = (instanceMatrix * vec4(position, 1.0)).y - instanceMatrix[3].y;\n#endif']],

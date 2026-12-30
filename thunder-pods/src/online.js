@@ -1,7 +1,7 @@
 // Racing real people. Friends share a 4 letter room code; "Race anyone" finds an open public room or opens one.
 // Messages only, nothing is stored. Every device moves its own pod and tells the others; the host also keeps the computer
 // pods in step. In public rooms people are shown by a made-up call sign, never by the name they typed.
-import { Net, newCode, MAX } from './net.js?v=1ae6d27'; import { S, save } from './save.js?v=1ae6d27'; import { cleanLook } from './pod.js?v=1ae6d27'; import { clamp, wrap } from './util.js?v=1ae6d27'; import { TRACKS } from './tracks.js?v=1ae6d27';
+import { Net, newCode, MAX } from './net.js?v=77aab49'; import { S, save } from './save.js?v=77aab49'; import { cleanLook } from './pod.js?v=77aab49'; import { clamp, wrap } from './util.js?v=77aab49'; import { TRACKS } from './tracks.js?v=77aab49';
 export const LEAD = 6, WAIT = 45, GATHER = 25; const now = () => performance.now() / 1000, num = (v, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : a), nice = (s) => String(s || '').replace(/[<>]/g, '').trim().slice(0, 16);
 export class Online {
   constructor(g) { this.g = g; this.net = null; this.hall = null; this.code = ''; this.pub = false; this.R = null; setInterval(() => this.watch(), 500); }
