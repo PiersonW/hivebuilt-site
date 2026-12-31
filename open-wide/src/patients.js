@@ -1,5 +1,5 @@
 // Who comes in, what their teeth are like on the first visit, and how it builds up again six months later.
-import { rng, vn, ss, cl } from './util.js?v=690c98c';
+import { rng, vn, ss, cl } from './util.js?v=ea8af63';
 export const PATIENTS = [
   { id: 'ruby', name: 'Ruby', years: 7, line: 'I have a wiggly tooth!', kid: 1, skin: '#f2c9ad', lip: '#d98b83', hair: 'long', hairCol: '#b5622f', freckles: 1, glass: '#d25aa0', shirt: '#f7d14f', bib: '#bfe3f5', shade: '#fbf8f1', crooked: .7, dirt: [.62, .15, .45], fix: [{ t: 'LR4', k: 'fill', x: 0, z: 0, r: .24, d: .26 }, { t: 'UR1', k: 'loose' }] },
   { id: 'theo', name: 'Theo', years: 10, line: 'I might eat a lot of candy.', kid: 1, skin: '#8d5a3b', lip: '#8f4f45', hair: 'short', hairCol: '#1d1512', glass: '#3f9be0', shirt: '#e5553f', bib: '#c9f0d8', shade: '#faf6ec', crooked: 1, dirt: [.85, .25, .6], fix: [{ t: 'UL5', k: 'fill', x: .02, z: .05, r: .27, d: .28 }, { t: 'LR5', k: 'fill', x: -.05, z: 0, r: .30, d: .30 }] },

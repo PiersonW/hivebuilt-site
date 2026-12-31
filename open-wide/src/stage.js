@@ -1,5 +1,5 @@
 // Camera, lights and pictures.
-import * as T from 'three'; import { V, cl, mix, ss, tube } from './util.js?v=690c98c'; import { Mouth, G } from './mouth.js?v=690c98c'; import { Face, inHole, faceZ } from './face.js?v=690c98c';
+import * as T from 'three'; import { V, cl, mix, ss, tube } from './util.js?v=ea8af63'; import { Mouth, G } from './mouth.js?v=ea8af63'; import { Face, inHole, faceZ } from './face.js?v=ea8af63';
 const FOV = 24; export const VIEWS = { front: [0, 0], up: [0, -.72], down: [0, .47], left: [-.56, .05], right: [.56, .05] };
 export class Stage {
   constructor(cv) { const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.0; const s = this.s = new T.Scene(); this.cam = new T.PerspectiveCamera(FOV, 1, .5, 300);

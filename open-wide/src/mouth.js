@@ -1,6 +1,6 @@
 // The inside of the mouth: every tooth on its own (enamel, roots, and what is stuck to it), gums, tongue, palate and cheeks. Units are centimetres.
 // x is to the right on screen, y up, z out of the mouth towards you. Upper teeth bite down to y = 0.
-import * as T from 'three'; import { V, cl, mix, ss, rng, vn, patch, GL } from './util.js?v=690c98c'; import { faceZ } from './face.js?v=690c98c';
+import * as T from 'three'; import { V, cl, mix, ss, rng, vn, patch, GL } from './util.js?v=ea8af63'; import { faceZ } from './face.js?v=ea8af63';
 // width along the row, depth cheek to tongue, crown height, root length
 const UP = [['inc', .86, .72, 1.04, 1.3], ['inc', .68, .63, .93, 1.25], ['can', .77, .80, 1.04, 1.65], ['pre', .71, .92, .86, 1.35], ['pre', .68, .92, .82, 1.35], ['mol', 1.02, 1.12, .76, 1.25], ['mol', .95, 1.10, .72, 1.15]];
 const LO = [['inc', .54, .60, .90, 1.2], ['inc', .60, .64, .93, 1.3], ['can', .70, .77, 1.06, 1.55], ['pre', .71, .80, .87, 1.35], ['pre', .73, .84, .83, 1.4], ['mol', 1.12, 1.06, .76, 1.35], ['mol', 1.06, 1.02, .72, 1.25]];

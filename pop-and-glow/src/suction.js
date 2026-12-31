@@ -1,5 +1,5 @@
 // The star of the game: spots on the skin, the clear suction nozzle, the hose and the jar that fills up.
-import { S, save } from './save.js?v=56056c0'; import { A } from './audio.js?v=56056c0'; import { dist, inEye, inLips, inBrow } from './shape.js?v=56056c0';
+import { S, save } from './save.js?v=5304eef'; import { A } from './audio.js?v=5304eef'; import { dist, inEye, inLips, inBrow } from './shape.js?v=5304eef';
 const TAU = Math.PI * 2, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, rn = (a, b) => a + Math.random() * (b - a);
 export const NOZZLE = { small: .034, medium: .056, large: .088 }, POWER = { low: .9, high: 1.7, turbo: 3.6 }, AMOUNT = { few: [45, 5, 1], lots: [115, 9, 2], tons: [250, 17, 4] };
 const okSpot = (c, x, y, g) => dist(c, x, y) < .88 && y > -.62 + .5 * x * x && !inEye(x, y, .045 + g) && !inLips(c, x, y, 0, .03 + g) && !inBrow(x, y, .012 + g) && !(Math.abs(Math.abs(x) - .052 * c.nose) < .036 * c.nose + g && Math.abs(y - .297 - c.noseL) < .022 + g);

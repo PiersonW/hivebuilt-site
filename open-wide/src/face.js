@@ -1,5 +1,5 @@
 // The patient from the outside: lips, lower face, protective glasses, hair, bib and chair.
-import * as T from 'three'; import { V, cl, mix, ss, patch, tube, cyl, ball, grp, vn } from './util.js?v=690c98c';
+import * as T from 'three'; import { V, cl, mix, ss, patch, tube, cyl, ball, grp, vn } from './util.js?v=ea8af63';
 const HC = 5.5, HA = 7.3, HB = 10.8, NA = 144;
 const g2 = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
 export function faceZ(x, y) { const a = HA * mix(.86, 1, ss(-5, 3, y)), e = Math.max(0, 1 - (x / a) ** 2 - ((y - HC) / HB) ** 2); let z = 8.2 * e ** .42 - 6.25;

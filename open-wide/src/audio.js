@@ -1,5 +1,5 @@
 // Every sound is made here; there are no sound files.
-import { S } from './save.js?v=690c98c';
+import { S } from './save.js?v=ea8af63';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), hz = (m) => 440 * 2 ** ((m - 69) / 12), R = Math.random;
 class Sound {
   start(ctx) {

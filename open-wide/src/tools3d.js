@@ -1,5 +1,5 @@
 // The instruments. Each one has its working tip at the origin, its handle along +y, and faces the tooth along -z.
-import * as T from 'three'; import { tube, cyl, ball, grp, V } from './util.js?v=690c98c';
+import * as T from 'three'; import { tube, cyl, ball, grp, V } from './util.js?v=ea8af63';
 const M = (color, o = {}) => new T.MeshPhysicalMaterial({ color, roughness: .35, clearcoat: .5, clearcoatRoughness: .2, ...o });
 const steel = M('#d9dee3', { metalness: 1, roughness: .17, clearcoat: 0, envMapIntensity: 1.25 }), dark = M('#8e969d', { metalness: 1, roughness: .35, clearcoat: 0 }), white = M('#f4f6f7'), blue = M('#2f7fc4'), teal = M('#2aa6a0'), pink = M('#ea6fa2'), purple = M('#8a67c9'), yellow = M('#f2b938'), grey = M('#5d6670'), glove = M('#4f86d9', { roughness: .5, clearcoat: .35 }), orange = M('#ff7a1a', { transparent: true, opacity: .8, roughness: .1 }), clear = M('#e6f5fb', { transparent: true, opacity: .4, roughness: .05, clearcoat: 1, side: T.DoubleSide }), bristle = M('#fdfefe', { roughness: .8, clearcoat: 0 }), cotton = M('#ffffff', { roughness: 1, clearcoat: 0 });
 export const mats = { steel, dark, white, cotton, clear };

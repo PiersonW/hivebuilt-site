@@ -1,5 +1,5 @@
 // Everything drawn flat: the room, hair, eyes, lashes, brows, headband, clothes, stickers.
-import { EYE, browY, rng, mouthW, lipEdges } from './shape.js?v=56056c0';
+import { EYE, browY, rng, mouthW, lipEdges } from './shape.js?v=5304eef';
 const TAU = Math.PI * 2, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const tint = (h, k) => { const c = rgb(h).map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))); return `rgb(${c})`; };

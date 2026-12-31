@@ -1,5 +1,5 @@
 // Flying bits, water drops, mist, sparkles and the target rings.
-import * as T from 'three'; import { V, cl } from './util.js?v=690c98c';
+import * as T from 'three'; import { V, cl } from './util.js?v=ea8af63';
 const R = Math.random, tex = (f, s = 128) => { const c = document.createElement('canvas'); c.width = c.height = s; f(c.getContext('2d'), s); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 class Pool { // many copies of one small shape that fall
   constructor(sc, geo, mat, n, grav) { this.m = new T.InstancedMesh(geo, mat, n); this.m.frustumCulled = false; this.n = n; this.i = 0; this.g = grav; this.p = Array.from({ length: n }, () => ({ l: 0, p: V(), v: V(), s: 0, r: new T.Euler() })); const z = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) { this.m.setMatrixAt(i, z); this.m.setColorAt(i, new T.Color(1, 1, 1)); } this.o = new T.Object3D(); this.live = 0; sc.add(this.m); }
