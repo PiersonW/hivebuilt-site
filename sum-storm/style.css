@@ -56,3 +56,5 @@ svg.pic { display: inline-block; vertical-align: middle; } svg.pic.bar { width: 
 @media (max-width: 760px) { .tabs { grid-template-columns: repeat(3, 1fr); } .tabs button { font-size: 15px; } .study ul { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, auto); } }
 @media (min-width: 1000px) { .worlds ol { grid-template-columns: repeat(7, 1fr); } .map { gap: 14px !important; } }
 @media (max-width: 560px) { #foot { justify-content: center; } #helpb { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); } #sign.long { font-size: 7vw; } }
+/* on hivebuilt.dev the "‹ HiveBuilt" button (the site's game-home.js) sits top left: keep the menus below it */
+body:has(#hb-home) #ui:not(.who, .hangar, .pause, .help) { padding-top: max(60px, calc(env(safe-area-inset-top) + 50px)); }

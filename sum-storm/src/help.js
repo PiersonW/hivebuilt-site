@@ -1,5 +1,5 @@
 // Help: short block lessons that solve the problem on the screen, and say why it works.
-import { FONT, INK, lerp, label } from './art.js?v=416cbde'; import { play } from './audio.js?v=416cbde';
+import { FONT, INK, lerp, label } from './art.js?v=391dcbb'; import { play } from './audio.js?v=391dcbb';
 const RED = '#f2653f', BLUE = '#2f9fd0', GOLD = '#ffc93c', LW = 640, LH = 280;
 const GREEN = '#3fa35f', PALE = '#dfe8ee', f = (n, d) => `${n}/${d}`, gcd = (a, b) => (b ? gcd(b, a % b) : a), up = (t) => t[0].toUpperCase() + t.slice(1);
 const PARTS = { 2: 'half', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 15: 'fifteenth', 16: 'sixteenth', 18: 'eighteenth', 20: 'twentieth' };

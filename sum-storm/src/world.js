@@ -1,6 +1,6 @@
 // The real-looking view: sky, ground, clouds with depth, the ship, light and weather. Drawn on the graphics card.
 // Screen spots go in as pixels, the same ones the game uses. Numbers and words are drawn on the flat canvas above.
-import * as T from 'three'; import { Land } from './land.js?v=416cbde'; import { Ship, buildHead } from './ship.js?v=416cbde';
+import * as T from 'three'; import { Land } from './land.js?v=391dcbb'; import { Ship, buildHead } from './ship.js?v=391dcbb';
 const FOV = 35, TAN = Math.tan(FOV * Math.PI / 360), DIST = 10 / TAN, SHIFT = .24, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const col = (h) => new T.Color(h), END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 // zenith, middle, horizon, sun color, sun strength, how high the sun sits in the picture (0 to 1), sky light strength
