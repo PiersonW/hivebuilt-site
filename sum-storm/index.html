@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sum Storm</title>
-<meta name="description" content="Blast the right answer and clear the sky. A math game for kids: addition and subtraction."><meta name="theme-color" content="#2c4660"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=e11594b"><script async src="/visits.js"></script></head>
-<body>
+<meta name="description" content="Blast the right answer and clear the sky. A math game for kids: adding, subtracting, times tables, division, fractions and percentages."><meta name="theme-color" content="#2c4660"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=c0577d3">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script async src="/visits.js"></script></head>
+<body class="loading">
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="load"><strong>Sum Storm</strong><span>Warming up the engines</span></div>
 <canvas id="c" tabindex="-1" aria-label="Sum Storm game"></canvas>
 <div id="hud"><button id="pauseb" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div id="mid"><div id="way" role="img"><i></i></div><span id="count"></span><span id="combo"></span></div><div id="gold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 1L4 13.500h6L8.500 23 20 9.800h-6.500z"/></svg><b></b></div></div>
 <div id="foot"><div id="sign" role="status" hidden></div><button id="helpb">Help</button></div>
 <div id="banner" role="status"></div>
 <main id="ui"></main>
-<script type="module" src="src/main.js?v=e11594b"></script>
+<script type="module" src="src/main.js?v=c0577d3"></script>
 </body></html>

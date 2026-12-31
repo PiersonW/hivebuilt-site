@@ -1,5 +1,5 @@
 // All sound is made here: pops, notes that climb with the combo, and a small tune that adds players as the combo grows.
-import { S } from './save.js?v=e11594b';
+import { S } from './save.js?v=c0577d3'; import { words } from './math.js?v=c0577d3';
 let ac, out, mus, timer, beat = 0, nextAt = 0, level = 0, noise;
 export function wake() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -29,5 +29,5 @@ function tune() { if (document.hidden || ac.state !== 'running') { nextAt = Math
 
 // Reading out loud, with the voice built into the device
 export const canTalk = () => 'speechSynthesis' in window;
-export function say(s) { if (!canTalk() || !S.sound) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s.replaceAll('−', ' minus ').replaceAll('+', ' plus ').replaceAll('=', ' equals ')); u.lang = 'en-US'; u.rate = .95; u.pitch = 1.1; speechSynthesis.speak(u); } catch { /* no voice */ } }
+export function say(s) { if (!canTalk() || !S.sound) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(words(s)); u.lang = 'en-US'; u.rate = .95; u.pitch = 1.1; speechSynthesis.speak(u); } catch { /* no voice */ } }
 export const quiet = () => { try { speechSynthesis.cancel(); } catch { /* no voice */ } };

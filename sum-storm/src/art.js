@@ -12,6 +12,14 @@ export const INK = '#17324a', FONT = 'ui-rounded, "SF Pro Rounded", "Arial Round
 export function starPath(c, x, y, r, n = 5, inner = .48, a = -Math.PI / 2) { c.beginPath(); for (let i = 0; i < n * 2; i++) { const q = a + i * Math.PI / n, d = i % 2 ? r * inner : r; c.lineTo(x + Math.cos(q) * d, y + Math.sin(q) * d); } c.closePath(); }
 export function boltPath(c, x, y, s) { c.beginPath(); [[.15, -1], [-.6, .12], [-.08, .12], [-.2, 1], [.62, -.22], [.08, -.22], [.42, -1]].forEach(([a, b], i) => (i ? c.lineTo(x + a * s, y + b * s) : c.moveTo(x + a * s, y + b * s))); c.closePath(); }
 
+// Writes a number, '25%', or a stacked fraction like '3/4' or '1 1/4', centred on x, y. Returns its width.
+export function label(c, v, x, y, size, align = 'center', draw = true) {
+  const m = String(v).match(/^(?:(\d+) )?(\d+)\/(\d+)$/), font = (z) => { c.font = `900 ${z}px ${FONT}`; }; c.textBaseline = 'middle'; c.textAlign = 'center';
+  if (!m) { font(size); const w = c.measureText(v).width; if (draw) c.fillText(v, align === 'left' ? x + w / 2 : x, y); return w; }
+  const z = size * .72; font(size); const w0 = m[1] ? c.measureText(m[1]).width + size * .12 : 0; font(z); const w1 = Math.max(c.measureText(m[2]).width, c.measureText(m[3]).width) + size * .12, w = w0 + w1; if (!draw) return w;
+  const l = align === 'left' ? x : x - w / 2, u = l + w0 + w1 / 2; c.fillText(m[2], u, y - z * .5); c.fillText(m[3], u, y + z * .58); c.fillRect(u - w1 / 2, y - size * .035, w1, size * .08); if (m[1]) { font(size); c.fillText(m[1], l + (w0 - size * .12) / 2, y); } return w;
+}
+
 /* ---------- places under the storm ---------- */
 // top, middle and bottom of the clear sky, then far, middle and near land
 const DAY = [
@@ -30,7 +38,7 @@ const NIGHT = [
   { sky: ['#182a63', '#3a5fa3', '#f0c08f'], land: ['#4a659c', '#2c4678', '#172d54'], kind: 'town' },
   { sky: ['#141f55', '#2a8f8f', '#9ff0b0'], land: ['#3a7f8f', '#235a75', '#112f4f'], kind: 'peaks' },
 ];
-export const place = (lv) => (lv.world.night ? NIGHT : DAY)[lv.i];
+export const place = (lv) => (lv.world.night ? NIGHT : DAY)[lv.i % 6];
 const W = 1600, H = 420;
 const bands = new Map();
 function band(pl, li, night) {
@@ -80,7 +88,7 @@ export function puff(c, x, y, r, n, o = {}) {
   c.save(); c.translate(0, r * .09); c.fillStyle = 'rgba(18,40,62,.24)'; puffPath(c, r, t); c.fill(); c.restore(); c.fillStyle = g; puffPath(c, r, t); c.fill();
   const ey = -r * .52, bl = (t * .35 + (o.tint || 0) * .3) % 1 > .95; c.fillStyle = INK; for (const s of [-1, 1]) { oval(c, s * r * .27, ey, r * .085, bl ? r * .02 : r * .12); if (!bl) { c.fillStyle = '#fff'; circle(c, s * r * .27 - r * .03, ey - r * .045, r * .035); c.fillStyle = INK; } }
   c.strokeStyle = INK; c.lineWidth = Math.max(1.6, r * .05); c.lineCap = 'round'; c.beginPath(); if (o.sad) c.arc(0, ey + r * .24, r * .09, Math.PI * 1.15, Math.PI * 1.85); else c.arc(0, ey + r * .05, r * .1, Math.PI * .15, Math.PI * .85); c.stroke(); c.fillStyle = 'rgba(255,120,110,.35)'; for (const s of [-1, 1]) oval(c, s * r * .48, ey + r * .13, r * .1, r * .065);
-  c.fillStyle = INK; c.font = `900 ${r * .92}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 0, r * .3); c.restore();
+  c.fillStyle = INK; const fr = String(n).includes('/'), z = r * (fr ? .84 : .92), q = label(c, n, 0, 0, z, 'center', false); label(c, n, 0, r * (fr ? .22 : .3), z * Math.min(1, r * 1.5 / q)); c.restore();
 }
 export function boltCloud(c, x, y, r, t) { c.save(); c.translate(x, y); c.rotate(Math.sin(t * 5) * .15); c.fillStyle = 'rgba(255,214,77,.35)'; circle(c, 0, 0, r * 1.45); c.fillStyle = '#fffaf0'; puffPath(c, r, t); c.fill(); c.fillStyle = '#ffb21a'; boltPath(c, 0, 0, r * .72); c.fill(); c.restore(); }
 
@@ -114,9 +122,9 @@ export function head(c, id, x, y, s, o = {}) {
 /* ---------- ships ---------- */
 export const PAINT = [['#f2653f', '#b83c2c', '#ffe7b8'], ['#2f9fb8', '#1c6a86', '#fff0c9'], ['#f5b52e', '#c4811a', '#fffbe8'], ['#6fae4c', '#447a34', '#fff3c4'], ['#8a63c0', '#5a3d8c', '#ffd9e8'], ['#22405e', '#132941', '#ffcf5c']];
 export const GEAR = {
-  blaster: { name: 'Blaster', items: ['Bubble horn', 'Star thrower', 'Thunder coil', 'Rainbow prism'], cost: [0, 30, 70, 130] },
-  wings: { name: 'Wings', items: ['Stubby wings', 'Double wings', 'Feather wings', 'Dragonfly wings'], cost: [0, 30, 70, 130] },
-  trail: { name: 'Trail', items: ['Steam', 'Stars', 'Fire', 'Rainbow'], cost: [0, 20, 50, 90] },
+  blaster: { name: 'Blaster', items: ['Pulse cannon', 'Star thrower', 'Thunder coil', 'Rainbow prism'], cost: [0, 30, 70, 130] },
+  wings: { name: 'Wings', items: ['Swept wings', 'Double wings', 'Falcon wings', 'Dragonfly wings'], cost: [0, 30, 70, 130] },
+  trail: { name: 'Trail', items: ['Vapor', 'Stars', 'Fire', 'Rainbow'], cost: [0, 20, 50, 90] },
   paint: { name: 'Paint', items: ['Ember', 'Lagoon', 'Honey', 'Meadow', 'Plum', 'Midnight'], cost: [0, 15, 15, 15, 15, 15] },
 };
 const RB = ['#ff6b5a', '#ffa64d', '#ffe066', '#6fd08c', '#4fb3e8', '#9a7be0'];
@@ -151,6 +159,6 @@ export class Sparks {
   add(o) { if (this.p.length < 420) this.p.push({ vx: 0, vy: 0, g: 0, life: 1, t: 0, r: 6, rot: Math.random() * TAU, spin: (Math.random() - .5) * 8, kind: 'dot', ...o }); }
   burst(x, y, n, o, v = 320) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (.25 + Math.random() * .75); this.add({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, ...o(i) }); } }
   step(dt) { for (const p of this.p) { p.t += dt; p.vy += p.g * dt; const f = Math.exp(-(p.drag || 0) * dt); p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt; } this.p = this.p.filter((p) => p.t < p.life); }
-  draw(c) { for (const p of this.p) { const k = p.t / p.life; c.globalAlpha = Math.min(1, (1 - k) * 1.8) * (p.a ?? 1); c.fillStyle = p.col; if (p.kind === 'dot') circle(c, p.x, p.y, p.r * (p.grow ? 1 + k * p.grow : 1 - k * .6)); else if (p.kind === 'ring') { c.strokeStyle = p.col; c.lineWidth = p.r * .16 * (1 - k); c.beginPath(); c.arc(p.x, p.y, p.r * (1 + k * 2.2), 0, TAU); c.stroke(); } else if (p.kind === 'text') { const s = Math.min(1, k * 7) * p.r; c.font = `900 ${s}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = s * .2; c.strokeStyle = INK; c.strokeText(p.s, p.x, p.y); c.fillText(p.s, p.x, p.y); } else { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); if (p.kind === 'star') { starPath(c, 0, 0, p.r); c.fill(); } else if (p.kind === 'bolt') { boltPath(c, 0, 0, p.r); c.fill(); } else c.fillRect(-p.r, -p.r * .45 * Math.cos(p.t * 9), p.r * 2, p.r * .9 * Math.cos(p.t * 9)); c.restore(); } } c.globalAlpha = 1; }
+  draw(c, only) { for (const p of this.p) { if (only && !only(p)) continue; const k = p.t / p.life; c.globalAlpha = Math.min(1, (1 - k) * 1.8) * (p.a ?? 1); c.fillStyle = p.col; if (p.kind === 'dot') circle(c, p.x, p.y, p.r * (p.grow ? 1 + k * p.grow : 1 - k * .6)); else if (p.kind === 'ring') { c.strokeStyle = p.col; c.lineWidth = p.r * .16 * (1 - k); c.beginPath(); c.arc(p.x, p.y, p.r * (1 + k * 2.2), 0, TAU); c.stroke(); } else if (p.kind === 'text') { const s = Math.min(1, k * 7) * p.r; c.font = `900 ${s}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = s * .2; c.strokeStyle = INK; c.strokeText(p.s, p.x, p.y); c.fillText(p.s, p.x, p.y); } else { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); if (p.kind === 'star') { starPath(c, 0, 0, p.r); c.fill(); } else if (p.kind === 'bolt') { boltPath(c, 0, 0, p.r); c.fill(); } else c.fillRect(-p.r, -p.r * .45 * Math.cos(p.t * 9), p.r * 2, p.r * .9 * Math.cos(p.t * 9)); c.restore(); } } c.globalAlpha = 1; }
 }
 export const PARTY = RB;
