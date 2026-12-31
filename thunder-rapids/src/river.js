@@ -1,6 +1,6 @@
 // The water, the white water, the wakes behind the jets, and everything made of wood or old stone that stands in the river.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, rng, TAU, merge, paint, at, cyl, ball, tube, box } from './util.js?v=438b5f2'; import { DS } from './track.js?v=438b5f2'; import { patch, G, HEAD, SKY } from './shade.js?v=438b5f2'; import { barkMaterial, Woods } from './wood.js?v=438b5f2'; import { solids } from './course.js?v=438b5f2';
+import { clamp, lerp, ss, noise, rng, TAU, merge, paint, at, cyl, ball, tube, box } from './util.js?v=af11144'; import { DS } from './track.js?v=af11144'; import { patch, G, HEAD, SKY } from './shade.js?v=af11144'; import { barkMaterial, Woods } from './wood.js?v=af11144'; import { solids } from './course.js?v=af11144';
 const ND = 64, EDGE = 9;
 // the same sums as Track.wave: change both together
 const WAVE = `float wave(float s, float d, float r, float w) { float e = 1.0 - 0.65 * min(1.0, pow(abs(d / w), 4.0)); return e * (r * (1.25 * sin(s * 0.082 + 1.4 * sin(d * 0.055)) + 0.62 * sin(s * 0.173 + d * 0.105 + uW * 1.3) + 0.5 * sin(s * 0.121 - d * 0.16 + uW * 1.7)) + 0.20 * sin(s * 0.05 + d * 0.09 + uW * 1.1) + 0.13 * sin(s * 0.12 - d * 0.06 + uW * 1.6)); }`;

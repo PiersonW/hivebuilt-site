@@ -1,5 +1,5 @@
 // How the pods move. The player's pod is really steered; computer pods follow safe lines with their own nerve and speed.
-import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=4549af9'; import { HOVER } from './track.js?v=4549af9';
+import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=09dbfff'; import { HOVER } from './track.js?v=09dbfff';
 export const MPH = 2.237 * 1.35;                       // what the speedometer shows, a little proud of the truth
 export const UP = [['Engines', 'Top speed'], ['Thrusters', 'Acceleration'], ['Steering vanes', 'Tighter turns'], ['Boost coolers', 'Longer boost, faster refill'], ['Hull plates', 'Takes harder hits'], ['Ram bars', 'Pushes others, harder to push']], COST = [250, 500, 900, 1500, 2400];
 export const stats = (l) => ({ top: 110 + 9 * l[0], acc: 27 + 7 * l[1], turn: .92 + .075 * l[2], hold: 2.4 + .5 * l[3], fill: 11 - 1 * l[3], kick: 1.22 + .016 * l[3], hull: 100 + 28 * l[4], fix: 3 + 2 * l[4], mass: 1 + .32 * (l[5] || 0) + .06 * l[4] });

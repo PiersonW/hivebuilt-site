@@ -1,6 +1,6 @@
 // Shared shader pieces: sunlight blocked by canyon walls, haze, sky colours, and a patch for three.js materials.
 import * as THREE from 'three';
-import { rng } from './util.js?v=1922dd7';
+import { rng } from './util.js?v=ae666b9';
 const v = (x) => ({ value: x }), C = () => new THREE.Color();
 export const G = { uT: v(0), uSun: v(new THREE.Vector3(0, 1, 0)), uSunCol: v(C()), uZen: v(C()), uHor: v(C()), uGlow: v(C()), uFog: v(new THREE.Vector4(.0001, 400, 0, 0)), uField: v(null), uFieldR: v(new THREE.Vector4()), uNoise: v(null), uNight: v(0), uAurora: v(0), uCloud: v(.5), uMoon: v(0), uCanopy: v(0) };
 // tileable noise. R soft clouds, G cells, B ripples, A fine grain

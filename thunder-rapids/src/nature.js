@@ -1,6 +1,6 @@
 // What grows on the banks of the Amazon and the Nile: broad jungle trees, palms, vines, big-leaved plants, reeds.
 import * as THREE from 'three';
-import { clamp, lerp, noise, rng, TAU, merge, paint, tube } from './util.js?v=438b5f2'; import { patch } from './shade.js?v=438b5f2'; import { Dressing, bushShape, bushMaterial } from './dress.js?v=438b5f2'; import { leafMaterial } from './wood.js?v=438b5f2';
+import { clamp, lerp, noise, rng, TAU, merge, paint, tube } from './util.js?v=af11144'; import { patch } from './shade.js?v=af11144'; import { Dressing, bushShape, bushMaterial } from './dress.js?v=af11144'; import { leafMaterial } from './wood.js?v=af11144';
 const col = (h, s, l) => new THREE.Color().setHSL(h, s, l), grey = (v) => new THREE.Color(v, v, v);
 function palmShape(seed, fronds) {
   const r = rng(seed), P = [], H = 9.5, bend = 1.2 + r() * 1.8, pts = [], rad = []; for (let i = 0; i <= 7; i++) { const f = i / 7; pts.push([bend * f * f, H * f - .4, 0]); rad.push(lerp(.40, .22, f ** .6)); } const t = tube(pts, rad, 7); paint(t, (x, y) => col(.075, .30, .17 + .07 * Math.sin(y * 7) + r() * .03)); t.attributes.uv.array.fill(9); P.push(t);

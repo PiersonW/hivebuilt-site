@@ -1,7 +1,7 @@
 // What stands on each trail (rocks, trees, logs, arches, tunnels), plus everything people built: start and finish gates,
 // wooden ramps, crowds, tape, tunnel lamps, arrow boards. Desert plants and waterfalls too.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise3, rng, merge, paint, at, box, cyl, ball } from './util.js?v=1922dd7'; import { patch, G } from './shade.js?v=1922dd7'; import { boulder } from './land.js?v=1922dd7';
+import { clamp, lerp, ss, noise3, rng, merge, paint, at, box, cyl, ball } from './util.js?v=ae666b9'; import { patch, G } from './shade.js?v=ae666b9'; import { boulder } from './land.js?v=ae666b9';
 // spots with nothing going on: no jump, landing, tunnel, log or sharp bend close by
 const quiet = (T, s) => s > T.s0 + 190 && s < T.s1 - 150 && !T.jumps.some((j) => s > j.s - j.up - 45 && s < j.s + (j.kind === 'roll' ? j.l + 20 : Math.max(110, j.l + 95))) && !T.logs.some((l) => s > l.s - 70 && s < l.s + 60);
 export function features(T, L, W) {

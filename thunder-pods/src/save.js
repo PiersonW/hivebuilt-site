@@ -1,6 +1,6 @@
 // What the game remembers between visits. It is saved in this browser after every race and every purchase. Several pilots
 // can share a device, and a save code carries a pilot to another one.
-import { BASIC, cleanLook } from './pod.js?v=4549af9';
+import { BASIC, cleanLook } from './pod.js?v=09dbfff';
 const KEY = 'thunderPods2', WHO = 'thunderPodsWho', A = ['Dusty', 'Rusty', 'Turbo', 'Lucky', 'Wild', 'Iron', 'Copper', 'Midnight', 'Rapid', 'Desert', 'Redwood', 'Thunder', 'Sunny', 'Cosmic'], B = ['Falcon', 'Coyote', 'Badger', 'Comet', 'Raven', 'Cougar', 'Hornet', 'Marmot', 'Condor', 'Jackrabbit', 'Bison', 'Lizard'], pick = (l) => l[Math.floor(Math.random() * l.length)];
 export const callsign = () => pick(A) + ' ' + pick(B);
 const NEW = { track: 'redrock', cls: 0, view: 0, laps: 3, sound: 1, music: 1, help: 1, gas: 0, name: '', call: '', credits: 0, look: structuredClone(BASIC), own: { e: [0, 1], c: [0, 1], f: [0, 1] }, step: 0, again: 0, tries: 0, wins: 0, races: 0, best: {}, news: 1 };

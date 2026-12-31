@@ -672,6 +672,7 @@ function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
   devices = readDevices();
 
+  document.body.classList.toggle('menu', mode !== 'race' || paused);   // for the way back to hivebuilt.dev (/game-home.js)
   if (mode === 'select') {
     for (const id in devices.cur) {
       const h = devices.hit[id]; const slot = slots.find((s) => s.dev === id);

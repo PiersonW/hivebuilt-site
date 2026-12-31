@@ -1,7 +1,7 @@
 // The racing pods: two big engines out in front, pulling a small cockpit on cables. Every part can be swapped and painted,
 // and each upgrade can be seen on the pod. Forward is -z.
 import * as THREE from 'three';
-import { loft, merge, paint, at, cyl, box, ball, clamp, damp, lerp, rng, TAU } from './util.js?v=4549af9'; import { patch, G } from './shade.js?v=4549af9';
+import { loft, merge, paint, at, cyl, box, ball, clamp, damp, lerp, rng, TAU } from './util.js?v=09dbfff'; import { patch, G } from './shade.js?v=09dbfff';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A = 0xff0000, B = 0x00ff00, C = 0x0000ff;      // paint 1, paint 2, paint 3 (trim)
 const ring = (z, w, u = w, x = 0, y = 0, k = A) => ({ c: [x, y, z], r: [1, 0, 0], y: [0, 1, 0], w, u, d: u, k });
 export const ENGINES = [['Barrel', 0], ['Dart', 0], ['Twin stack', 700], ['Turbine', 1500]], COCKPITS = [['Bucket', 0], ['Skiff', 0], ['Bubble', 700], ['Needle', 1500]], FINS = [['None', 0], ['Blades', 0], ['Wings', 500], ['Halo', 1200]];

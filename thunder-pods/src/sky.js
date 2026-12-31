@@ -1,6 +1,6 @@
 // Sky dome, sun or moon light, and the sky's reflection on the jet.
 import * as THREE from 'three';
-import { G, HEAD, SKY } from './shade.js?v=4549af9';
+import { G, HEAD, SKY } from './shade.js?v=09dbfff';
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene; this.r = renderer; const vs = 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';

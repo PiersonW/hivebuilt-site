@@ -1,6 +1,8 @@
 // Anonymous visit, play time and link click counter for hivebuilt.dev. What it sends is described on /privacy.html.
 // Time only counts while the page is showing and someone used it (keys, mouse, touch, controller) in the last 2 minutes.
 // To leave out your own device, open hivebuilt.dev/?mine=1 on it once (?mine=0 counts it again).
+// Also puts the way back to hivebuilt.dev on the games' menus: every game page already has this script.
+{ const s = document.createElement('script'); s.src = '/game-home.js'; s.async = true; document.head.append(s); }
 (() => {
   if (location.hostname !== 'hivebuilt.dev') return;
   const API = 'https://gsgnwlbykdgdzqijocot.supabase.co/rest/v1/rpc/';
