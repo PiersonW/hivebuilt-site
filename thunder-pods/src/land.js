@@ -1,8 +1,8 @@
 // The land: a finely shaped ribbon of canyon along the course, coarser country around it, mountains on the horizon,
 // and the rock you fly through: tunnels, natural bridges, arches, pillars and fins.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, fbm, rng, TAU } from './util.js?v=77aab49';
-import { DS } from './track.js?v=77aab49'; import { patch, G } from './shade.js?v=77aab49';
+import { clamp, lerp, ss, noise, noise3, fbm, rng, TAU } from './util.js?v=4549af9';
+import { DS } from './track.js?v=4549af9'; import { patch, G } from './shade.js?v=4549af9';
 const CELL = 12, FN = 1024, O = {};
 
 export function groundMaterial(tex, L, kind, sea = 0) {

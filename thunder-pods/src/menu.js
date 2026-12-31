@@ -1,5 +1,5 @@
 // The screens: start, race choices, garage, friends, results and pause. Works with mouse, touch, arrow keys and an Xbox controller.
-import { TRACKS } from './tracks.js?v=77aab49'; import { S, save, wipe, code, decode, pilots, fly, recruit, kept } from './save.js?v=77aab49'; import { CLASSES, UP, COST, CAP, PRIZE, stats, tour, MPH } from './sim.js?v=77aab49'; import { ENGINES, COCKPITS, FINS, COLORS, FLAMES, PATTERNS } from './pod.js?v=77aab49'; import { time, nth, esc } from './hud.js?v=77aab49'; import { MAX } from './net.js?v=77aab49';
+import { TRACKS } from './tracks.js?v=4549af9'; import { S, save, wipe, code, decode, pilots, fly, recruit, kept } from './save.js?v=4549af9'; import { CLASSES, UP, COST, CAP, PRIZE, stats, tour, MPH } from './sim.js?v=4549af9'; import { ENGINES, COCKPITS, FINS, COLORS, FLAMES, PATTERNS } from './pod.js?v=4549af9'; import { time, nth, esc } from './hud.js?v=4549af9'; import { MAX } from './net.js?v=4549af9';
 const P = document.querySelector('#panel'), nice = (v) => String(v).replace(/[<>]/g, '').trim().slice(0, 14), cash = (n) => n.toLocaleString('en-US');
 export class Menu {
   constructor(g) {
