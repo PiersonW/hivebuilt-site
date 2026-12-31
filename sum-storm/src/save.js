@@ -2,9 +2,10 @@
 const KEY = 'sumstorm1';
 let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* start fresh */ }
 export const S = { kids: [], sound: 1, music: 1, last: null, ...s };
+for (const k of S.kids) k.gear = { ship: 0, ...k.gear }; // pilots from before there were more ships
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage blocked */ } };
 
-const NEW = { name: '', pilot: 'fox', pin: null, levels: {}, bolts: 0, own: {}, gear: { wings: 0, blaster: 0, trail: 0, paint: 0 }, speed: 1, read: 0, facts: {}, days: {} };
+const NEW = { name: '', pilot: 'fox', pin: null, levels: {}, bolts: 0, own: {}, gear: { ship: 0, wings: 0, blaster: 0, trail: 0, paint: 0 }, speed: 1, read: 0, facts: {}, days: {} };
 export const newKid = (o) => ({ ...structuredClone(NEW), id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), ...o });
 export const addKid = (o) => { const k = newKid(o); S.kids.push(k); save(); return k; };
 export const dropKid = (k) => { S.kids = S.kids.filter((x) => x !== k); save(); };

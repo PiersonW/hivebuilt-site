@@ -1,5 +1,5 @@
 // One level: number clouds drift in, the ship lines up and fires, and the storm clears a little with each right answer.
-import * as A from './art.js?v=c33b4a1'; import { pick, choices } from './math.js?v=c33b4a1'; import { logTry } from './save.js?v=c33b4a1'; import { play, setCombo } from './audio.js?v=c33b4a1';
+import * as A from './art.js?v=416cbde'; import { pick, choices } from './math.js?v=416cbde'; import { logTry } from './save.js?v=416cbde'; import { play, setCombo } from './audio.js?v=416cbde';
 const { lerp, clamp } = A, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CROSS = [Infinity, 20, 12, 7.5], pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 

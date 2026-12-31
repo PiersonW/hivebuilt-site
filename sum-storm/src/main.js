@@ -1,10 +1,10 @@
 // Screens, buttons, and the loop that ties everything together.
-import { S, save, addKid, dropKid, today, progress } from './save.js?v=c33b4a1'; import { LEVELS, WORLDS, level, parts, spoken, isOpen as openTo, worldDone } from './math.js?v=c33b4a1'; import * as A from './art.js?v=c33b4a1'; import { Game } from './game.js?v=c33b4a1'; import { Lesson } from './help.js?v=c33b4a1'; import * as snd from './audio.js?v=c33b4a1';
+import { S, save, addKid, dropKid, today, progress } from './save.js?v=416cbde'; import { LEVELS, WORLDS, level, parts, spoken, isOpen as openTo, worldDone } from './math.js?v=416cbde'; import * as A from './art.js?v=416cbde'; import { Game } from './game.js?v=416cbde'; import { Lesson } from './help.js?v=416cbde'; import * as snd from './audio.js?v=416cbde';
 // The real-looking view needs the graphics card. Without one (or with ?flat) the game draws itself flat, the old way.
 let world = null, ready = false; const flat = new URLSearchParams(location.search).has('flat');
 const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)], dev = new URLSearchParams(location.search).has('dev');
 const cv = $('#c'), c = cv.getContext('2d'), ui = $('#ui'), esc = (s) => String(s).replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
-let kid = null, screen = '', lesson = null, back = null, t = 0, look = LEVELS[0], hints = 0;
+let kid = null, screen = '', drawn = null, lesson = null, back = null, t = 0, look = LEVELS[0], hints = 0;
 
 const svg = (d, v = '0 0 24 24') => `<svg viewBox="${v}" aria-hidden="true">${d}</svg>`;
 const STAR = svg('<path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.2L12 18l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z"/>'), BOLT = svg('<path d="M14.5 1L4 13.5h6L8.500 23 20 9.800h-6.500z"/>'), LOCK = svg('<path d="M6 10V7.500a6 6 0 0112 0V10h1a1.500 1.500 0 011.500 1.500v9A1.500 1.500 0 0119 22H5a1.500 1.500 0 01-1.500-1.500v-9A1.500 1.500 0 015 10zm3 0h6V7.500a3 3 0 00-6 0z"/>');
@@ -24,7 +24,11 @@ const name = (k) => esc(k.name || A.PILOTS.find((p) => p[0] === k.pilot)[1]);
 
 function show(id, html, wire = {}) {
   screen = id; document.body.dataset.screen = id; ui.className = id; ui.innerHTML = html; ui.scrollTop = 0; ui.hidden = !html;
-  for (const f of $$('[data-head]', ui)) { const q = f.getContext('2d'), w = f.width; if (world) q.drawImage(world.face(f.dataset.head), 0, 0, w, w); else A.head(q, f.dataset.head, w / 2, w * .6, w / 150); }
+  // 3D portraits take a moment the first time, so they come in one per frame
+  const jobs = [], hulls = [];
+  for (const f of $$('[data-head]', ui)) { const q = f.getContext('2d'), w = f.width, id = f.dataset.head; if (world) jobs.push([id, () => q.drawImage(world.face(id), 0, 0, w, w)]); else A.head(q, id, w / 2, w * .6, w / 150); }
+  for (const f of $$('[data-hull]', ui)) { const q = f.getContext('2d'), w = f.width, h = f.height, n = +f.dataset.hull; if (world) hulls.push([world.hullKey(kid, n), () => q.drawImage(world.hull(kid, n), 0, 40, 256, 170, 0, 0, w, h)]); else A.ship(q, w * .5, h * .62, w / 290, { pilot: kid.pilot, gear: { ...kid.gear, ship: n, wings: 0, blaster: 0 } }, 1); }
+  const now = drawn = {}, later = [...hulls, ...jobs].filter(([id, f]) => (world.faces?.[id] ? f() : true)), next = () => { if (now !== drawn || !later.length) return; later.shift()[1](); requestAnimationFrame(next); }; if (later.length) next();
   ui.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; snd.wake(); snd.play('tap'); for (const [k, f] of Object.entries(wire)) { const d = b.dataset[k]; if (d !== undefined) { f(d, b); return; } } };
   if (pad.on) $('button:not(:disabled)', ui)?.focus();
 }
@@ -42,7 +46,8 @@ function who() {
 }
 const enter = (k) => { kid = k; S.last = k.id; save(); map(); };
 function make(o = { pilot: null, name: '' }) {
-  show('make', `<section class="sheet"><h2>Pick your pilot</h2><div class="pilots">${A.PILOTS.map(([id, n]) => `<button data-pilot="${id}" aria-pressed="${o.pilot === id}">${face(id, 80)}<b>${n}</b></button>`).join('')}</div>
+  show('make', `<section class="sheet"><h2>Pick your pilot</h2><div class="pilots">${A.PILOTS.filter((p) => !p[2]).map(([id, n]) => `<button data-pilot="${id}" aria-pressed="${o.pilot === id}">${face(id, 80)}<b>${n}</b></button>`).join('')}</div>
+    <p class="hint">There are more pilots to earn in the ship shop.</p>
     <label>Your name <input maxlength="12" autocomplete="off" spellcheck="false" value="${esc(o.name)}" placeholder="You can leave this blank"></label><div class="row"><button class="go" data-ok ${o.pilot ? '' : 'disabled'}>Next</button><button data-back>Back</button></div></section>`,
   { pilot: (id, b) => { o.pilot = id; $$('[data-pilot]', ui).forEach((x) => x.setAttribute('aria-pressed', x === b)); $('[data-ok]', ui).disabled = false; }, ok: () => { o.name = $('input', ui).value.trim(); setPin(o); }, back: who });
 }
@@ -74,9 +79,11 @@ function study(l) {
   show('study', `<section class="sheet"><h2>${l.op === '×' ? `The ${l.name}` : `Dividing by ${l.name.slice(2)}`}</h2><p>Look it over as long as you like. Then get all 12 right to pass.</p><ul>${l.pool.map((p) => `<li><span>${p.before}</span> <b>${p.ans}</b></li>`).join('')}</ul><div class="row"><button class="go" data-fly>I’m ready</button><button data-map>Back</button></div></section>`, { fly: () => fly(l), map: () => map() }); $('.go', ui).focus({ preventScroll: true });
 }
 function hangar() {
-  const has = (g, i) => !A.GEAR[g].cost[i] || kid.own[g + i];
-  show('hangar', `<section class="stage"><canvas id="ship"></canvas></section><section class="sheet"><header><h2>Ship shop</h2>${bolts()}</header>${Object.entries(A.GEAR).map(([g, d]) => `<h3>${d.name}</h3><div class="shelf ${g}">${d.items.map((n, i) => { const on = kid.gear[g] === i, own = has(g, i), poor = !own && kid.bolts < d.cost[i]; return `<button data-buy="${g},${i}" aria-pressed="${on}" ${poor ? 'disabled' : ''}>${g === 'paint' ? `<i style="background:${A.PAINT[i][0]}"></i>` : ''}<b>${n}</b><small>${on ? 'On your ship' : own ? 'Yours' : `${BOLT}${d.cost[i]}`}</small></button>`; }).join('')}</div>`).join('')}<div class="row"><button class="go" data-map>Back to the map</button></div></section>`,
-  { buy: (v) => { const [g, i] = v.split(','), n = +i, y = ui.scrollTop, q = $('.sheet', ui).scrollTop; if (!has(g, n)) { kid.bolts -= A.GEAR[g].cost[n]; kid.own[g + n] = 1; snd.play('buy'); } kid.gear[g] = n; save(); hangar(); ui.scrollTop = y; $('.sheet', ui).scrollTop = q; $(`[data-buy="${v}"]`, ui).focus(); }, map: () => map() });
+  const has = (g, i) => !A.GEAR[g].cost[i] || kid.own[g + i], got = (p) => !p[2] || kid.own[`pilot-${p[0]}`], tag = (on, own, cost, now) => `<small>${on ? now : own ? 'Yours' : `${BOLT}${cost}`}</small>`;
+  const pilots = `<h3>Pilots</h3><div class="shelf pilot">${A.PILOTS.map((p) => { const on = kid.pilot === p[0], own = got(p); return `<button data-crew="${p[0]}" aria-pressed="${on}" ${!own && kid.bolts < p[2] ? 'disabled' : ''}>${face(p[0], 64)}<b>${p[1]}</b>${tag(on, own, p[2], 'Flying')}</button>`; }).join('')}</div>`;
+  const again = (q) => { const y = ui.scrollTop, z = $('.sheet', ui).scrollTop; save(); hangar(); ui.scrollTop = y; $('.sheet', ui).scrollTop = z; $(q, ui).focus({ preventScroll: true }); };
+  show('hangar', `<section class="stage"><canvas id="ship"></canvas></section><section class="sheet"><header><h2>Ship shop</h2>${bolts()}</header>${Object.entries(A.GEAR).map(([g, d]) => `${g === 'blaster' ? pilots : ''}<h3>${d.name}</h3><div class="shelf ${g}">${d.items.map((n, i) => { const on = kid.gear[g] === i, own = has(g, i), poor = !own && kid.bolts < d.cost[i]; return `<button data-buy="${g},${i}" aria-pressed="${on}" ${poor ? 'disabled' : ''}>${g === 'paint' ? `<i style="background:${A.PAINT[i][0]}"></i>` : g === 'ship' ? `<canvas class="hull" data-hull="${i}" width="256" height="170"></canvas>` : ''}<b>${n}</b>${tag(on, own, d.cost[i], g === 'ship' ? 'Flying' : 'On your ship')}</button>`; }).join('')}</div>`).join('')}<div class="row"><button class="go" data-map>Back to the map</button></div></section>`,
+  { buy: (v) => { const [g, i] = v.split(','), n = +i; if (!has(g, n)) { kid.bolts -= A.GEAR[g].cost[n]; kid.own[g + n] = 1; snd.play('buy'); } kid.gear[g] = n; again(`[data-buy="${v}"]`); }, crew: (id) => { const p = A.PILOTS.find((x) => x[0] === id); if (!got(p)) { kid.bolts -= p[2]; kid.own[`pilot-${id}`] = 1; snd.play('buy'); } kid.pilot = id; again(`[data-crew="${id}"]`); }, map: () => map() });
 }
 
 /* ---------- playing ---------- */
@@ -134,14 +141,14 @@ function frame(dt) {
   if (lesson && $('#lesson')) lesson.step(dt);
   const sh = $('#ship'); if (sh && !world && screen === 'hangar') { const d = Math.min(2, devicePixelRatio || 1), w = sh.clientWidth, h = sh.clientHeight; if (sh.width !== Math.round(w * d) || sh.height !== Math.round(h * d)) { sh.width = Math.round(w * d); sh.height = Math.round(h * d); } const q = sh.getContext('2d'); q.setTransform(d, 0, 0, d, 0, 0); q.clearRect(0, 0, w, h); A.ship(q, w * .5, h * .58 + Math.sin(t * 1.6) * 6, Math.min(w / 270, h / 200), kid, t, { rot: Math.sin(t * 1.1) * .04 }); }
 }
-const STOCK = { pilot: 'fox', gear: { wings: 0, blaster: 0, trail: 0, paint: 0 } };
+const STOCK = { pilot: 'fox', gear: { ship: 0, wings: 0, blaster: 0, trail: 0, paint: 0 } };
 function menuSky(dt, W, H) {
   c.clearRect(0, 0, W, H); world.frame(dt, { scroll: t * 60, clear: 1, lv: look, calm: true });
   if (screen === 'who') { const k = S.kids.find((x) => x.id === S.last) || STOCK, s = Math.min(1.25, H / 760, W / 620); world.fly(W * .5 + Math.sin(t * .4) * W * .26, H * .13 + Math.sin(t * 1.3) * 10, s * .85, k, dt, { rot: Math.sin(t * 1.3 + 1.4) * .05 }); }
-  const sh = $('#ship'); if (sh && screen === 'hangar') { const b = sh.getBoundingClientRect(); world.fly(b.left + b.width / 2, b.top + b.height * .5 + Math.sin(t * 1.6) * 5, Math.min(b.width / 250, b.height / 170), kid, dt, { yaw: -.3 + Math.sin(t * .45) * .55, roll: Math.sin(t * .6) * .16 }); }
+  const sh = $('#ship'); if (sh && screen === 'hangar') { const b = sh.getBoundingClientRect(); const long = kid.gear.ship > 3; world.fly(b.left + b.width * (long ? .56 : .5), b.top + b.height * .5 + Math.sin(t * 1.6) * 5, Math.min(b.width / (long ? 310 : 260), b.height / 170), kid, dt, { yaw: -.3 + Math.sin(t * .45) * .55, roll: Math.sin(t * .6) * .16 }); }
   world.render();
 }
 let was = performance.now(); function loop(now) { const dt = Math.min(.05, (now - was) / 1000); world?.pace((now - last) / 1000); last = now; was = now; frame(dt); requestAnimationFrame(loop); }
 let last = was;
-(async () => { if (!flat) try { world = await (await import('./world.js?v=c33b4a1')).World.make($('#gl')); } catch (e) { console.warn('Drawing flat:', e); world = null; } if (!world) $('#gl').remove(); ready = true; document.body.classList.remove('loading'); who(); requestAnimationFrame(loop); })();
+(async () => { if (!flat) try { world = await (await import('./world.js?v=416cbde')).World.make($('#gl')); } catch (e) { console.warn('Drawing flat:', e); world = null; } if (!world) $('#gl').remove(); ready = true; document.body.classList.remove('loading'); who(); requestAnimationFrame(loop); })();
 if (dev) window.dev = { S, game, frame, fly: (id) => fly(level(id)), kid: () => kid, LEVELS, Lesson, help, study: (id) => study(level(id)), pause, map, hangar, run: (s) => { for (let i = 0; i < s * 60; i++) frame(1 / 60); }, get world() { return world; }, get screen() { return screen; }, get lesson() { return lesson; } };
