@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Open Wide</title>
+<meta name="description" content="Be the dentist. Scrape the tartar, brush, floss and polish, take X-rays, fill cavities and pull teeth. No timer, no score."><meta name="theme-color" content="#d5eeec"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=690c98c">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script async src="/visits.js"></script></head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" hidden><button id="back" class="rnd" aria-label="Leave this visit">‹</button><div id="card"><small></small><b></b><p role="status"></p><i><u></u></i></div><div class="col"><button id="list" class="rnd" aria-label="Checklist"><svg viewBox="0 0 24 24"><path d="M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11 6h9M11 12h9M11 18h9"/></svg></button><button class="rnd snd" aria-label="Sound"></button></div></div>
+<div id="say" hidden></div>
+<div id="pad" hidden><button data-v="up" aria-label="Top teeth">▲</button><button data-v="left" aria-label="From the left">◀</button><button data-v="front" aria-label="From the front">●</button><button data-v="right" aria-label="From the right">▶</button><button data-v="down" aria-label="Bottom teeth">▼</button></div>
+<button id="left" hidden>What's left?</button>
+<div id="tray" hidden><nav></nav><div></div></div>
+<div id="white"></div>
+<div id="modal" hidden></div>
+<main id="menu"></main>
+<script type="module" src="src/main.js?v=690c98c"></script>
+</body></html>

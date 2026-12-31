@@ -6,7 +6,7 @@
 (() => {
   const GAMES = {
     'big-drop': { menu: '#menu, #end, #held' }, 'canyon-strike': { menu: '#panel', at: 'tr' }, 'car-world': { menu: '#start', always: 1, css: 'top:148px;' }, 'fairy-finders': { menu: '#menu > *', at: 'tr' },
-    jitterbug: { menu: '#panel', at: 'tr' }, 'pop-and-glow': { menu: '#menu' }, 'pour-and-polish': { menu: '#home' }, 'reef-runner': { menu: '#panel, #titlecard', at: 'tr' },
+    jitterbug: { menu: '#panel', at: 'tr' }, 'open-wide': { menu: '#menu' }, 'pop-and-glow': { menu: '#menu' }, 'pour-and-polish': { menu: '#home' }, 'reef-runner': { menu: '#panel, #titlecard', at: 'tr' },
     'shrink-explorer': { menu: '#panel, #titlecard', at: 'tr' }, 'snow-game': { menu: '#menu', at: 'br' }, 'sprinkle-racing': { menu: 'body.menu' }, squeaky: { menu: '#menu.home' },
     'sum-storm': { menu: '#ui:not(.help)' }, 'vault-runner': { menu: '#ov' },
   };
