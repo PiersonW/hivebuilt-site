@@ -1,6 +1,6 @@
 // The ship and its pilots in 3D: painted metal, glass, engines, and every part from the ship shop.
 // Built at the size the flat ship was drawn: about 190 long, nose at +x, up is +y.
-import * as T from 'three'; import { PAINT } from './art.js?v=c0577d3';
+import * as T from 'three'; import { PAINT } from './art.js?v=c33b4a1';
 const std = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .45, metalness: .2, ...o }), phys = (c, o = {}) => new T.MeshPhysicalMaterial({ color: c, roughness: .34, metalness: .25, clearcoat: 1, clearcoatRoughness: .09, ...o });
 const STEEL = std('#8d97a3', { metalness: 1, roughness: .32 }), DARK = std('#20262e', { metalness: .7, roughness: .5 }), CHROME = std('#e6ecf2', { metalness: 1, roughness: .12 }), COPPER = std('#d07a3c', { metalness: 1, roughness: .28 }), GOLD = std('#e9b64a', { metalness: 1, roughness: .25 }), BLACK = std('#07090c', { roughness: .9, metalness: 0 });
 const add = (g, geo, mat, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => { const m = new T.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); m.scale.set(...(Array.isArray(s) ? s : [s, s, s])); m.castShadow = m.receiveShadow = true; g.add(m); return m; };

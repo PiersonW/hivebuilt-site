@@ -95,8 +95,18 @@ const SUB = [
   L('s2', 'From up to 10', minus, pairs(range(6, 9), range(1, 8), (a, b) => b < a), { lanes: 3 }),
   L('s3', 'From ten', minus, D.map((b) => [10, b]), { lanes: 3 }),
   L('s4', 'Halves', minus, range(2, 10).map((b) => [b * 2, b])),
+  L('t1', 'Back to ten', minus, range(1, 9).flatMap((n) => [[10 + n, n], [10 + n, 10]])),
+  L('t2', 'Almost halves', minus, range(2, 9).flatMap((n) => [[n * 2 + 1, n], [n * 2 + 1, n + 1]])),
+  L('t3', 'Stay in the teens', minus, pairs(range(12, 19), range(1, 8), (a, b) => b < ones(a))),
   L('s5', 'From the teens', minus, pairs(range(11, 18), range(2, 9), (a, b) => a - b < 10), { need: 12 }),
-  L('s6', 'Two digits', minus, pairs(range(21, 98), range(4, 69), (a, b) => a - b > 3 && ones(b)), { need: 12, boss: true }),
+  L('t4', 'Whole tens', minus, pairs(range(20, 100, 10), range(10, 90, 10), (a, b) => b < a)),
+  L('t5', 'Down to a whole ten', minus, pairs(range(21, 99), D, (a, b) => ones(a) === b)),
+  L('t6', 'Take a little', minus, pairs(range(22, 99), range(1, 8), (a, b) => b < ones(a))),
+  L('t7', 'Start at a whole ten', minus, pairs(range(20, 90, 10), D)),
+  L('t8', 'Back past a ten', minus, pairs(range(21, 88), range(3, 9), (a, b) => ones(a) && ones(a) < b), { need: 12 }),
+  L('t9', 'Take whole tens', minus, pairs(range(21, 99), range(10, 80, 10), (a, b) => ones(a) && a > b)),
+  L('t10', 'Two digits', minus, pairs(range(22, 99), range(11, 78), (a, b) => ones(b) && ones(a) > ones(b) && a - b > 10), { need: 12 }),
+  L('s6', 'Two digits, break a ten', minus, pairs(range(31, 98), range(12, 79), (a, b) => ones(b) && ones(a) < ones(b) && a - b > 3), { need: 12, boss: true }),
 ];
 const MUL = T12.map((n) => L(`m${n}`, `${n}s`, times, T12.map((b) => [n, b]), all));
 MUL.push(L('m13', 'All the tables', times, pairs(T12, T12), { need: 24, boss: true }));

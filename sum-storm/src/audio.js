@@ -1,5 +1,5 @@
 // All sound is made here: pops, notes that climb with the combo, and a small tune that adds players as the combo grows.
-import { S } from './save.js?v=c0577d3'; import { words } from './math.js?v=c0577d3';
+import { S } from './save.js?v=c33b4a1'; import { words } from './math.js?v=c33b4a1';
 let ac, out, mus, timer, beat = 0, nextAt = 0, level = 0, noise;
 export function wake() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }

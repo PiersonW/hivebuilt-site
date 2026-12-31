@@ -1,5 +1,5 @@
 // Help: short block lessons that solve the problem on the screen, and say why it works.
-import { FONT, INK, lerp, label } from './art.js?v=c0577d3'; import { play } from './audio.js?v=c0577d3';
+import { FONT, INK, lerp, label } from './art.js?v=c33b4a1'; import { play } from './audio.js?v=c33b4a1';
 const RED = '#f2653f', BLUE = '#2f9fd0', GOLD = '#ffc93c', LW = 640, LH = 280;
 const GREEN = '#3fa35f', PALE = '#dfe8ee', f = (n, d) => `${n}/${d}`, gcd = (a, b) => (b ? gcd(b, a % b) : a), up = (t) => t[0].toUpperCase() + t.slice(1);
 const PARTS = { 2: 'half', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 15: 'fifteenth', 16: 'sixteenth', 18: 'eighteenth', 20: 'twentieth' };
@@ -31,6 +31,12 @@ export class Lesson {
       [`Every red block has a partner, so count by twos: ${Array.from({ length: a }, (_, i) => (i + 1) * 2).join(', ')}.`, () => this.count(r2, (i) => (i + 1) * 2, .4, .2)],
       [`${a} + ${b} = ${total}. Why it works: both rows match, so every step adds a pair. Once you know a double, you never have to count it again.`],
     ]; }
+    if (total > 10 && Math.max(a, b) >= 10) { const hi = Math.max(a, b), lo = Math.min(a, b), one = hi - 10, f1 = this.frame(80, 110), f2 = this.frame(366, 110); let blue; return [
+      [one ? `${hi} is a full ten and ${one} more.` : 'Here is a full ten.', () => { this.make(10, RED, f1, { gap: .05 }); this.make(one, RED, f2); }],
+      [`Here ${lo === 1 ? 'comes' : 'come'} ${lo} more. The ten is already full, so ${lo === 1 ? 'it goes' : 'they go'} next to it.`, () => { blue = this.make(lo, BLUE, (i) => f2(one + i)); }],
+      [`Count on from ${hi}: ${Array.from({ length: lo }, (_, i) => hi + 1 + i).join(', ')}.`, () => this.count(blue, (i) => hi + 1 + i, .3, .2)],
+      [`${a} + ${b} = ${total}. Why it works: ${one ? `the ten never changes, so you only add ${one} + ${lo} = ${one + lo}. Ten and ${one + lo} more is ${total}.` : `ten and ${lo} more is always ${total}. That’s what the 1 in ${total} means: one ten.`}`],
+    ]; }
     if (total > 10) { const hi = Math.max(a, b), lo = Math.min(a, b), need = 10 - hi, rest = lo - need, f1 = this.frame(80, 110), f2 = this.frame(366, 110); let blue; return [
       [`Start with the bigger number, ${hi}. It needs ${need} more to make ten.`, () => this.make(hi, RED, f1)],
       [`Here are the other ${lo}.`, () => { blue = this.make(lo, BLUE, f2); }],
@@ -54,7 +60,7 @@ export class Lesson {
     return [
       [say(a, A, a1), () => { this.sticks(A, RED); ra = this.make(a1, RED, this.ones(400), { size: 22 }); }],
       [say(b, B, b1), () => { sb = this.sticks(B, BLUE, A, 18); rb = this.make(b1, BLUE, this.ones(490), { size: 22 }); }],
-      [`Put the ones together first: ${a1} + ${b1} = ${one}.`, () => { this.move([...ra, ...rb], this.ones(420), .05); this.count([...ra, ...rb], undefined, .15, .6); }],
+      [one ? `Put the ones together first: ${a1} + ${b1} = ${one}.` : 'There are no ones to add, so just look at the tens.', () => { this.move([...ra, ...rb], this.ones(420), .05); this.count([...ra, ...rb], undefined, .15, .6); }],
       ...(carry ? [[`${one} is enough to build a new ten. ${left ? `${s(left, 'one')} left.` : 'No ones left.'}`, () => { const all = [...ra, ...rb]; sb.forEach((q, i) => this.move(q, this.stick(A + i), 0)); this.move(all.slice(0, 10), this.stick(A + B, 10), .06, { col: GOLD, label: '' }); this.move(all.slice(10), this.ones(420), .05, { label: '' }); this.count(all.slice(10), undefined, .15, .6); }]] : []),
       [`Now count the tens: ${T}. ${s(T, 'ten')} and ${s(left, 'one')} is ${total}.`],
       [`${a} + ${b} = ${total}. Why it works: tens go with tens and ones go with ones.${carry ? ' Ten ones and one ten are the same amount, so you can swap them.' : ''}`],
@@ -63,11 +69,11 @@ export class Lesson {
 
   sub() {
     const { a, b, total } = this.p, A = Math.floor(a / 10);
-    if (a > 20) { const a1 = a % 10, B = Math.floor(b / 10), b1 = b % 10, brk = a1 < b1, have = a1 + (brk ? 10 : 0); let st, o; return [
+    if (a > 20 || (a === 20 && b !== 10)) { const a1 = a % 10, B = Math.floor(b / 10), b1 = b % 10, brk = a1 < b1, have = a1 + (brk ? 10 : 0); let st, o; return [
       [`${a} is ${s(A, 'ten')} and ${s(a1, 'one')}. We take away ${b}.`, () => { st = this.sticks(A, RED); o = this.make(a1, RED, this.ones(420), { size: 22 }); }],
-      ...(brk ? [[`We need to take ${s(b1, 'one')}, but there ${a1 === 1 ? 'is' : 'are'} only ${a1}. So break a ten into ten ones. Now there are ${have}.`, () => { const q = st.pop(); o = [...o, ...q]; this.move(q, (i) => this.ones(420)(a1 + i), .08, { col: GOLD }); this.count(o, undefined, .12, 1); }]] : []),
-      [`Take away ${s(b1, 'one')}. ${s(have - b1, 'one')} left.`, () => { const gone = o.splice(have - b1); this.away(gone); }],
-      [B ? `Take away ${s(B, 'ten')}. ${s(Math.floor(total / 10), 'ten')} left. That makes ${total}.` : `No tens to take away, so ${s(Math.floor(total / 10), 'ten')} and ${s(total % 10, 'one')} are left: ${total}.`, () => { for (let i = 0; i < B; i++) this.away(st.pop(), .02); }],
+      ...(brk ? [[`We need to take ${s(b1, 'one')}, but there ${a1 ? `${a1 === 1 ? 'is' : 'are'} only ${a1}` : 'are none'}. So break a ten into ten ones. Now there are ${have}.`, () => { const q = st.pop(); o = [...o, ...q]; this.move(q, (i) => this.ones(420)(a1 + i), .08, { col: GOLD }); this.count(o, undefined, .12, 1); }]] : []),
+      [b1 ? `Take away ${s(b1, 'one')}. ${have - b1 ? `${s(have - b1, 'one')} left` : 'No ones left'}.` : `There are no ones to take away${a1 ? `, so the ${s(a1, 'one')} ${a1 === 1 ? 'stays' : 'stay'}` : ''}.`, () => { const gone = o.splice(have - b1); this.away(gone); }],
+      [B ? `Take away ${s(B, 'ten')}. ${total >= 10 ? `${s(Math.floor(total / 10), 'ten')} left. That makes` : 'No tens left, so the answer is'} ${total}.` : `No tens to take away, so ${s(Math.floor(total / 10), 'ten')} and ${s(total % 10, 'one')} are left: ${total}.`, () => { for (let i = 0; i < B; i++) this.away(st.pop(), .02); }],
       [`${a} − ${b} = ${total}. ${brk ? 'Why it works: breaking a ten doesn’t change how much you have. Ten ones and one ten are the same amount.' : 'Why it works: ones come from ones and tens come from tens, so you can do each part by itself.'}`],
     ]; }
     if (a === b * 2) { const x = (LW - b * 48) / 2 + 24; let low; return [
@@ -75,6 +81,12 @@ export class Lesson {
       [`Take one whole row away. That’s ${b}.`, () => this.away(low)],
       [`The other row is left, and it’s the same size: ${total}.`, () => this.count(this.b.slice(0, b), undefined, .25, .2)],
       [`${a} − ${b} = ${total}. Why it works: ${b} + ${b} = ${a}, so taking one ${b} away always leaves the other ${b}.`],
+    ]; }
+    if (a > 10 && (b === 10 || b <= a - 10)) { const one = a - 10, whole = b === 10, f1 = this.frame(80, 110), f2 = this.frame(366, 110), left = one - b; let ten, o; return [
+      [`${a} is a full ten and ${one} more.`, () => { ten = this.make(10, RED, f1, { gap: .05 }); o = this.make(one, BLUE, f2); }],
+      whole ? ['We take away 10. That’s the whole ten.', () => this.away(ten, .06)] : [`We take away ${b}. There ${one === 1 ? 'is' : 'are'} ${one} extra, so take ${b === one ? (b === 1 ? 'it' : 'all of them') : `${b} from there`}.`, () => this.away(o.slice(left), .25)],
+      [whole ? `The ${one} extra ${one === 1 ? 'is' : 'are'} left: ${total}.` : left ? `The ten is still full, and ${left} more ${left === 1 ? 'is' : 'are'} left. That’s ${total}.` : 'The full ten is left: 10.', () => { if (left && !whole) this.count(o.slice(0, left), (i) => 11 + i, .3, .1); else if (whole) this.count(o, undefined, .3, .1); }],
+      [`${a} − ${b} = ${total}. Why it works: ${whole ? `${a} is made of 10 and ${one}. Take the 10 away, and ${one} is what’s left.` : `you only take from the ${one} extra, so the ten never changes.${left ? ` ${one} − ${b} = ${left}, so ${a} − ${b} = ${total}.` : ''}`}`],
     ]; }
     if (a > 10) { const one = a - 10, more = b - one, f1 = this.frame(80, 110), f2 = this.frame(366, 110); let ten, o; return [
       [`${a} is a full ten and ${one} more.`, () => { ten = this.make(10, RED, f1, { gap: .05 }); o = this.make(one, BLUE, f2); }],

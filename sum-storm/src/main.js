@@ -1,5 +1,5 @@
 // Screens, buttons, and the loop that ties everything together.
-import { S, save, addKid, dropKid, today, progress } from './save.js?v=c0577d3'; import { LEVELS, WORLDS, level, parts, spoken, isOpen as openTo, worldDone } from './math.js?v=c0577d3'; import * as A from './art.js?v=c0577d3'; import { Game } from './game.js?v=c0577d3'; import { Lesson } from './help.js?v=c0577d3'; import * as snd from './audio.js?v=c0577d3';
+import { S, save, addKid, dropKid, today, progress } from './save.js?v=c33b4a1'; import { LEVELS, WORLDS, level, parts, spoken, isOpen as openTo, worldDone } from './math.js?v=c33b4a1'; import * as A from './art.js?v=c33b4a1'; import { Game } from './game.js?v=c33b4a1'; import { Lesson } from './help.js?v=c33b4a1'; import * as snd from './audio.js?v=c33b4a1';
 // The real-looking view needs the graphics card. Without one (or with ?flat) the game draws itself flat, the old way.
 let world = null, ready = false; const flat = new URLSearchParams(location.search).has('flat');
 const $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)], dev = new URLSearchParams(location.search).has('dev');
@@ -143,5 +143,5 @@ function menuSky(dt, W, H) {
 }
 let was = performance.now(); function loop(now) { const dt = Math.min(.05, (now - was) / 1000); world?.pace((now - last) / 1000); last = now; was = now; frame(dt); requestAnimationFrame(loop); }
 let last = was;
-(async () => { if (!flat) try { world = await (await import('./world.js?v=c0577d3')).World.make($('#gl')); } catch (e) { console.warn('Drawing flat:', e); world = null; } if (!world) $('#gl').remove(); ready = true; document.body.classList.remove('loading'); who(); requestAnimationFrame(loop); })();
+(async () => { if (!flat) try { world = await (await import('./world.js?v=c33b4a1')).World.make($('#gl')); } catch (e) { console.warn('Drawing flat:', e); world = null; } if (!world) $('#gl').remove(); ready = true; document.body.classList.remove('loading'); who(); requestAnimationFrame(loop); })();
 if (dev) window.dev = { S, game, frame, fly: (id) => fly(level(id)), kid: () => kid, LEVELS, Lesson, help, study: (id) => study(level(id)), pause, map, hangar, run: (s) => { for (let i = 0; i < s * 60; i++) frame(1 / 60); }, get world() { return world; }, get screen() { return screen; }, get lesson() { return lesson; } };
