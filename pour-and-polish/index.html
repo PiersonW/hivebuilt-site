@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Pour & Polish</title>
+<meta name="description" content="Cast real shapes in metal: melt it in the kiln, pack a sand mold, pour, break it out, polish it and put it on your shelf."><meta name="theme-color" content="#0d0b0a"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=214bb69">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script async src="/visits.js"></script></head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load">Lighting the shop</div>
+<header><button id="quit" hidden>Leave</button><button id="chip" hidden aria-label="Check the kiln"><b></b><span></span></button><button id="snd">Sound on</button></header>
+<main id="home" hidden><h1>Pour &amp; Polish</h1><p>Melt metal, pack a sand mold, and cast something to keep.</p><div><button id="go">Start casting</button><button id="count">Your shelf</button></div></main>
+<footer><div id="hint" role="status"></div><div id="bar" hidden><i></i></div><div id="tray" hidden></div><button id="btn" hidden></button></footer>
+<section id="peek" hidden><b></b><span></span><button>Back to the mold</button></section>
+<script type="module" src="src/main.js?v=214bb69"></script>
+</body></html>
