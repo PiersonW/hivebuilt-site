@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Big Drop</title>
+<meta name="description" content="You are a raindrop falling 20,000 feet. Touch other drops to grow, then make the biggest splash you can."><meta name="theme-color" content="#1f2c42"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="style.css?v=dd5ae36"><script async src="/visits.js"></script></head>
+<body>
+<canvas id="gl"></canvas><canvas id="over"></canvas>
+<div id="hud" hidden>
+  <div id="fall"><b id="ft"></b><span id="mt"></span></div>
+  <div id="size"><b id="us"></b><span id="metric"></span></div>
+  <div id="gauge" aria-hidden="true"><i></i></div>
+</div>
+<div id="btns"><button id="pause" aria-label="Pause" hidden>❚❚</button><button id="snd" aria-label="Sound"></button></div>
+<div id="say" role="status"></div>
+<main id="menu"></main>
+<section id="end" hidden></section>
+<section id="held" hidden><h2>Paused</h2><button class="go" id="resume">Keep falling</button><button class="alt" id="quit">Back to the start</button></section>
+<script type="module" src="src/main.js?v=dd5ae36"></script>
+</body></html>
