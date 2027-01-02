@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Between Ticks</title>
+<meta name="description" content="Stop time with your watch, rearrange a frozen town plaza, then start the clock and watch what happens."><meta name="theme-color" content="#ff5a3c"><link rel="icon" href="assets/icon.svg"><script async src="/visits.js"></script>
+<meta name="claude:search" content="A 3D prank sandbox game about stopping time. You stroll a sunny town plaza, stop the clock so people, pigeons and fountain drops hang still, then rearrange everything and start time again to watch the chaos. Third-person, colourful low-poly look, with 19 gags to discover. Also: time freeze game, hypertime, slow motion mischief, super speed.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<canvas id="c" aria-label="Game view of the plaza"></canvas>
+<div id="cold"></div><div id="flash"></div>
+<div id="tag" hidden></div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="score"><b id="pts">0</b><span id="found">0 of 19 gags</span></div>
+    <nav>
+      <button id="bList">Gags</button><button id="bReset">Reset plaza</button><button id="bMute" aria-pressed="false">Sound on</button>
+    </nav>
+  </div>
+  <ol id="feed" aria-live="polite"></ol>
+  <p id="hint"></p>
+  <div id="stick" hidden><i></i></div>
+  <div id="ctl">
+    <div id="acts"></div>
+    <button id="watch" aria-label="Stop or start time">
+      <svg viewBox="-60 -60 120 120"><circle r="57" fill="#0c3346"/><circle r="49" fill="#fff6e3"/><g id="ticks"></g>
+      <path id="hm" d="M0 6V-24" stroke="#0c3346" stroke-width="6" stroke-linecap="round"/><path id="hs" d="M0 10V-40" stroke="#ff5a3c" stroke-width="3.5" stroke-linecap="round"/><circle r="5" fill="#ff5a3c"/></svg>
+      <span id="wl">Stop time</span>
+    </button>
+  </div>
+</div>
+
+<section id="title">
+  <h1>Between ticks</h1>
+  <p>Your watch stops the world, but not you. Rearrange the lunch crowd while they’re frozen, then start time and watch what happens.</p>
+  <button id="go" disabled>Loading…</button>
+  <p id="keys"></p>
+</section>
+
+<section id="list" hidden role="dialog" aria-label="Gags">
+  <div><header><h2>Gags</h2><button id="bClose">Close</button></header><ul id="gl"></ul></div>
+</section>
+
+<script src="vendor/three.min.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body></html>
