@@ -1,8 +1,8 @@
 // The land: a finely shaped ribbon of banks and walls along the river, coarser country around it, mountains on the horizon,
 // and the rock in and over the water: caves, natural bridges, boulders, pillars and long islands.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, fbm, rng, TAU } from './util.js?v=af11144';
-import { DS } from './track.js?v=af11144'; import { solids } from './course.js?v=af11144'; import { patch, G } from './shade.js?v=af11144';
+import { clamp, lerp, ss, noise, noise3, fbm, rng, TAU } from './util.js?v=drop1';
+import { DS } from './track.js?v=drop1'; import { solids } from './course.js?v=drop1'; import { patch, G } from './shade.js?v=drop1';
 const CELL = 16, FN = 1536, O = {};
 
 export function groundMaterial(tex, L, kind, sea = 0) {

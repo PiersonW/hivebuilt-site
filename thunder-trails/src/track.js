@@ -1,7 +1,7 @@
 // The trail: an open ribbon down a mountain, from the start gate at the top to the finish at the bottom. Everything (riders,
 // banks, rocks) lives in "trail space": s = distance down the trail, d = distance to the right of its middle. The race runs
 // from s = s0 to s = s1. The world is drawn at three units to a real metre.
-import { clamp, lerp, ss } from './util.js?v=ae666b9';
+import { clamp, lerp, ss } from './util.js?v=drop1';
 export const DS = 2;                                 // distance between samples
 export const HOVER = 0;                              // (wheels sit right on the ground)
 export const TOPPAD = 150, RUNOUT = 330;             // room above the start line and below the finish line

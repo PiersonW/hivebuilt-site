@@ -1,5 +1,5 @@
 // How the bikes move. The player's bike is really steered; computer racers follow safe lines with their own nerve and speed.
-import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=ae666b9'; import { HOVER } from './track.js?v=ae666b9';
+import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=drop1'; import { HOVER } from './track.js?v=drop1';
 export const MPH = 2.237 / 3;                          // three game units to a metre
 export const GRAV = 33;
 export const UP = [['Gears', 'Top speed'], ['Wheels', 'Acceleration'], ['Tires', 'Grip in the bends'], ['Energy', 'Longer sprints, faster recovery'], ['Suspension', 'Smoother over rocks and landings'], ['Brakes', 'Stops sooner, turns tighter while braking']], COST = [250, 500, 900, 1500, 2400];
@@ -9,7 +9,7 @@ export const stats = (l, e = 1) => { const k = TRAIT[e] || TRAIT[1]; return { to
 // the three divisions (friend races and practice pick one of these)
 export const CLASSES = [{ id: 'amateur', name: 'Amateur', note: 'Slower racers. A good place to learn the trail.', top: [46, 53], turn: .84, prize: 1, boost: .25, err: 1, mass: 1 }, { id: 'pro', name: 'Pro', note: 'Quick racers. Bring a few upgrades.', top: [57, 65], turn: 1.0, prize: 2.2, boost: .5, err: .5, mass: 1.2 }, { id: 'master', name: 'Master', note: 'The fastest riders there are.', top: [67, 76], turn: 1.17, prize: 4.5, boost: .8, err: .2, mass: 1.45 }];
 export const PRIZE = [500, 340, 240], CAP = [2, 4, 5];       // credits for the top 3, and how far upgrades go in each division
-// the ladder: four races in each division. Only a win moves you on
+// the ladder: four races in each division. Only a win moves you on, and missing the top 3 drops you back one
 const ROAD = ['redrock', 'sequoia', 'volcano', 'glacier'], CUP = ['Red Rock', 'Big Tree', 'Volcano', 'Frozen Peak'], TOP = [[43, 49], [43.5, 50], [45, 52], [45, 52], [53, 59.5], [55.5, 62], [58, 65], [58.5, 66], [62.5, 70], [64, 71.5], [65, 72.5], [63.5, 71]];
 export const tour = (n) => { const div = n / 4 | 0, D = CLASSES[div], k = n / 11; return { step: n, div, name: `${D.name} ${CUP[n % 4]} Race`, short: CUP[n % 4], track: ROAD[n % 4], C: { ...D, top: TOP[n], turn: .86 + .36 * k, boost: .25 + .6 * k, err: 1 - .82 * k, mass: 1 + .45 * k } }; };
 // no two starts alike: some sleep at the lights, some leap, and each one picks its own way across before the first obstacles

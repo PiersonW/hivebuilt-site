@@ -1,6 +1,6 @@
 // What stands on each course, plus the man-made bits: start gate, crowd, tunnel lamps, turn arrows, desert plants.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at, box, cyl, ball } from './util.js?v=09dbfff'; import { patch, G } from './shade.js?v=09dbfff';
+import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at, box, cyl, ball } from './util.js?v=drop1'; import { patch, G } from './shade.js?v=drop1';
 export function features(T, L, W) {
   const s = (u) => T.sAt(u), r = rng(T.D.seed);
   if (T.D.id === 'redrock') {

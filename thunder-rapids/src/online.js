@@ -1,7 +1,7 @@
 // Racing real people. Friends share a 4 letter room code; "Race anyone" finds an open public room or opens one.
 // Messages only, nothing is stored. Every device moves its own jet and tells the others; the host also keeps the computer
 // racers in step. In public rooms people are shown by a made-up call sign, never by the name they typed.
-import { Net, newCode, MAX } from './net.js?v=af11144'; import { S, save } from './save.js?v=af11144'; import { cleanLook } from './jet.js?v=af11144'; import { clamp, wrap } from './util.js?v=af11144'; import { TRACKS } from './tracks.js?v=af11144';
+import { Net, newCode, MAX } from './net.js?v=drop1'; import { S, save } from './save.js?v=drop1'; import { cleanLook } from './jet.js?v=drop1'; import { clamp, wrap } from './util.js?v=drop1'; import { TRACKS } from './tracks.js?v=drop1';
 export const LEAD = 6, WAIT = 45, GATHER = 25; const now = () => performance.now() / 1000, num = (v, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : a), nice = (s) => String(s || '').replace(/[<>]/g, '').trim().slice(0, 16);
 const any = () => TRACKS[Math.random() * TRACKS.length | 0].id;
 export class Online {

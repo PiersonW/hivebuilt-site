@@ -1,6 +1,6 @@
 // Mountain firs and pines, bark, and roots big enough to race under.
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at } from './util.js?v=af11144'; import { patch } from './shade.js?v=af11144';
+import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at } from './util.js?v=drop1'; import { patch } from './shade.js?v=drop1';
 const BUMP = 'vec3 bumpN(vec3 n, vec3 vp, float h) { vec3 sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1); vec3 gr = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * n - gr); }\n';
 export function barkMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0, envMapIntensity: .25, side: THREE.DoubleSide }), 'bark', { vhead: 'attribute vec2 tk; varying vec2 vTk; varying float vUp;\n', v: [['#include <begin_vertex>', '#include <begin_vertex>\nvTk = tk; vUp = position.y;\n#ifdef USE_INSTANCING\nvTk.x += instanceMatrix[3].x * 0.37; vUp = (instanceMatrix * vec4(position, 1.0)).y - instanceMatrix[3].y;\n#endif']],

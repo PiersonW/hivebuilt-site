@@ -1,7 +1,7 @@
 // The river: an open ribbon through the world, from one lake up to the next. Everything (jets, banks, rocks) lives in
 // "river space": s = metres up the river, d = metres to the right of its middle. The race runs from s = s0 to s = s1.
 // The world is drawn at three units to a real metre, so "metres" here are really game units.
-import { clamp, lerp, ss } from './util.js?v=af11144';
+import { clamp, lerp, ss } from './util.js?v=drop1';
 export const DS = 2;                                 // metres between samples
 export const HOVER = .9;
 const SIZE = 1.3;                                     // stretches the maps in tracks.js to a race of about two minutes

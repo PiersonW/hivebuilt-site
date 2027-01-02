@@ -1,6 +1,6 @@
 // The race course: a closed ribbon through the world. Everything (pods, walls, obstacles) lives in "track space":
 // s = metres along the course, d = metres to the right of its middle. That makes hits exact and the racing smooth.
-import { clamp, lerp, ss, noise, fbm, rng } from './util.js?v=09dbfff';
+import { clamp, lerp, ss, noise, fbm, rng } from './util.js?v=drop1';
 export const DS = 2;                                 // metres between samples
 export const HOVER = 1.7;
 const cat = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); };

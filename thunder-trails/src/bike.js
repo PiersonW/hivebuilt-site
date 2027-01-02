@@ -1,7 +1,7 @@
 // The bikes and their riders. Four kinds of mountain bike, every part painted and swappable, and each upgrade can be seen.
 // Built in real metres, then shown three times as big like the rest of the world. Forward is -z, the ground is y = 0.
 import * as THREE from 'three';
-import { loft, tube, merge, paint, at, cyl, box, ball, clamp, damp, lerp, wrap, TAU } from './util.js?v=ae666b9'; import { patch } from './shade.js?v=ae666b9';
+import { loft, tube, merge, paint, at, cyl, box, ball, clamp, damp, lerp, wrap, TAU } from './util.js?v=drop1'; import { patch } from './shade.js?v=drop1';
 const A = 0xff0000, B = 0x00ff00, C = 0x0000ff, BIG = 3;      // paint 1, paint 2, paint 3 (trim)
 export const BIKES = [['Downhill', 'Long travel. Smooth over rocks and big landings, a bit slow to get going'], ['Enduro', 'Good at everything'], ['Race hardtail', 'Light and quick off the line, but it feels every rock'], ['Fat bike', 'Huge tires. Grips best in the bends, a touch slower on the straights']];
 export const GEAR = [['Full face', 0], ['Trail lid', 0], ['Mohawk', 400], ['Viking', 900]], EXTRA = [['None', 0], ['Mudguard', 0], ['Flag', 500], ['Cape', 1200]];

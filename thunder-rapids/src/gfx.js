@@ -1,7 +1,7 @@
 // The picture: drawn in high dynamic range, then finished like film: contact shadows, light shafts between the canyon
 // walls, glow, motion blur and a gentle grade. It lowers its own quality on slower computers. ?q=0..5 holds a level.
 import * as THREE from 'three';
-import { G, HEAD } from './shade.js?v=af11144';
+import { G, HEAD } from './shade.js?v=drop1';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // how many pixels to draw (million), edge smoothing, contact shadows, light shafts, glow, motion blur
