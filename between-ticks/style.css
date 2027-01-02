@@ -47,3 +47,5 @@ nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:600px){#found{display:none}nav button{padding:0 11px;font-size:14px}#feed{top:132px}#hint{top:72px}#hud #watch,#watch svg{width:92px}#watch svg{height:92px}#title p{font-size:16px}}
 @media(max-height:520px){#title h1{font-size:44px}#title{padding-block:14px}#title #keys{display:none}#feed{top:64px}#hint{top:62px}#watch svg{height:76px}#acts button{min-height:40px}}
 @media(prefers-reduced-motion:reduce){#feed li{animation:none}}
+
+.cr{font-size:13px;margin-top:8px}.cr a{color:inherit}

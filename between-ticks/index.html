@@ -2,10 +2,10 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Between Ticks</title>
 <meta name="description" content="Stop time with your watch, rearrange a frozen town plaza, then start the clock and watch what happens."><meta name="theme-color" content="#ff5a3c"><link rel="icon" href="assets/icon.svg"><script async src="/visits.js"></script>
-<meta name="claude:search" content="A 3D prank sandbox game about stopping time. You stroll a sunny town plaza, stop the clock so people, pigeons and fountain drops hang still, then rearrange everything and start time again to watch the chaos. Third-person, colourful low-poly look, with 19 gags to discover. Also: time freeze game, hypertime, slow motion mischief, super speed.">
+<meta name="claude:search" content="A 3D prank sandbox game about stopping time. You stroll a sunny town plaza, stop the clock so people, pigeons and fountain drops hang still, then rearrange everything and start time again to watch the chaos. Third-person, realistic look, with 19 gags to discover. Also: time freeze game, hypertime, slow motion mischief, super speed.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head><body>
 <canvas id="c" aria-label="Game view of the plaza"></canvas>
 <div id="cold"></div><div id="flash"></div>
@@ -36,13 +36,13 @@
   <p>Your watch stops the world, but not you. Rearrange the lunch crowd while they’re frozen, then start time and watch what happens.</p>
   <button id="go" disabled>Loading…</button>
   <p id="keys"></p>
+  <p class="cr"><a href="credits.txt">Credits</a></p>
 </section>
 
 <section id="list" hidden role="dialog" aria-label="Gags">
   <div><header><h2>Gags</h2><button id="bClose">Close</button></header><ul id="gl"></ul></div>
 </section>
 
-<script src="vendor/three.min.js"></script>
-<script src="world.js"></script>
-<script src="game.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module" src="game.js?v=2"></script>
 </body></html>
