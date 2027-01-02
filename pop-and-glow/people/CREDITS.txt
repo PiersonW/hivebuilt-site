@@ -1,0 +1,8 @@
+The people in Pop & Glow
+
+Theo is "Infinite", a 3D head scan by Lee Perry-Smith, www.triplegangers.com, licensed CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). Changed here: resized, and a collar added. Fine skin
+detail from the same scan is also used on the other people.
+
+Everyone else is made from MakeHuman's base head, face shapes and skin photos (www.makehumancommunity.org),
+released to the public domain under CC0 1.0. Nobody here is a real person's likeness except Theo's scan.
