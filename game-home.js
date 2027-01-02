@@ -1,6 +1,6 @@
 // "‹ HiveBuilt" button in the web games: the way back to hivebuilt.dev. visits.js loads this on every page of the site; it
 // only does something on the games listed here. It shows on a game's menus and pause screen, never while playing.
-// The Thunder games are not listed: they have their own "Back to HiveBuilt" in their menus.
+// Thunder Trails, Rapids and Pods are not listed: they have their own "Back to HiveBuilt" in their menus.
 // menu: what is on screen when a menu is up. at: a corner that is free there (tl, tr, bl, br). css: small moves.
 // always: games with no menu to go back to. There it is always up, and asks for a second tap.
 (() => {
@@ -8,7 +8,7 @@
     'big-drop': { menu: '#menu, #end, #held' }, 'canyon-strike': { menu: '#panel', at: 'tr' }, 'car-world': { menu: '#start', always: 1, css: 'top:148px;' }, 'fairy-finders': { menu: '#menu > *', at: 'tr' },
     jitterbug: { menu: '#panel', at: 'tr' }, 'open-wide': { menu: '#menu' }, 'pop-and-glow': { menu: '#menu' }, 'pour-and-polish': { menu: '#home' }, 'reef-runner': { menu: '#panel, #titlecard', at: 'tr' },
     'shrink-explorer': { menu: '#panel, #titlecard', at: 'tr' }, 'snow-game': { menu: '#menu', at: 'br' }, 'sprinkle-racing': { menu: 'body.menu' }, squeaky: { menu: '#menu.home' },
-    'sum-storm': { menu: '#ui:not(.help)' }, 'vault-runner': { menu: '#ov' },
+    'street-thunder': { menu: '#title, #pause' }, 'sum-storm': { menu: '#ui:not(.help)' }, 'vault-runner': { menu: '#ov' },
   };
   const g = GAMES[location.pathname.split('/')[1]]; if (!g || document.getElementById('hb-home')) return;
   const a = document.createElement('a'), at = g.at || 'tl', side = { l: 'left', r: 'right' }[at[1]], end = { t: 'top', b: 'bottom' }[at[0]];
