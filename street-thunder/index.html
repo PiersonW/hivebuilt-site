@@ -51,7 +51,7 @@
 </section>
 <div id="pad" hidden><div><button data-k="l" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><button data-k="r" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 3 10 9L8 21z"/></svg></button></div><div><button data-k="b">Slide</button><button data-k="h">Hop</button><button data-k="n" class="n">Boost</button></div></div>
 
-<section id="pause" class="sheet" hidden role="dialog" aria-label="Paused"><div><h2>Paused</h2><button class="big" id="resume" data-do="resume">Resume</button><button data-do="again" id="p-restart">Restart</button><button data-go="courses" id="p-quit">Quit the race</button><span class="snd"><button id="p-sound" data-do="sound">Sound on</button><button id="p-music" data-do="music">Music on</button></span>
+<section id="pause" class="sheet" hidden role="dialog" aria-label="Paused"><div><h2>Paused</h2><p id="cost" hidden></p><button class="big" id="resume" data-do="resume">Resume</button><button data-do="again" id="p-restart">Restart</button><button data-go="courses" id="p-quit">Quit the race</button><span class="snd"><button id="p-sound" data-do="sound">Sound on</button><button id="p-music" data-do="music">Music on</button></span>
   <dl><dt>Gas, brake</dt><dd>↑ ↓ or W S</dd><dt>Steer</dt><dd>← → or A D</dd><dt>Boost</dt><dd>Space or Shift</dd><dt>Hop, kick</dt><dd>X, E or K</dd><dt>Slide</dt><dd>Brake while turning</dd><dt>Launch boost</dt><dd>Press boost just before Go</dd></dl></div></section>
 
 <section id="results" class="sheet" hidden role="dialog" aria-label="Race result"><div><h2 id="rplace"></h2><p id="rtrack"></p><p id="rnews"></p><table id="rlines"></table><ul id="rstats"></ul><div class="row"><button class="big" id="rnext" data-go="courses">Next race</button><button class="big" id="r-again" data-do="again">Race again</button><button id="r-garage" data-go="garage">Garage</button><button id="r-all" data-go="courses">All races</button></div></div></section>
@@ -68,6 +68,6 @@
 <script src="js/world.js?v=c521be9"></script>
 <script src="js/fx.js?v=c521be9"></script>
 <script src="js/audio.js?v=c521be9"></script>
-<script src="js/game.js?v=c521be9"></script>
+<script src="js/game.js?v=quit1"></script>
 </body>
 </html>
