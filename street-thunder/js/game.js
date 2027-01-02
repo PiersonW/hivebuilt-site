@@ -98,20 +98,22 @@
     $('tags').innerHTML = ''; tags = race.riders.filter(e => e.net).map(e => { const el = document.createElement('div'); el.textContent = e.name; el.style.opacity = 0; $('tags').append(el); return { e, el }; });
   }
 
+  // behind: holding B to look back, always from outside
   // first person, unless you are off the bike or the race is over
-  const first = () => !!save.view && !attract && race.p.crash <= 0 && !race.p.fell && (race.state === 'race' || race.state === 'count');
+  const behind = () => !attract && !paused && !!(keys.KeyB || padBack) && race.p.crash <= 0 && (race.state === 'race' || race.state === 'count');
+  const first = () => !!save.view && !attract && !behind() && race.p.crash <= 0 && !race.p.fell && (race.state === 'race' || race.state === 'count');
   function flip() { if (!netRace() && (screen !== 'race' || paused || !race)) return; if (race.state !== 'race' && race.state !== 'count') return; save.view = save.view ? 0 : 1; store(); pop(save.view ? 'First person' : 'From behind', 'note'); $('vbtn').setAttribute('aria-pressed', !!save.view); }
 
   // ---------- input ----------
-  const keys = {}, tb = {}; let steerK = 0, padPrev = {};
+  const keys = {}, tb = {}; let steerK = 0, padPrev = {}, padBack = false;
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return; const k = e.code; if (screen === 'race') { if (/^(Arrow|Space|Shift|Key[WASDXEK])/.test(k)) e.preventDefault(); if ((k === 'KeyP' || k === 'Escape') && !e.repeat) pause(!paused); if ((k === 'KeyV' || k === 'KeyC') && !e.repeat) flip(); } if (k === 'KeyM' && !e.repeat) { save.sound = !save.sound; store(); syncSound(); } keys[k] = true; });
   addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (screen === 'race' && !paused && race && !race.net && race.state === 'race') pause(true); }); document.addEventListener('visibilitychange', () => document.hidden && screen === 'race' && !paused && !race.net && race.state === 'race' && pause(true));
   for (const el of document.querySelectorAll('#pad button')) { const k = el.dataset.k, set = v => e => { e.preventDefault(); tb[k] = v; el.classList.toggle('on', v); }; el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch (x) {} set(true)(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, set(false)); el.addEventListener('contextmenu', e => e.preventDefault()); }
   function input(dt) {
     let l = keys.ArrowLeft || keys.KeyA || tb.l, r = keys.ArrowRight || keys.KeyD || tb.r, st = (r ? 1 : 0) - (l ? 1 : 0), gas = keys.ArrowUp || keys.KeyW || touch ? 1 : 0, br = keys.ArrowDown || keys.KeyS || tb.b ? 1 : 0, bo = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || tb.n), act = !!(keys.KeyX || keys.KeyE || keys.KeyK || tb.h);
     steerK += clamp(st - steerK, -dt * (st ? 6 : 9), dt * (st ? 6 : 9)); let steer = steerK;
-    let p = null; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(q => q && q.connected); } catch (e) {}
-    if (p) { const ax = p.axes[0] || 0, B = i => p.buttons[i] ? p.buttons[i].value : 0; if (Math.abs(ax) > .12) steer = Math.sign(ax) * Math.pow(Math.abs(ax), 1.4); if (B(14)) steer = -1; if (B(15)) steer = 1; gas = Math.max(gas, B(7)); br = Math.max(br, B(6)); bo = bo || B(0) > .5 || B(5) > .5; act = act || B(2) > .5 || B(1) > .5; const s = B(9) > .5; if (s && !padPrev.s) pause(!paused); padPrev.s = s; const w = B(3) > .5; if (w && !padPrev.v) flip(); padPrev.v = w; }
+    let p = null; padBack = false; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(q => q && q.connected); } catch (e) {}
+    if (p) { const ax = p.axes[0] || 0, B = i => p.buttons[i] ? p.buttons[i].value : 0; if (Math.abs(ax) > .12) steer = Math.sign(ax) * Math.pow(Math.abs(ax), 1.4); if (B(14)) steer = -1; if (B(15)) steer = 1; gas = Math.max(gas, B(7)); br = Math.max(br, B(6)); bo = bo || B(0) > .5 || B(5) > .5; act = act || B(2) > .5; padBack = B(1) > .5; const s = B(9) > .5; if (s && !padPrev.s) pause(!paused); padPrev.s = s; const w = B(3) > .5; if (w && !padPrev.v) flip(); padPrev.v = w; }
     return { steer, gas, brake: br, boost: bo, act };
   }
 
@@ -146,7 +148,7 @@
   }
   function drawCars() {
     const n = {}; for (const k in cars) n[k] = 0; const M = T.main;
-    for (const c of race.cars) { if (c.s < 0) continue; const [a, b] = cars[c.type], i = n[c.type]; if (i >= 24) continue; n[c.type]++; M.pos(c.s, c.d, o2); eA.set(c.dir > 0 ? Math.atan(o2.g) : -Math.atan(o2.g), -o2.h + (c.dir > 0 ? 0 : Math.PI) + c.rot, c.roll); qA.setFromEuler(eA); mA.compose(vA.set(o2.x, o2.y + (c.h2 || 0) + (c.roll ? Math.abs(Math.sin(c.roll)) * c.h * .5 : 0), o2.z), qA, ONE); a.setMatrixAt(i, mA); b.setMatrixAt(i, mA); a.setColorAt(i, c.type === 'bus' ? C('#e0a21a') : tint[c.tint * tint.length | 0]); }
+    for (const c of behind() ? race.cars.concat(race.past) : race.cars) { if (c.s < 0) continue; const [a, b] = cars[c.type], i = n[c.type]; if (i >= 24) continue; n[c.type]++; M.pos(c.s, c.d, o2); eA.set(c.dir > 0 ? Math.atan(o2.g) : -Math.atan(o2.g), -o2.h + (c.dir > 0 ? 0 : Math.PI) + c.rot, c.roll); qA.setFromEuler(eA); mA.compose(vA.set(o2.x, o2.y + (c.h2 || 0) + (c.roll ? Math.abs(Math.sin(c.roll)) * c.h * .5 : 0), o2.z), qA, ONE); a.setMatrixAt(i, mA); b.setMatrixAt(i, mA); a.setColorAt(i, c.type === 'bus' ? C('#e0a21a') : tint[c.tint * tint.length | 0]); }
     for (const k in cars) { const [a, b] = cars[k]; a.count = b.count = n[k]; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; if (a.instanceColor) a.instanceColor.needsUpdate = true; }
   }
   function drawPicks() {
@@ -161,8 +163,9 @@
     if (attract) { const q = time * .16; h += Math.sin(q) * .95; dist = 5.6 + Math.cos(q * 1.7) * 1.1; hgt = 1.1 + .7 * Math.sin(q * 1.3) + .4; look = 2.2; }
     else if (race.state === 'count') { const k = calm ? 1 : smooth(1 - clamp((race.count - .9) / 2.6, 0, 1)); h += (1 - k) * 2.5; dist = lerp(3.9, dist, k); hgt = lerp(.8, hgt, k); look = lerp(.2, 9, k); ly = lerp(.8, 1.05, k); }
     else if (race.state !== 'race') { const k = smooth(race.endT / 2.5); h += k * 2.5 + race.endT * .05 * k; dist = lerp(dist, 4.6, k); hgt = lerp(hgt, 1.2, k); look = lerp(9, 0, k); ly = .9; }
+    const rear = behind(); if (rear) { h = camS.h + Math.PI; dist = 4.2; hgt = 1.9; look = 9; ly = 1.05; }
     const s = Math.sin(h), c = Math.cos(h); let cy = camS.y + hgt; if (!e.path.cut) { const under = T.main.ground(e.s - dist * Math.cos(h - o.h), e.d); if (under > camS.y - 20) cy = Math.max(cy, under + .7); }
-    cam.position.set(o.x - s * dist, cy, o.z + c * dist); cam.up.set(0, 1, 0); cam.lookAt(o.x + s * look, camS.y + ly, o.z - c * look); shake *= Math.exp(-dt * 6); const sk = calm ? 0 : shake + e.boost * .035 + (v > 60 ? (v - 60) * .0004 : 0); cam.position.x += (Math.random() - .5) * sk; cam.position.y += (Math.random() - .5) * sk; if (!attract && race.state !== 'count') cam.rotateZ(camS.r);
+    cam.position.set(o.x - s * dist, cy, o.z + c * dist); cam.up.set(0, 1, 0); cam.lookAt(o.x + s * look, camS.y + ly, o.z - c * look); shake *= Math.exp(-dt * 6); const sk = calm ? 0 : shake + e.boost * .035 + (v > 60 ? (v - 60) * .0004 : 0); cam.position.x += (Math.random() - .5) * sk; cam.position.y += (Math.random() - .5) * sk; if (!attract && race.state !== 'count') cam.rotateZ(rear ? -camS.r : camS.r);
     const fov = (portrait ? 76 : 60) + (calm ? 4 : fovK * 24); if (Math.abs(cam.fov - fov) > .05 || true) { cam.fov = fov; cam.updateProjectionMatrix(); }
     const fp = first(); if (fp !== hadFp) { hadFp = fp; $('hud').classList.toggle('fp', fp); } if (fp) eyes(dt, e, o, portrait); else { eyeH = null; cam.near = .15; }
   }
@@ -174,7 +177,7 @@
     cam.rotation.set(e.pitch * .9 + m.lean.rotation.x * .35 - (portrait ? .1 : .16), -eyeH, -e.lean * (calm ? .2 : .42)); cam.near = .1; cam.fov = (portrait ? 84 : 68) + (calm ? 2 : fovK * 15); cam.updateProjectionMatrix(); m.dial(mph(e.v), clamp(e.nitro / e.cap, 0, 1), e.boost > .1);
   }
   // streaks of air past the camera at speed
-  const lines = (() => { const n = 46, g = new THREE.BufferGeometry(), a = new Float32Array(n * 6), L = []; g.setAttribute('position', new THREE.BufferAttribute(a, 3)); for (let i = 0; i < n; i++) L.push({ a: Math.random() * 6.28, r: 1.6 + Math.random() * 3, z: Math.random() * 30 }); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; cam.add(m); scene.add(cam); return dt => { const b = race.p.boost, k = calm ? 0 : clamp((race.p.v - 55) / 160, 0, .12) + b * .2; m.material.opacity = k; if (!k) return; for (let i = 0; i < n; i++) { const q = L[i]; q.z -= race.p.v * dt * 1.2; if (q.z < 1) { q.z = 24 + Math.random() * 10; q.a = Math.random() * 6.28; q.r = 1.8 + Math.random() * 3.4; } const x = Math.cos(q.a) * q.r * 1.5, y = Math.sin(q.a) * q.r; a.set([x, y, -q.z, x, y, -q.z - 1.5 - b * 2.5], i * 6); } g.attributes.position.needsUpdate = true; }; })();
+  const lines = (() => { const n = 46, g = new THREE.BufferGeometry(), a = new Float32Array(n * 6), L = []; g.setAttribute('position', new THREE.BufferAttribute(a, 3)); for (let i = 0; i < n; i++) L.push({ a: Math.random() * 6.28, r: 1.6 + Math.random() * 3, z: Math.random() * 30 }); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dff1ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; cam.add(m); scene.add(cam); return dt => { const b = race.p.boost, k = calm ? 0 : clamp((race.p.v - 55) / 160, 0, .12) + b * .2; m.material.opacity = behind() ? 0 : k; if (!m.material.opacity) return; for (let i = 0; i < n; i++) { const q = L[i]; q.z -= race.p.v * dt * 1.2; if (q.z < 1) { q.z = 24 + Math.random() * 10; q.a = Math.random() * 6.28; q.r = 1.8 + Math.random() * 3.4; } const x = Math.cos(q.a) * q.r * 1.5, y = Math.sin(q.a) * q.r; a.set([x, y, -q.z, x, y, -q.z - 1.5 - b * 2.5], i * 6); } g.attributes.position.needsUpdate = true; }; })();
 
   // ---------- events ----------
   const pop = (txt, cls = '') => { const el = $('pop'); el.className = ''; el.textContent = txt; void el.offsetWidth; el.className = 'go ' + cls; };

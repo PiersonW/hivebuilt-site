@@ -31,7 +31,7 @@ const Sim = (() => {
         e.pace = lerp(this.C.lo, this.C.hi, f[k]) * this.ease; e.acc = 13.5 + this.C.k * 6 + f[k] * 2; e.burn = 0; e.cutter = k === 0 || k === 2 || k === 5; this.riders.push(e);
       }
       if (net) net.who.forEach((w, i) => { if (w.id === net.my) return; const e = mk(this.riders.length, ...grid(order.length + i)); e.net = 1; e.id = w.id; e.name = w.name; e.look = w.look; this.riders.push(e); });
-      this.cars = []; this.carSeq = 0; this.cursor = track.start + 260;
+      this.cars = []; this.past = []; this.carSeq = 0; this.cursor = track.start + 260;
       this.clock = this.segTime(track.start, track.checks[0]) + 9;
       this.rank = 10; this.fillTraffic();
     }
@@ -60,6 +60,7 @@ const Sim = (() => {
         for (const r of M.ramps) if (!r.full && Math.abs(c.d0 - r.d) < 4 && s > r.s - 90 && s < r.s + 90) c.d = lerp(c.d0, r.d + (c.d0 > r.d ? 4 : -4), smooth((90 - Math.abs(s - r.s)) / 45));
         return s > me - 60 && s < me + 480;
       });
+      this.past = this.all.filter(c => !c.hit && c.s > 0 && c.s <= me - 60 && c.s > me - 260);
     }
     // where a rider is, for the other devices: clock, path, s, d, speed, heading, lean, height over the road, flags
     pose(r) { return [+this.t.toFixed(3), Math.max(0, this.paths.indexOf(r.path)), +r.s.toFixed(2), +r.d.toFixed(2), +r.v.toFixed(1), +r.a.toFixed(3), +r.lean.toFixed(2), +(r.y - r.path.roadY(r.s)).toFixed(2), (r.boost > .3 ? 1 : 0) + (r.crash > 0 ? 2 : 0) + (r.inv > 0 ? 4 : 0) + (r.slide > .4 ? 8 : 0) + (r.kick > 0 ? 16 : 0) + (r.kickSide < 0 ? 32 : 0)]; }
@@ -98,6 +99,8 @@ const Sim = (() => {
         this.cars.push({ id: this.carSeq++, type, ...CARS[type], s, d, dir, v: dir > 0 ? 15 + this.R() * 9 + this.C.k * 6 : 13 + this.R() * 6, y: 0, hit: 0, near: 0, tint: this.R(), vx: 0, vy: 0, rot: 0, roll: 0 });
       }
       const back = this.prog(this.p) - 60;
+      // traffic left far behind no longer matters to the race, but it is still drawn for anyone looking back
+      for (const c of this.cars) if (c.s <= back && c.s > 0 && !c.hit) this.past.push(c); this.past = this.past.filter(c => c.s > back - 200 && c.s > 0);
       this.cars = this.cars.filter(c => c.s > back && c.s < this.T.main.len - 10 && !(c.hit && c.hit > 4));
     }
 
@@ -287,6 +290,7 @@ const Sim = (() => {
     }
 
     stepCars(dt) {
+      if (!this.net) for (const c of this.past) { c.s += c.v * c.dir * dt; c.y = this.T.main.roadY(c.s); if (this.T.main.gaps.some(g => c.s > g.s - 25 && c.s < g.s + g.len + 5)) c.s = -1e5; }
       const M = this.T.main;
       for (const c of this.cars) {
         if (c.hit) { c.hit += dt; c.vy -= 20 * dt; c.s += c.v * dt; c.d += c.vx * dt; c.h2 = (c.h2 || 0) + c.vy * dt; c.rot += c.wr * dt; c.roll += c.wl * dt; if (c.h2 < 0) { c.h2 = 0; c.vy = Math.abs(c.vy) * .35; c.v *= .7; c.vx *= .7; c.wl *= .5; c.wr *= .6; } c.y = M.roadY(c.s) + c.h2; continue; }
