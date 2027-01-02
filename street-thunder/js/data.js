@@ -17,6 +17,8 @@ DATA.ladder = [
 ];
 const CUP = { strip: 'Sunset Strip', harbor: 'Harbor', oldtown: 'Old Town', neon: 'Neon', canyon: 'Canyon', iron: 'Iron Works', pass: 'Whiteout', skyline: 'Skyline', storm: 'Stormfront', thunder: 'Thunder Road' };
 DATA.tour = n => { const [track, lo, hi, par] = DATA.ladder[n], div = n / 4 | 0; return { step: n, div, k: n / 11, track, lo, hi, par, short: CUP[track], name: `${DATA.divs[div].name} ${CUP[track]} Race` }; };
+// any course at any division's pace, for online races
+DATA.open = (id, div) => { const l = DATA.ladder.slice(div * 4, div * 4 + 4), av = i => l.reduce((a, q) => a + q[i], 0) / 4, own = l.find(q => q[0] === id); return { step: -1, div, k: (div * 4 + 1.5) / 11, track: id, lo: own ? own[1] : av(1), hi: own ? own[2] : av(2), par: own ? own[3] : av(3), name: CUP[id] }; };
 DATA.prizeFor = (div, place) => place <= 3 ? Math.round(DATA.prize[place - 1] * DATA.divs[div].prize / 10) * 10 : 0;
 
 // All five are free and upgrades carry over between them. Each is best at something. style picks the body built in bike.js
