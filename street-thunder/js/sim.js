@@ -9,14 +9,10 @@ const Sim = (() => {
     pickup: { l: 2.7, w: 1.05, h: 1.9 }, bus: { l: 5.6, w: 1.3, h: 3.2, big: 1 }, truck: { l: 5, w: 1.3, h: 3.5, big: 1 },
   };
   const KINDS = ['sedan', 'sedan', 'hatch', 'hatch', 'van', 'pickup', 'sedan', 'bus', 'truck'];
-  // average pace of the field per tier, m/s
-  const PACE = [57.5, 67.5, 78, 87];
-  // pace the checkpoint clock is set from
-  const PAR = [56.5, 65, 73.5, 81];
-
   class Race {
-    constructor(track, bike, up, opts = {}) {
-      this.T = track; this.def = track.def; this.tier = this.def.tier; this.st = D.stats(bike, up); this.bike = bike;
+    // lv: the six upgrade levels. opts.tour: which race of the ladder. opts.ease: under 1 makes rivals slower and the clock kinder
+    constructor(track, bike, lv, opts = {}) {
+      this.T = track; this.def = track.def; this.C = opts.tour || D.tour(0); this.ease = opts.ease || 1; this.st = D.stats(bike, lv); this.bike = bike;
       this.R = rng(opts.seed || (Math.random() * 1e9)); this.ev = []; this.t = 0; this.state = 'count'; this.count = 3.6;
       this.taken = new Set(); this.style = 0; this.tally = { near: 0, air: 0, smash: 0, knock: 0, cans: 0, cuts: 0 }; this.newBolts = [];
       this.have = new Set(opts.bolts || []); this.next = 0; this.bestAir = 0; this.maxV = 0;
@@ -26,21 +22,23 @@ const Sim = (() => {
       const order = [0, 1, 2, 3, 4, 5, 6, 7, 8];
       const grid = k => [track.start - 6 - (k >> 1) * 7 - (k & 1) * 3, (k & 1 ? 1 : -1) * 2.6];
       const me = mk(0, ...grid(9)); me.me = 1; me.nitro = this.st.tank * .35; me.cap = this.st.tank; me.name = 'You'; this.p = me; this.riders.push(me);
+      // the quick ones tend to start near the front, but no two races have the same order
+      const quick = order.map(k => [k + this.R() * 4.5, k]).sort((a, b) => a[0] - b[0]).map((q, i) => [q[1], 1 - i / 8]), f = []; for (const [k, v] of quick) f[k] = v;
       for (const k of order) {
         const e = mk(k + 1, ...grid(k)); e.name = NAMES[k]; e.want = e.d; e.think = this.R() * .5;
-        e.skill = 1.022 - k * .0125; e.acc = 15 + this.tier * 1.8 - k * .25; e.burn = 0; e.cutter = k === 0 || k === 2 || k === 5; this.riders.push(e);
+        e.pace = lerp(this.C.lo, this.C.hi, f[k]) * this.ease; e.acc = 13.5 + this.C.k * 6 + f[k] * 2; e.burn = 0; e.cutter = k === 0 || k === 2 || k === 5; this.riders.push(e);
       }
       this.cars = []; this.carSeq = 0; this.cursor = track.start + 260;
       this.clock = this.segTime(track.start, track.checks[0]) + 9;
       this.rank = 10; this.fillTraffic();
     }
     emit(t, o) { this.ev.push(Object.assign({ t }, o)); }
-    segTime(a, b) { return (b - a) / (PAR[this.tier] * .72); }
+    segTime(a, b) { return (b - a) / (this.C.par * this.ease * .72); }
     prog(e) { return e.path.cut ? e.path.cut.map(e.s) : e.s; }
 
     fillTraffic() {
       const M = this.T.main, gapAt = s => M.gaps.some(g => s > g.s - 170 && s < g.s + 110), rampAt = s => M.ramps.find(r => !r.full && s > r.s - 90 && s < r.s + 110);
-      const space = [62, 52, 46, 42][this.tier], lim = Math.min(this.T.finish + 120, this.prog(this.p) + 480);
+      const space = lerp(62, 42, this.C.k), lim = Math.min(this.T.finish + 120, this.prog(this.p) + 480);
       while (this.cursor < lim) {
         const s = this.cursor; this.cursor += space * (.55 + this.R() * .9);
         if (gapAt(s)) continue;
@@ -48,7 +46,7 @@ const Sim = (() => {
         const lanes = [-6.75, -2.25, 2.25, 6.75];
         if (r) { if (Math.abs(r.d) < 1) continue; lane = r.d > 0 ? (this.R() * 2 | 0) : 2 + (this.R() * 2 | 0); }
         const d = lanes[lane], dir = one || d > 0 ? 1 : -1, type = KINDS[this.R() * KINDS.length | 0];
-        this.cars.push({ id: this.carSeq++, type, ...CARS[type], s, d, dir, v: dir > 0 ? 15 + this.R() * 9 + this.tier * 2 : 13 + this.R() * 6, y: 0, hit: 0, near: 0, tint: this.R(), vx: 0, vy: 0, rot: 0, roll: 0 });
+        this.cars.push({ id: this.carSeq++, type, ...CARS[type], s, d, dir, v: dir > 0 ? 15 + this.R() * 9 + this.C.k * 6 : 13 + this.R() * 6, y: 0, hit: 0, near: 0, tint: this.R(), vx: 0, vy: 0, rot: 0, roll: 0 });
       }
       const back = this.prog(this.p) - 60;
       this.cars = this.cars.filter(c => c.s > back && c.s < this.T.main.len - 10 && !(c.hit && c.hit > 4));
@@ -150,7 +148,7 @@ const Sim = (() => {
       if (e.boost > 0) acc += 20 * e.boost * Math.max(0, 1 - Math.pow(e.v / (top + 3), 3));
       if (e.v > top) acc -= (e.v - top) * .55;
       if (!inp.gas) acc -= 3 + e.v * .05;
-      if (inp.brake && grounded) acc -= 26 * inp.brake;
+      if (inp.brake && grounded) acc -= st.stop * inp.brake;
       const off = Math.abs(e.d) > e.path.w + .4 && !e.path.cut; if (off && grounded) acc -= e.v * .10;
       // slipstream
       e.draft = 0; for (const r of this.riders) if (!r.me && r.path === e.path) { const q = r.s - e.s; if (q > 3 && q < 26 && Math.abs(r.d - e.d) < 1.5) e.draft = 1; }
@@ -158,8 +156,8 @@ const Sim = (() => {
       e.v = Math.max(0, e.v + acc * dt * (grounded ? 1 : .35));
       // steering: brake or Slide while turning breaks the rear loose
       const slide = grounded && e.v > 22 && Math.abs(inp.steer) > .5 && (inp.brake || 0) > .2; e.slide = (e.slide || 0) + ((slide ? 1 : 0) - (e.slide || 0)) * Math.min(1, dt * 6);
-      if (slide) { e.v += 15 * dt * (inp.gas ? 1 : 0); this.fuel(7 * dt); e.slideT = (e.slideT || 0) + dt; } else { if (e.slideT > 1) this.addStyle(Math.round(e.slideT * 60), 'Power slide'); e.slideT = 0; }
-      const grip = Math.min(1, e.v / 14) * (1 - .32 * clamp(e.v / 95, 0, 1)) * (1 + .5 * e.slide) * (grounded ? 1 : .45);
+      if (slide) { e.v += 15 * dt * (inp.gas ? 1 : 0); this.fuel(st.slideFuel * dt); e.slideT = (e.slideT || 0) + dt; } else { if (e.slideT > 1) this.addStyle(Math.round(e.slideT * 60), 'Power slide'); e.slideT = 0; }
+      const grip = Math.min(1, e.v / 14) * (1 - .32 * clamp(e.v / 95, 0, 1)) * (1 + st.bite * e.slide) * (grounded ? 1 : .45);
       e.yawV += (inp.steer * st.yaw * grip - e.yawV) * Math.min(1, dt * 9);
       const curve = this.advance(e, dt);
       e.a += (e.yawV - curve * .55) * dt; if (Math.abs(inp.steer) < .1) e.a *= Math.exp(-3.2 * dt); else e.a *= Math.exp(-.7 * dt);
@@ -211,7 +209,7 @@ const Sim = (() => {
       const P = this.prog(e), gap = P - this.prog(this.p), M = this.T.main;
       // Rubber band: leaders ease off, stragglers press. It narrows late in the race so the finish is earned.
       const late = clamp(P / this.T.finish, 0, 1), band = gap > 0 ? -clamp(gap / 260, 0, 1) * lerp(.17, .09, late) : clamp(-gap / 380, 0, 1) * lerp(.10, .05, late);
-      let tv = PACE[this.tier] * e.skill * (1 + band); if (e.done) tv *= .7;
+      let tv = e.pace * (1 + band); if (e.done) tv *= .7;
       e.burn -= dt; if (e.burn < -6 - e.i && this.R() < .01) { e.burn = 1.4 + this.R(); } const b = e.burn > 0 && !e.done; if (b) tv += 9; e.boost += ((b ? 1 : 0) - e.boost) * Math.min(1, dt * 5);
       const k = Math.abs(e.path.at(e.s + 12, this._o).k); tv = Math.min(tv, 1.02 / Math.max(.004, k) * .55 + 18);
       e.v += clamp((tv - e.v) * 1.6, -14, (e.acc + (b ? 12 : 0)) * Math.max(.25, 1 - Math.pow(e.v / (tv + 22), 2))) * dt;
@@ -271,8 +269,7 @@ const Sim = (() => {
       }
     }
     result() {
-      const won = this.state === 'done', place = this.rank, T = D.tiers[this.tier], purse = won ? Math.round(T.purse * D.payout[place - 1] / 10) * 10 : Math.round(T.purse * .05);
-      return { won, place, purse, style: Math.round(this.style * (1 + this.tier * .35) * .5), time: this.time, tally: this.tally, newBolts: this.newBolts, bestAir: this.bestAir, maxV: this.maxV };
+      const won = this.state === 'done'; return { won, place: won ? this.rank : this.riders.length, style: this.style, time: this.time, tally: this.tally, newBolts: this.newBolts, bestAir: this.bestAir, maxV: this.maxV };
     }
   }
   const Track_wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };

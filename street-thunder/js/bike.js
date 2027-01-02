@@ -87,7 +87,7 @@ const Models = (() => {
     return { gloss: g.geo(), metal: m.geo(), light: L.geo(), ex, tail };
   }
 
-  function riderGeo(style, c1, c2, suit) {
+  function riderGeo(style, c1, c2, suit, helmet) {
     const k = KIT[style], b = new Buf(), h = new Buf(), z = f => -f;
     const hip = [0, k.hip[1], z(k.hip[0])], neck = [0, k.neck[1], z(k.neck[0])], up = [0, hip[1] + (neck[1] - hip[1]) * .6, hip[2] + (neck[2] - hip[2]) * .62];
     ball(b, [0, hip[1] + .03, hip[2]], .17, suit, [1, .8, 1]);
@@ -101,21 +101,29 @@ const Models = (() => {
       rod(b, [s * .1, hip[1], hip[2]], kn, .105, .08, suit); ball(b, kn, .083, c2); rod(b, kn, [fo[0], fo[1] + .04, fo[2]], .075, .055, suit); b.box(fo[0], fo[1], fo[2] - .05, .09, .09, .25, DARK);
     }
     const hd = [0, neck[1] + .13, neck[2] - .07];
-    ball(h, hd, .145, c1, [.92, 1.02, 1.08]); ball(h, [0, hd[1] + .005, hd[2] - .035], .128, '#11161c', [1, .55, 1.02]); h.box(0, hd[1] + .125, hd[2] + .02, .05, .05, .22, c2); ball(h, [0, hd[1] - .07, hd[2] - .06], .10, c2, [1, .7, 1.05]);
+    if (helmet === 1) { ball(b, [0, hd[1] - .03, hd[2] - .03], .118, '#c98f6b', [.95, 1.05, 1]); ball(h, [0, hd[1] + .03, hd[2] + .025], .145, c1, [.95, .95, 1.02]); h.box(0, hd[1] + .02, hd[2] - .125, .2, .055, .05, '#11161c'); h.box(0, hd[1] + .09, hd[2] - .15, .2, .02, .1, c2); }
+    else { ball(h, hd, .145, c1, [.92, 1.02, 1.08]); ball(h, [0, hd[1] + .005, hd[2] - .035], .128, '#11161c', [1, .55, 1.02]); h.box(0, hd[1] + .125, hd[2] + .02, .05, .05, .22, c2); ball(h, [0, hd[1] - .07, hd[2] - .06], .10, c2, [1, .7, 1.05]); }
+    if (helmet === 2) for (let i = 0; i < 7; i++) { const a = -.75 + i * .36; h.add(new THREE.ConeGeometry(.036, .2, 6), M(0, hd[1] + Math.cos(a) * .2, hd[2] + Math.sin(a) * .21, 0, 1, 1, 1, a), i % 2 ? c1 : c2); }
+    if (helmet === 3) for (const s of [-1, 1]) { rod(h, [s * .11, hd[1] + .05, hd[2]], [s * .24, hd[1] + .09, hd[2]], .045, .036, '#efe6cf'); rod(h, [s * .24, hd[1] + .09, hd[2]], [s * .30, hd[1] + .2, hd[2] - .02], .036, .022, '#efe6cf'); rod(h, [s * .30, hd[1] + .2, hd[2] - .02], [s * .28, hd[1] + .31, hd[2] - .05], .022, .004, '#efe6cf'); }
     return { suit: b.geo(), helmet: h.geo() };
   }
 
   const cache = {};
-  function make(style, c1, c2, { suit = '#24252b' } = {}) {
-    const key = [style, c1, c2, suit].join(), k = KIT[style];
-    const q = cache[key] || (cache[key] = { b: bikeGeo(style, c1, c2), r: riderGeo(style, c1, c2, suit), w: [wheel(style === 'cruiser' ? 1.25 : .95, style === 'cruiser' ? STEEL : c2), wheel(style === 'cruiser' ? 2.1 : 1.6, style === 'cruiser' ? STEEL : c2)] });
+  function make(style, c1, c2, { suit = '#24252b', helmet = 0, extra = 0 } = {}) {
+    const key = [style, c1, c2, suit, helmet].join(), k = KIT[style];
+    const q = cache[key] || (cache[key] = { b: bikeGeo(style, c1, c2), r: riderGeo(style, c1, c2, suit, helmet), w: [wheel(style === 'cruiser' ? 1.25 : .95, style === 'cruiser' ? STEEL : c2), wheel(style === 'cruiser' ? 2.1 : 1.6, style === 'cruiser' ? STEEL : c2)] });
     const root = new THREE.Group(), lean = new THREE.Group(), bike = new THREE.Group(), rider = new THREE.Group(); root.add(lean); lean.add(bike, rider);
     const add = (p, g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = m !== mats.glow; p.add(o); return o; };
     add(bike, q.b.gloss, mats.gloss); add(bike, q.b.metal, mats.metal); add(bike, q.b.light, mats.glow); add(rider, q.r.suit, mats.matte); add(rider, q.r.helmet, mats.gloss);
     const f = add(bike, q.w[0], mats.matte), r = add(bike, q.w[1], mats.matte); f.position.set(0, .34, -k.wf); r.position.set(0, .34, -k.wr);
     const leg = new Buf(); rod(leg, [.1, k.hip[1], -k.hip[0]], [.62, .92, -k.hip[0] - .1], .1, .075, suit); rod(leg, [.62, .92, -k.hip[0] - .1], [1.12, .95, -k.hip[0] - .12], .07, .055, suit); leg.box(1.16, 1.0, -k.hip[0] - .12, .1, .26, .1, DARK);
     const kick = add(rider, leg.geo(), mats.matte); kick.visible = false;
-    return { root, lean, bike, rider, wheels: [f, r], kick, ex: q.b.ex, tail: q.b.tail, rearZ: -k.wr, style };
+    // extras. wave: the piece of cloth the game flaps in the wind, hinged where it is tied on
+    let wave = null; const ty = q.b.tail[0], tz = q.b.tail[1];
+    if (extra === 1) { const e = new Buf(); e.box(0, k.hip[1] + .13, -k.hip[0] + .34, .3, .2, .3, '#2a2a2e'); e.box(0, k.hip[1] + .235, -k.hip[0] + .34, .31, .03, .31, c2); for (const x of [-.09, .09]) e.box(x, k.hip[1] + .13, -k.hip[0] + .34, .03, .21, .32, c1); add(bike, e.geo(), mats.matte); }
+    if (extra === 2) { const e = new Buf(), w = new Buf(); rod(e, [.1, ty - .05, tz - .1], [.1, ty + 1.05, tz + .12], .012, .008, STEEL); add(bike, e.geo(), mats.metal); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) w.box(0, -.07 - j * .11, .08 + i * .15, .012, .11, .15, (i + j) % 2 ? c1 : c2); wave = add(bike, w.geo(), mats.matte); wave.position.set(.1, ty + 1.04, tz + .12); }
+    if (extra === 3) { const w = new Buf(); for (let i = 0; i < 6; i++) { w.box(0, -.012 * i * i, .08 + i * .16, .36 + i * .05, .02, .19, i === 5 ? c2 : c1, 0, Math.atan(.15 * i)); } wave = add(rider, w.geo(), mats.matte); wave.position.set(0, k.neck[1] + .01, -k.neck[0] + .05); }
+    return { wave, root, lean, bike, rider, wheels: [f, r], kick, ex: q.b.ex, tail: q.b.tail, rearZ: -k.wr, style };
   }
 
   // Traffic, one geometry per type; paint comes from the instance colour.

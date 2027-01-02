@@ -3,39 +3,41 @@
 <head>
 <meta charset="utf-8">
 <title>Street Thunder</title>
-<meta name="description" content="Arcade motorcycle racing through city traffic. Ten courses, hidden shortcuts, broken bridges and upgrades.">
+<meta name="description" content="Arcade motorcycle racing through city traffic. Ten courses, twelve races from Amateur to Master, hidden shortcuts and upgrades.">
 <meta name="theme-color" content="#e8321a">
 <link rel="icon" href="assets/icon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="style.css?v=a093ddf">
+<link rel="stylesheet" href="style.css?v=c521be9">
 <script async src="/visits.js"></script>
 </head>
 <body data-screen="title">
 <canvas id="view" aria-label="3D view of the race"></canvas>
 
 <main id="title" hidden>
-  <div class="word"><h1>Street<br>Thunder</h1><p>Ten courses. Nine rivals. Live traffic.</p><button class="big" data-go="courses" id="play">Ride</button></div>
+  <div class="word"><h1>Street<br>Thunder</h1><p>Ten courses. Nine rivals. Live traffic.</p><button class="big" data-go="courses" id="play">Ride</button><button id="whoami" data-go="riders"></button></div>
 </main>
 
 <header id="top" hidden>
   <strong>Street Thunder</strong>
-  <nav aria-label="Menu"><button id="n-courses" data-go="courses">Courses</button><button id="n-garage" data-go="garage">Garage</button></nav>
-  <span id="bolts" title="Hidden bolts found"></span><span id="cash" title="Cash"></span>
+  <nav aria-label="Menu"><button id="n-courses" data-go="courses">Races</button><button id="n-garage" data-go="garage">Garage</button><button id="n-riders" data-go="riders">Riders</button></nav>
+  <span id="bolts" title="Hidden bolts found"></span><span id="cash"></span>
   <span class="snd"><button id="t-sound" data-do="sound">Sound on</button><button id="t-music" data-do="music">Music on</button></span>
 </header>
 
-<main id="courses" hidden><div id="tiers"></div></main>
+<main id="courses" hidden><div id="now"></div><div id="tiers"></div></main>
 
 <main id="garage" hidden>
   <div class="panel">
     <div id="rack" role="group" aria-label="Bikes"></div>
     <h2 id="bname"></h2><p id="bblurb"></p>
-    <div id="ups"></div>
-    <div class="pt"><span>Paint</span><div id="paints"></div></div>
+    <div id="tabs" role="group" aria-label="Garage sections"></div>
+    <div id="shop"></div>
   </div>
 </main>
 
-<footer id="foot" hidden><div id="pick"></div><button class="big" id="race" data-do="race">Race</button></footer>
+<main id="riders" hidden><div id="rlist"></div></main>
+
+<footer id="foot" hidden><div id="pick"></div><button id="drill" data-do="drill">Practice</button><button class="big" id="race" data-do="race">Race</button></footer>
 
 <section id="hud" hidden aria-label="Race display">
   <div id="pos"><b id="rank">10</b><sup id="rankS">th</sup><span>of 10</span></div>
@@ -49,23 +51,23 @@
 </section>
 <div id="pad" hidden><div><button data-k="l" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><button data-k="r" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 3 10 9L8 21z"/></svg></button></div><div><button data-k="b">Slide</button><button data-k="h">Hop</button><button data-k="n" class="n">Boost</button></div></div>
 
-<section id="pause" class="sheet" hidden role="dialog" aria-label="Paused"><div><h2>Paused</h2><button class="big" id="resume" data-do="resume">Resume</button><button data-do="race" id="p-restart">Restart</button><button data-go="courses" id="p-quit">Quit to courses</button><span class="snd"><button id="p-sound" data-do="sound">Sound on</button><button id="p-music" data-do="music">Music on</button></span>
+<section id="pause" class="sheet" hidden role="dialog" aria-label="Paused"><div><h2>Paused</h2><button class="big" id="resume" data-do="resume">Resume</button><button data-do="again" id="p-restart">Restart</button><button data-go="courses" id="p-quit">Quit the race</button><span class="snd"><button id="p-sound" data-do="sound">Sound on</button><button id="p-music" data-do="music">Music on</button></span>
   <dl><dt>Gas, brake</dt><dd>↑ ↓ or W S</dd><dt>Steer</dt><dd>← → or A D</dd><dt>Boost</dt><dd>Space or Shift</dd><dt>Hop, kick</dt><dd>X, E or K</dd><dt>Slide</dt><dd>Brake while turning</dd><dt>Launch boost</dt><dd>Press boost just before Go</dd></dl></div></section>
 
-<section id="results" class="sheet" hidden role="dialog" aria-label="Race result"><div><h2 id="rplace"></h2><p id="rtrack"></p><p id="rnews"></p><table id="rlines"></table><ul id="rstats"></ul><div class="row"><button class="big" id="rnext" data-go="courses">Courses</button><button id="r-again" data-do="race">Race again</button><button id="r-garage" data-go="garage">Garage</button></div></div></section>
+<section id="results" class="sheet" hidden role="dialog" aria-label="Race result"><div><h2 id="rplace"></h2><p id="rtrack"></p><p id="rnews"></p><table id="rlines"></table><ul id="rstats"></ul><div class="row"><button class="big" id="rnext" data-go="courses">Next race</button><button class="big" id="r-again" data-do="again">Race again</button><button id="r-garage" data-go="garage">Garage</button><button id="r-all" data-go="courses">All races</button></div></div></section>
 
 <div id="load"><p>Starting engines</p></div>
 
 <script src="vendor/three.min.js"></script>
-<script src="js/data.js?v=a093ddf"></script>
-<script src="js/track.js?v=a093ddf"></script>
-<script src="js/sim.js?v=a093ddf"></script>
-<script src="js/mesher.js?v=a093ddf"></script>
-<script src="js/bike.js?v=a093ddf"></script>
-<script src="js/themes.js?v=a093ddf"></script>
-<script src="js/world.js?v=a093ddf"></script>
-<script src="js/fx.js?v=a093ddf"></script>
-<script src="js/audio.js?v=a093ddf"></script>
-<script src="js/game.js?v=a093ddf"></script>
+<script src="js/data.js?v=c521be9"></script>
+<script src="js/track.js?v=c521be9"></script>
+<script src="js/sim.js?v=c521be9"></script>
+<script src="js/mesher.js?v=c521be9"></script>
+<script src="js/bike.js?v=c521be9"></script>
+<script src="js/themes.js?v=c521be9"></script>
+<script src="js/world.js?v=c521be9"></script>
+<script src="js/fx.js?v=c521be9"></script>
+<script src="js/audio.js?v=c521be9"></script>
+<script src="js/game.js?v=c521be9"></script>
 </body>
 </html>
