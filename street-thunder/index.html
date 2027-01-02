@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#e8321a">
 <link rel="icon" href="assets/icon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="style.css?v=8a4a546">
+<link rel="stylesheet" href="style.css?v=a8e43fb">
 <script async src="/visits.js"></script>
 </head>
 <body data-screen="title">
@@ -47,31 +47,32 @@
   <div id="time"><b id="clock">30</b></div>
   <canvas id="map" width="220" height="220" aria-hidden="true"></canvas>
   <button id="pbtn" data-do="pause" aria-label="Pause"><i></i><i></i></button>
+  <button id="vbtn" aria-label="First-person view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.6 9 1 12c1.600 3 5.500 7 11 7s9.400-4 11-7c-1.600-3-5.500-7-11-7zm0 11.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9zm0-2.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button>
   <div id="feed" aria-live="off"></div>
   <div id="pop" role="status"></div>
   <div id="gauge"><span id="draft" hidden>Drafting</span><div class="sp"><b id="speed">0</b><span>mph</span></div><div class="tank"><i id="fuel"></i><span>Boost</span></div><div class="st">Style <b id="style">0</b></div></div>
-  <div id="hint"><p class="kb"><kbd>↑</kbd> Gas <kbd>←</kbd><kbd>→</kbd> Steer <kbd>↓</kbd> Brake, or slide in a turn</p><p class="kb"><kbd>Space</kbd> Boost. It smashes traffic <kbd>X</kbd> Hop, or kick a rival beside you</p><p class="tc">Gas is automatic. Boost smashes traffic. Hop also kicks a rival beside you.</p></div>
+  <div id="hint"><p class="kb"><kbd>↑</kbd> Gas <kbd>←</kbd><kbd>→</kbd> Steer <kbd>↓</kbd> Brake, or slide in a turn</p><p class="kb"><kbd>Space</kbd> Boost. It smashes traffic <kbd>X</kbd> Hop, or kick a rival beside you</p><p class="kb"><kbd>V</kbd> First-person view</p><p class="tc">Gas is automatic. Boost smashes traffic. Hop also kicks a rival beside you. The eye button changes the view.</p></div>
 </section>
 <div id="pad" hidden><div><button data-k="l" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></button><button data-k="r" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m8 3 10 9L8 21z"/></svg></button></div><div><button data-k="b">Slide</button><button data-k="h">Hop</button><button data-k="n" class="n">Boost</button></div></div>
 
 <section id="pause" class="sheet" hidden role="dialog" aria-label="Paused"><div><h2>Paused</h2><p id="cost" hidden></p><p id="p-note" hidden>The others are still racing.</p><button class="big" id="resume" data-do="resume">Resume</button><button data-do="again" id="p-restart">Restart</button><button data-go="courses" id="p-quit">Quit the race</button><span class="snd"><button id="p-sound" data-do="sound">Sound on</button><button id="p-music" data-do="music">Music on</button></span>
-  <dl><dt>Gas, brake</dt><dd>↑ ↓ or W S</dd><dt>Steer</dt><dd>← → or A D</dd><dt>Boost</dt><dd>Space or Shift</dd><dt>Hop, kick</dt><dd>X, E or K</dd><dt>Slide</dt><dd>Brake while turning</dd><dt>Launch boost</dt><dd>Press boost just before Go</dd></dl></div></section>
+  <dl><dt>Gas, brake</dt><dd>↑ ↓ or W S</dd><dt>Steer</dt><dd>← → or A D</dd><dt>Boost</dt><dd>Space or Shift</dd><dt>Hop, kick</dt><dd>X, E or K</dd><dt>Slide</dt><dd>Brake while turning</dd><dt>Change view</dt><dd>V or C</dd><dt>Launch boost</dt><dd>Press boost just before Go</dd></dl></div></section>
 
 <section id="results" class="sheet" hidden role="dialog" aria-label="Race result"><div><h2 id="rplace"></h2><p id="rtrack"></p><p id="rnews"></p><table id="rlines"></table><ul id="rstats"></ul><div class="row"><button class="big" id="rnext" data-go="courses">Next race</button><button class="big" id="r-again" data-do="again">Race again</button><button id="r-garage" data-go="garage">Garage</button><button id="r-all" data-go="courses">All races</button><button class="big" id="r-room" data-do="room" hidden>Back to the room</button><button id="r-leave" data-do="leave" hidden>Leave</button></div></div></section>
 
 <div id="load"><p>Starting engines</p></div>
 
 <script src="vendor/three.min.js"></script>
-<script src="js/data.js?v=8a4a546"></script>
-<script src="js/track.js?v=8a4a546"></script>
-<script src="js/sim.js?v=8a4a546"></script>
-<script src="js/mesher.js?v=8a4a546"></script>
-<script src="js/bike.js?v=8a4a546"></script>
-<script src="js/themes.js?v=8a4a546"></script>
-<script src="js/world.js?v=8a4a546"></script>
-<script src="js/fx.js?v=8a4a546"></script>
-<script src="js/audio.js?v=8a4a546"></script>
-<script src="js/online.js?v=8a4a546"></script>
-<script src="js/game.js?v=8a4a546"></script>
+<script src="js/data.js?v=a8e43fb"></script>
+<script src="js/track.js?v=a8e43fb"></script>
+<script src="js/sim.js?v=a8e43fb"></script>
+<script src="js/mesher.js?v=a8e43fb"></script>
+<script src="js/bike.js?v=a8e43fb"></script>
+<script src="js/themes.js?v=a8e43fb"></script>
+<script src="js/world.js?v=a8e43fb"></script>
+<script src="js/fx.js?v=a8e43fb"></script>
+<script src="js/audio.js?v=a8e43fb"></script>
+<script src="js/online.js?v=a8e43fb"></script>
+<script src="js/game.js?v=a8e43fb"></script>
 </body>
 </html>

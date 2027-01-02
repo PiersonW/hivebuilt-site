@@ -29,7 +29,7 @@ const Models = (() => {
   };
 
   function bikeGeo(style, c1, c2) {
-    const k = KIT[style], g = new Buf(), m = new Buf(), L = new Buf(), R = .34; let ex = [];
+    const k = KIT[style], g = new Buf(), m = new Buf(), L = new Buf(), R = .34; let ex = [], S = null;
     const z = f => -f;
     // swingarm, forks, engine shared by all
     const forkTop = { cruiser: [.44, 1.0], hyper: [.50, .82] }[style] || [.42, .98];
@@ -37,7 +37,7 @@ const Models = (() => {
     m.box(0, .47, z(.08), .34, .34, .46, '#3a3b41'); m.box(0, .50, z(.10), .40, .16, .30, STEEL);
     m.add(cyl(12), M(.19, .42, z(-.02), 0, .11, .05, .11, 0, Math.PI / 2), '#7c8089'); m.add(cyl(12), M(-.19, .42, z(-.02), 0, .11, .05, .11, 0, Math.PI / 2), '#7c8089');
     rod(m, [0, .55, z(-.3)], [0, .9, z(forkTop[0])], .05, .05, DARK);
-    rod(m, [-.34, k.hand[1] - .02, z(k.hand[0])], [.34, k.hand[1] - .02, z(k.hand[0])], .018, .018, DARK);
+    const H = new Buf(); rod(H, [-.34, k.hand[1] - .02, z(k.hand[0])], [.34, k.hand[1] - .02, z(k.hand[0])], .018, .018, DARK);
     if (style === 'naked' || style === 'cafe') {
       for (let i = 0; i < 6; i++) m.box(0, .62 + i * .035, z(.2 + i * .012), .36 - i * .008, .018, .27, i % 2 ? '#7c8089' : STEEL, 0, -.3); rod(m, [.1, .62, z(.34)], [.1, .33, z(.36)], .028, .028, STEEL); rod(m, [-.1, .62, z(.34)], [-.1, .33, z(.36)], .028, .028, STEEL);
       g.add(profile([[.38, .84], [.34, 1.02], [.12, 1.06], [-.14, .92], [-.20, .80], [.1, .76]], .32, { bevel: .09, seg: 3 }), M(), c1);
@@ -76,7 +76,7 @@ const Models = (() => {
       m.add(profile([[-.14, .82], [-.18, .92], [-.5, .94], [-.56, .86]].map(p => hy ? [p[0], p[1] - .10] : p), .24, { bevel: .05 }), M(), DARK);
       g.add(profile(hy ? [[-.40, .70], [-.48, .86], [-.74, 1.0], [-1.14, .96], [-1.16, .90], [-.8, .74]] : [[-.40, .84], [-.50, .99], [-.64, 1.05], [-.96, 1.10], [-.98, 1.05], [-.66, .88]], .23, { bevel: .07, seg: 3 }), M(), c1);
       g.add(profile(hy ? [[-.6, .80], [-.66, .88], [-1.08, .945], [-1.1, .91]] : [[-.56, .93], [-.62, .99], [-.9, 1.07], [-.92, 1.05]], .236, { bevel: .07 }), M(), c2);
-      m.add(profile(hy ? [[.78, .84], [.52, 1.02], [.42, .98], [.5, .86]] : [[.72, .96], [.50, 1.20], [.40, 1.14], [.46, 1.0]], .26, { bevel: .09, seg: 3 }), M(), '#26333d');
+      S = new Buf(); S.add(profile(hy ? [[.78, .84], [.52, 1.02], [.42, .98], [.5, .86]] : [[.72, .96], [.50, 1.20], [.40, 1.14], [.46, 1.0]], .26, { bevel: .09, seg: 3 }), M(), '#26333d');
       g.add(profile([[k.wf + .26, .58], [k.wf, .71], [k.wf - .26, .62], [k.wf, .67]], .17, { bevel: .02 }), M(), c2);
       for (const x of [-.11, .11]) L.add(new THREE.SphereGeometry(1, 8, 6), M(x, hy ? .66 : .80, z(hy ? 1.0 : .83), 0, .05, .025, .04), '#f4fbff');
       if (hy) { for (const x of [-.17, .17]) g.add(profile([[-.8, .80], [-.98, 1.16], [-1.18, 1.18], [-1.12, .86]], .02, { bevel: .005, smooth: false }), M(x), c2); g.box(0, 1.15, z(-1.08), .44, .02, .2, c1); }
@@ -84,7 +84,7 @@ const Models = (() => {
     }
     const tail = { naked: [.94, .86], cafe: [.90, .86], cruiser: [.60, 1.13], sport: [1.07, .98], hyper: [.93, 1.17] }[style];
     L.box(0, tail[0], tail[1], .15, .04, .02, '#ff2416');
-    return { gloss: g.geo(), metal: m.geo(), light: L.geo(), ex, tail };
+    return { gloss: g.geo(), metal: m.geo(), light: L.geo(), bar: H.geo(), shield: S && S.geo(), ex, tail };
   }
 
   function riderGeo(style, c1, c2, suit, helmet) {
@@ -108,13 +108,35 @@ const Models = (() => {
     return { suit: b.geo(), helmet: h.geo() };
   }
 
-  const cache = {};
-  function make(style, c1, c2, { suit = '#24252b', helmet = 0, extra = 0 } = {}) {
+  // What you see of yourself in first person: bars, gloves, mirrors and a dial that works. BARS: how high the bars sit in this view,
+  // a little above the real ones so that they clear the bodywork and stay in the picture
+  const BARS = { naked: 1.12, cafe: 1.14, sport: 1.15, hyper: 1.03, cruiser: 1.10 }, pits = {}, glass = new THREE.MeshStandardMaterial({ color: '#9fc4dc', roughness: .1, metalness: .1, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
+  let dial = null;
+  function cockpit(style, c1, c2, suit) {
+    const key = [style, c1, c2, suit].join(); if (pits[key]) return pits[key];
+    const k = KIT[style], b = new Buf(), m = new Buf(), y = BARS[style], f = k.hand[0], D = [f + .08, y + .05, .8];
+    rod(m, [-.38, y, -f], [.38, y, -f], .015, .015, STEEL);
+    for (const s of [-1, 1]) {
+      rod(b, [s * .21, y, -f], [s * .39, y, -f], .021, .021, RUB); ball(m, [s * .4, y, -f], .024, c2); m.box(s * .185, y, -f, .04, .05, .05, DARK); rod(m, [s * .19, y - .005, -f - .03], [s * .38, y - .012, -f - .075], .007, .006, STEEL);
+      // sleeve, cuff, glove and fingers wrapped over the grip
+      const el = [s * .41, y - .17, -f + .36], wr = [s * .315, y + .015, -f + .085]; rod(b, el, wr, .066, .043, suit, 10); rod(b, [el[0] + (wr[0] - el[0]) * .72, el[1] + (wr[1] - el[1]) * .72, el[2] + (wr[2] - el[2]) * .72], wr, .054, .05, c1, 10);
+      ball(b, [s * .3, y + .028, -f + .035], .046, DARK, [1, .72, 1.2]); for (let i = 0; i < 4; i++) { const x = s * (.262 + i * .025); rod(b, [x, y + .034, -f + .005], [x, y + .012, -f - .034], .0125, .011, DARK); } rod(b, [s * .262, y + .02, -f + .04], [s * .235, y + .012, -f + .005], .014, .012, DARK); b.box(s * .3, y + .057, -f + .03, .07, .012, .04, c2);
+      rod(m, [s * .2, y + .01, -f - .01], [s * .36, y + .15, -f - .05], .007, .006, DARK); m.box(s * .39, y + .175, -f - .05, .14, .075, .022, DARK, 0, -.1); m.box(s * .39, y + .176, -f - .037, .122, .058, .006, '#a9bccb', 0, -.1);
+    }
+    b.box(0, D[1] - .005, -D[0] - .012, .215, .112, .03, DARK, 0, -D[2] + .0);
+    return pits[key] = { matte: b.geo(), metal: m.geo(), dash: D };
+  }
+  function dialMat() {
+    if (dial) return dial; const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const m = new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false }); let old = '';
+    return dial = { m, draw(mph, n, hot) { const k = [mph, Math.round(n * 40), hot].join(); if (k === old) return; old = k; g.fillStyle = '#0d1216'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#fff'; g.textAlign = 'right'; g.font = 'italic 800 92px "Barlow Condensed","Arial Narrow",sans-serif'; g.fillText(mph, 168, 82); g.textAlign = 'left'; g.font = '600 26px Barlow,sans-serif'; g.fillText('mph', 180, 80); g.fillStyle = '#2b363e'; g.fillRect(14, 98, 228, 18); g.fillStyle = hot ? '#ff8a2a' : '#19b5ff'; g.fillRect(14, 98, 228 * n, 18); t.needsUpdate = true; } };
+  }
+  const cache = {}, shared = {};
+  function make(style, c1, c2, { suit = '#24252b', helmet = 0, extra = 0, pit = false } = {}) {
     const key = [style, c1, c2, suit, helmet].join(), k = KIT[style];
     const q = cache[key] || (cache[key] = { b: bikeGeo(style, c1, c2), r: riderGeo(style, c1, c2, suit, helmet), w: [wheel(style === 'cruiser' ? 1.25 : .95, style === 'cruiser' ? STEEL : c2), wheel(style === 'cruiser' ? 2.1 : 1.6, style === 'cruiser' ? STEEL : c2)] });
     const root = new THREE.Group(), lean = new THREE.Group(), bike = new THREE.Group(), rider = new THREE.Group(); root.add(lean); lean.add(bike, rider);
     const add = (p, g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = m !== mats.glow; p.add(o); return o; };
-    add(bike, q.b.gloss, mats.gloss); add(bike, q.b.metal, mats.metal); add(bike, q.b.light, mats.glow); add(rider, q.r.suit, mats.matte); add(rider, q.r.helmet, mats.gloss);
+    add(bike, q.b.gloss, mats.gloss); add(bike, q.b.metal, mats.metal); add(bike, q.b.light, mats.glow); const bar = add(bike, q.b.bar, mats.metal), shield = q.b.shield ? add(bike, q.b.shield, mats.metal) : null; add(rider, q.r.suit, mats.matte); add(rider, q.r.helmet, mats.gloss);
     const f = add(bike, q.w[0], mats.matte), r = add(bike, q.w[1], mats.matte); f.position.set(0, .34, -k.wf); r.position.set(0, .34, -k.wr);
     const leg = new Buf(); rod(leg, [.1, k.hip[1], -k.hip[0]], [.62, .92, -k.hip[0] - .1], .1, .075, suit); rod(leg, [.62, .92, -k.hip[0] - .1], [1.12, .95, -k.hip[0] - .12], .07, .055, suit); leg.box(1.16, 1.0, -k.hip[0] - .12, .1, .26, .1, DARK);
     const kick = add(rider, leg.geo(), mats.matte); kick.visible = false;
@@ -123,7 +145,11 @@ const Models = (() => {
     if (extra === 1) { const e = new Buf(); e.box(0, k.hip[1] + .13, -k.hip[0] + .34, .3, .2, .3, '#2a2a2e'); e.box(0, k.hip[1] + .235, -k.hip[0] + .34, .31, .03, .31, c2); for (const x of [-.09, .09]) e.box(x, k.hip[1] + .13, -k.hip[0] + .34, .03, .21, .32, c1); add(bike, e.geo(), mats.matte); }
     if (extra === 2) { const e = new Buf(), w = new Buf(); rod(e, [.1, ty - .05, tz - .1], [.1, ty + 1.05, tz + .12], .012, .008, STEEL); add(bike, e.geo(), mats.metal); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) w.box(0, -.07 - j * .11, .08 + i * .15, .012, .11, .15, (i + j) % 2 ? c1 : c2); wave = add(bike, w.geo(), mats.matte); wave.position.set(.1, ty + 1.04, tz + .12); }
     if (extra === 3) { const w = new Buf(); for (let i = 0; i < 6; i++) { w.box(0, -.012 * i * i, .08 + i * .16, .36 + i * .05, .02, .19, i === 5 ? c2 : c1, 0, Math.atan(.15 * i)); } wave = add(rider, w.geo(), mats.matte); wave.position.set(0, k.neck[1] + .01, -k.neck[0] + .05); }
-    return { wave, root, lean, bike, rider, wheels: [f, r], kick, ex: q.b.ex, tail: q.b.tail, rearZ: -k.wr, style };
+    // first(true) swaps your body for what you would see from inside the helmet. eye: where that is
+    const body = rider.children.filter(o => o !== kick), eye = V(0, BARS[style] + .385, -k.hand[0] + .5); let cock = null, on = false;
+    if (pit) { const q = cockpit(style, c1, c2, suit); cock = new THREE.Group(); add(cock, q.matte, mats.matte); add(cock, q.metal, mats.metal); const s = new THREE.Mesh(shared.dial || (shared.dial = new THREE.PlaneGeometry(.2, .1)), dialMat().m); s.position.set(0, q.dash[1], -q.dash[0]); s.rotation.x = -q.dash[2]; s.translateZ(.012); cock.add(s); cock.visible = false; bike.add(cock); }
+    const first = v => { if (v === on || !cock) return; on = v; cock.visible = v; bar.visible = !v; for (const o of body) o.visible = !v; if (shield) shield.material = v ? glass : mats.metal; kick.position.z = v ? -.75 : 0; };
+    return { first, eye, dial: pit ? dialMat().draw : null, wave, root, lean, bike, rider, wheels: [f, r], kick, ex: q.b.ex, tail: q.b.tail, rearZ: -k.wr, style };
   }
 
   // Traffic, one geometry per type; paint comes from the instance colour.
