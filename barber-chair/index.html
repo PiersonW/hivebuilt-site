@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The Barber Chair</title>
+<meta name="description" content="Cut his hair with clippers or scissors. Pick a guard, hold the hair with the comb, zoom in close, and watch it fall."><meta name="theme-color" content="#0f2f27"><link rel="icon" href="assets/icon.svg"><script async src="/visits.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&family=Oleo+Script:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--green:#0f2f27;--deep:#0a211b;--cream:#f7efdc;--dim:#b9c8b8;--red:#c8372d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--green);color:var(--cream);font:500 16px/1.35 Figtree,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;border-radius:10px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#stage{position:relative;flex:1;overflow:hidden}
+#shop{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);filter:blur(13px)}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;gap:6px;padding:10px 16px;pointer-events:none}
+header *{pointer-events:auto}
+h1{font:700 30px/1.05 "Oleo Script",Georgia,serif;margin:0 auto 0 0;text-shadow:0 2px 8px #0009}
+header button,.side button{background:#0a211bd9;padding:0 12px}
+header button:hover,.side button:hover,#views button:hover{background:#1c4a3e}
+.side{position:absolute;z-index:2;right:16px;top:50%;translate:0 -50%;display:grid;gap:6px}
+#turnL,#turnR{position:absolute;z-index:2;bottom:16px;width:60px;height:60px;border-radius:50%;background:#0a211bd9}
+#turnL{left:16px}#turnR{right:16px}
+#say{position:absolute;z-index:2;left:50%;bottom:22px;translate:-50% 0;width:max-content;max-width:calc(100% - 176px);padding:9px 16px;border-radius:10px;background:#f7efdcf2;color:#14281f;text-align:center;font-size:15px;pointer-events:none;transition:opacity .3s}
+#say.off{opacity:0}
+footer{background:var(--deep);padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:10px;justify-items:center}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%}
+#tools{display:flex;background:#163f34;border-radius:12px;padding:4px}
+#tools button{display:flex;gap:8px;align-items:center;padding:0 18px;font-weight:700}
+#tools [aria-pressed=true]{background:var(--cream);color:#14281f}
+#views{display:flex}
+#views button{padding:0 10px;color:var(--dim)}
+#views button[aria-pressed=true]{color:var(--cream);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px;text-decoration-color:var(--red)}
+#guards{display:grid;grid-template-columns:repeat(11,minmax(0,62px));gap:5px;min-height:56px}
+#guards button{min-width:0;background:#163f34;padding:5px 0;line-height:1.1;font-size:13px;color:var(--dim)}
+#guards b{display:block;font-size:20px;color:var(--cream)}
+#guards [aria-pressed=true]{background:var(--red);color:#fff}
+#shears{min-height:56px}
+#shears button{background:#163f34;padding:0 16px}
+#shears #snip{background:var(--red);font-weight:700;padding:0 30px;font-size:18px}
+#home{position:absolute;z-index:2;left:16px;top:66px;padding:11px 14px;border-radius:999px;background:#0a211bd9;color:var(--cream);font-weight:700;font-size:15px;text-decoration:none}
+[hidden]{display:none!important}
+dialog{border:0;border-radius:16px;background:var(--cream);color:#14281f;padding:22px;width:min(440px,calc(100vw - 32px));max-height:92vh;overflow:auto}
+dialog::backdrop{background:#04100ca8}
+h2{font:700 30px/1.05 "Oleo Script",Georgia,serif;margin:0 0 14px}
+h3{font-size:16px;margin:14px 0 6px}
+#styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#styles button{background:#e7dcc0;font-weight:700}
+#styles [aria-pressed=true]{background:#14402f;color:#fff}
+#colours{display:flex;flex-wrap:wrap;gap:10px}
+#colours button{border-radius:50%;width:48px;height:48px;border:3px solid #fff}
+#colours [aria-pressed=true]{outline:3px solid #14402f}
+#begin{display:block;width:100%;margin-top:20px;background:var(--red);color:#fff;font-weight:700;font-size:18px}
+dialog p{font-size:13px;margin:14px 0 0;color:#4c5b50}dialog a{color:inherit}
+#load{position:absolute;inset:0;z-index:3;display:grid;place-content:center;background:var(--green);font-size:18px;text-align:center;padding:20px}
+@media(max-width:620px){
+ h1{font-size:19px;white-space:nowrap}#fresh{white-space:nowrap}#guards b{font-size:19px}header{padding:8px 12px;gap:4px}header button{padding:0 9px}header span{display:none}
+ #guards{grid-template-columns:repeat(11,52px);overflow-x:auto;width:100%;scrollbar-width:none;padding:3px}
+ #views button{padding:0 9px;font-size:15px}#tools button{padding:0 14px}.row{gap:6px}
+ #say{font-size:14px;padding:8px 12px}.side{right:12px}footer{gap:6px;padding-top:8px}
+}
+@media(max-height:560px){footer{gap:4px;padding-top:6px;padding-bottom:6px;grid-template-columns:auto auto;justify-content:center;align-items:center}.row{width:auto;flex-wrap:nowrap}#views{display:none}#guards{grid-template-columns:repeat(11,44px)}#guards small{display:none}#guards,#shears{min-height:44px}}
+</style></head><body>
+<main id="stage">
+ <canvas id="shop" aria-hidden="true"></canvas>
+ <canvas id="view" tabindex="0" aria-label="Client in the barber chair"></canvas>
+ <header><h1>The Barber Chair</h1>
+  <button id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button id="sound" aria-label="Sound" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg></button>
+  <button id="brush" title="Brush off the cape"><svg viewBox="0 0 24 24" style="display:inline;vertical-align:-6px"><path d="M14 10 20 4M9 9l6 6-4 5c-3 0-7-4-7-7zM8 13l-2 3M11 16l-2 3"/></svg><span> Brush off</span></button>
+  <button id="fresh" style="background:var(--red);font-weight:700">New client</button></header>
+ <a id="home" href="/">‹ HiveBuilt</a>
+ <div class="side"><button id="zin" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+ <button id="turnL" aria-label="Turn client left" title="Hold to turn"><svg viewBox="0 0 24 24"><path d="M4 12c0-3 4-5 8-5s8 2 8 5-4 5-8 5M7 9l-3 3-3-3" transform="translate(1)"/></svg></button>
+ <button id="turnR" aria-label="Turn client right" title="Hold to turn"><svg viewBox="0 0 24 24"><path d="M20 12c0-3-4-5-8-5s-8 2-8 5 4 5 8 5M17 9l3 3 3-3" transform="translate(-1)"/></svg></button>
+ <div id="say" role="status"></div>
+ <div id="load">Seating your client…</div>
+</main>
+<footer>
+ <div class="row">
+  <div id="tools"><button id="tClip" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 8h8l-1 13H9zM7 8V5h10v3M8 5V3M11 5V3M13 5V3M16 5V3M12 12v3"/></svg>Clippers</button><button id="tShear" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16 17 3M16 16 7 3"/></svg>Scissors</button></div>
+  <div id="views"></div>
+ </div>
+ <div id="guards" aria-label="Guard length"></div>
+ <div id="shears" class="row" hidden><button id="tiltL" aria-label="Tilt scissors left" title="Tilt scissors (Q)"><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.500 10a8 8 0 1 1 0 5"/></svg></button><button id="snip">Snip</button><button id="tiltR" aria-label="Tilt scissors right" title="Tilt scissors (E)"><svg viewBox="0 0 24 24"><path d="M20 5v5h-5M19.500 10a8 8 0 1 0 0 5"/></svg></button><button id="drop" disabled>Let go of hair</button></div>
+</footer>
+<dialog id="pick"><h2>Who's next?</h2><h3>Hair</h3><div id="styles"></div><h3>Colour</h3><div id="colours"></div><button id="begin">Start the haircut</button>
+<p>Head model: “Infinite” scan by Lee Perry-Smith, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, www.triplegangers.com. Hair added.</p></dialog>
+<script src="vendor/three.min.js"></script>
+<script src="head.js?v=7d4475f"></script>
+<script src="game.js?v=7d4475f"></script>
+</body></html>
