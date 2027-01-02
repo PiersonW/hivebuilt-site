@@ -1,5 +1,5 @@
 // The star of the game: spots on the skin, the clear suction nozzle, the hose and the jar that fills up.
-import { S, save } from './save.js?v=84cc84a'; import { A } from './audio.js?v=84cc84a'; import { dist } from './shape.js?v=84cc84a'; import { room } from './people.js?v=84cc84a';
+import { S, save } from './save.js?v=37951fb'; import { A } from './audio.js?v=37951fb'; import { dist } from './shape.js?v=37951fb'; import { room } from './people.js?v=37951fb';
 const TAU = Math.PI * 2, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, rn = (a, b) => a + Math.random() * (b - a);
 export const NOZZLE = { small: .034, medium: .056, large: .088 }, POWER = { low: .9, high: 1.7, turbo: 3.6 }, AMOUNT = { few: [45, 5, 1], lots: [115, 9, 2], tons: [250, 17, 4] };
 const okSpot = (c, x, y, g) => room(c, x, y) > .010 + g;
@@ -28,7 +28,7 @@ export class Suction {
     const ring = this.mode === 'loop'; if (ring) { this.loop(dt, on, tip, Math.max(.022, this.min || 0)); tip = this.tip; on = false; }
     this.on = on; this.k = cl(this.k + (on ? dt * 7 : -dt * 6)); this.tip = tip; const R = ring ? .03 : NOZZLE[this.nozzle], pw = POWER[this.power], d0 = dist(this.c, tip[0], tip[1]), skin = d0 < .97; let busy = 0, near = 0; this.wob = (this.wob || 0) + dt;
     for (const s of this.spots) {
-      s.born = Math.min(1, s.born + dt * 2.5); if (s.out) { s.heal = Math.min(1, s.heal + dt / (s.kind === 'b' || s.kind === 'gold' ? 6 : 10)); continue; }
+      s.born = Math.min(1, s.born + dt * 2.5); if (s.out) { s.heal = Math.min(1, s.heal + dt / (s.kind === 'b' || s.kind === 'gold' ? 2.2 : 3.5)); continue; }
       const d = Math.hypot(s.x - tip[0], (s.y - tip[1]) / .74), inn = on && this.k > .5 && d < R * 1.04 + s.r * .25;
       if (inn) { near = 1; const small = s.kind === 'b' || s.kind === 'gold', focus = this.nozzle === 'small' ? 1.45 : this.nozzle === 'large' ? .72 : 1, tough = small ? .22 + s.long * .055 : s.kind === 'big' ? 3.6 : 1.5, was = s.p; s.p += dt * pw * focus / tough * (.75 + .5 * Math.random()); busy = Math.max(busy, small ? .35 : .7); s.sx = (tip[0] - s.x) * .5; s.sy = (tip[1] - s.y) * .5;
         if (!small) { if (was < .42 && s.p >= .42) { A.pop(); s.burst = 1; this.note?.(s); for (let i = 0; i < 5; i++) this.send(s, s.r * rn(.16, .3)); } else if (s.p >= .42) { busy = 1; s.acc = (s.acc || 0) + dt * (s.kind === 'big' ? 34 : 26) * Math.sqrt(pw); while (s.acc > 1) { s.acc--; this.send(s, s.r * rn(.13, .30)); if (Math.random() < .25) A.squelch(0, .45); } } }

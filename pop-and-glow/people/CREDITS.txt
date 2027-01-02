@@ -6,3 +6,7 @@ detail from the same scan is also used on the other people.
 
 Everyone else is made from MakeHuman's base head, face shapes and skin photos (www.makehumancommunity.org),
 released to the public domain under CC0 1.0. Nobody here is a real person's likeness except Theo's scan.
+
+The hairstyles and eyelashes are CC0 1.0 too: made for MakeHuman by its team and its community artists,
+among them Margaret Toigo, Elvaerwyn, Culturalibre and Rehman Polanski. Changed here: fitted to each
+person, recolored, and some styles put together from parts of others.

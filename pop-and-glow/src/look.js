@@ -1,5 +1,5 @@
 // Flat drawings: the room behind, stickers, and the list of brow hairs.
-import { rng } from './shape.js?v=84cc84a'; import { browY, lipPath, lidPath } from './people.js?v=84cc84a'; export { lipPath, lidPath }; export { STYLES } from './hair.js?v=84cc84a';
+import { rng } from './shape.js?v=37951fb'; import { browY, lipPath, lidPath } from './people.js?v=37951fb'; export { lipPath, lidPath }; 
 const TAU = Math.PI * 2, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const tint = (h, k) => { const c = rgb(h).map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))); return `rgb(${c})`; };
