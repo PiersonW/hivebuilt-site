@@ -1,5 +1,5 @@
 // How the bikes move. The player's bike is really steered; computer racers follow safe lines with their own nerve and speed.
-import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=11a8529'; import { HOVER } from './track.js?v=11a8529';
+import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=d47c529'; import { HOVER } from './track.js?v=d47c529';
 export const MPH = 2.237 / 3;                          // three game units to a metre
 export const GRAV = 33;
 export const UP = [['Gears', 'Top speed'], ['Wheels', 'Acceleration'], ['Tires', 'Grip in the bends'], ['Energy', 'Longer sprints, faster recovery'], ['Suspension', 'Smoother over rocks and landings'], ['Brakes', 'Stops sooner, turns tighter while braking']], COST = [250, 500, 900, 1500, 2400];

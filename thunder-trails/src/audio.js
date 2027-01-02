@@ -1,5 +1,5 @@
 // Every sound is made here, so there are no sound files to load.
-import { S } from './save.js?v=11a8529'; import { clamp } from './util.js?v=11a8529';
+import { S } from './save.js?v=d47c529'; import { clamp } from './util.js?v=d47c529';
 export class Sound {
   start() {
     if (this.on) { this.c.resume(); return; } const Q = window.AudioContext || window.webkitAudioContext; if (!Q) return; const c = this.c = new Q(); this.on = true; const n = this.nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

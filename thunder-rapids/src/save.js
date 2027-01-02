@@ -1,6 +1,6 @@
 // What the game remembers between visits. It is saved in this browser after every race and every purchase. Several pilots
 // can share a device, and a save code carries a pilot to another one.
-import { BASIC, cleanLook } from './jet.js?v=111ebaa';
+import { BASIC, cleanLook } from './jet.js?v=c34df85';
 const KEY = 'thunderRapids1', WHO = 'thunderRapidsWho', A = ['Dusty', 'Rusty', 'Turbo', 'Lucky', 'Wild', 'Iron', 'Copper', 'Midnight', 'Rapid', 'River', 'Whitewater', 'Thunder', 'Sunny', 'Cosmic'], B = ['Otter', 'Falcon', 'Marlin', 'Heron', 'Beaver', 'Gator', 'Trout', 'Osprey', 'Hippo', 'Piranha', 'Salmon', 'Duck'], pick = (l) => l[Math.floor(Math.random() * l.length)];
 export const callsign = () => pick(A) + ' ' + pick(B);
 const NEW = { track: 'canyon', cls: 0, view: 0, sound: 1, music: 1, help: 1, gas: 0, name: '', call: '', credits: 0, look: structuredClone(BASIC), own: { e: [0, 1], c: [0, 1], f: [0, 1] }, step: 0, high: 0, again: 0, tries: 0, wins: 0, races: 0, best: {} };

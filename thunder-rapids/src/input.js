@@ -1,5 +1,5 @@
 // Keyboard, Xbox controller and touch, turned into: steer x, gas, brake, boost, look back, and button presses.
-import { clamp, damp } from './util.js?v=111ebaa'; import { S } from './save.js?v=111ebaa';
+import { clamp, damp } from './util.js?v=c34df85'; import { S } from './save.js?v=c34df85';
 const MAP = { KeyV: 'view', KeyC: 'view', Escape: 'pause', KeyP: 'pause' };
 export class Input {
   constructor(el) {
