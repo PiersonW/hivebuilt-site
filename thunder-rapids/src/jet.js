@@ -1,7 +1,7 @@
 // The jets: three jet skis' worth of shapes and one small jet boat, each with a rider. Every part can be swapped and painted,
 // and each upgrade can be seen. Built in real metres, then shown three times as big like the rest of the world. Forward is -z.
 import * as THREE from 'three';
-import { loft, tube, merge, paint, at, cyl, box, ball, clamp, damp, TAU } from './util.js?v=af11144'; import { patch, G } from './shade.js?v=af11144';
+import { loft, tube, merge, paint, at, cyl, box, ball, clamp, damp, TAU } from './util.js?v=111ebaa'; import { patch, G } from './shade.js?v=111ebaa';
 const A = 0xff0000, B = 0x00ff00, C = 0x0000ff, BIG = 3;      // paint 1, paint 2, paint 3 (trim)
 const ring = (z, w, u, d = u, y = 0, k = A, x = 0) => ({ c: [x, y, z], r: [1, 0, 0], y: [0, 1, 0], w, u, d, k });
 export const HULLS = [['Jet ski', 0, 'Sit-down ski with a wide hull'], ['Race ski', 0, 'Slim, with a long pointed nose'], ['Jet boat', 0, 'A small speedboat with a wheel'], ['Hydro', 0, 'Two floats with the rider up top']], GEAR = [['Helmet', 0], ['Cap', 0], ['Racer', 400], ['Explorer', 900]], FINS = [['None', 0], ['Tail fins', 0], ['Wing', 500], ['Hoop', 1200]];

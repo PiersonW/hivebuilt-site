@@ -1,13 +1,13 @@
 // What the game remembers between visits. It is saved in this browser after every race and every purchase. Several pilots
 // can share a device, and a save code carries a pilot to another one.
-import { BASIC, cleanLook } from './jet.js?v=af11144';
+import { BASIC, cleanLook } from './jet.js?v=111ebaa';
 const KEY = 'thunderRapids1', WHO = 'thunderRapidsWho', A = ['Dusty', 'Rusty', 'Turbo', 'Lucky', 'Wild', 'Iron', 'Copper', 'Midnight', 'Rapid', 'River', 'Whitewater', 'Thunder', 'Sunny', 'Cosmic'], B = ['Otter', 'Falcon', 'Marlin', 'Heron', 'Beaver', 'Gator', 'Trout', 'Osprey', 'Hippo', 'Piranha', 'Salmon', 'Duck'], pick = (l) => l[Math.floor(Math.random() * l.length)];
 export const callsign = () => pick(A) + ' ' + pick(B);
-const NEW = { track: 'canyon', cls: 0, view: 0, sound: 1, music: 1, help: 1, gas: 0, name: '', call: '', credits: 0, look: structuredClone(BASIC), own: { e: [0, 1], c: [0, 1], f: [0, 1] }, step: 0, again: 0, tries: 0, wins: 0, races: 0, best: {} };
+const NEW = { track: 'canyon', cls: 0, view: 0, sound: 1, music: 1, help: 1, gas: 0, name: '', call: '', credits: 0, look: structuredClone(BASIC), own: { e: [0, 1], c: [0, 1], f: [0, 1] }, step: 0, high: 0, again: 0, tries: 0, wins: 0, races: 0, best: {} };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } }, key = (n) => (n > 1 ? `${KEY}_${n}` : KEY), int = (v, a, b) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, Math.floor(+v))) : a);
 export let slot = 1; try { slot = int(localStorage.getItem(WHO) || 1, 1, 99); } catch {}
 const now = read(key(slot)); export const S = { ...structuredClone(NEW), ...(now || {}) };
-S.look = cleanLook(S.look); S.step = int(S.step, 0, 12); S.credits = int(S.credits, 0, 999999); if (!S.call) S.call = callsign();
+S.look = cleanLook(S.look); S.step = int(S.step, 0, 12); S.high = Math.max(S.step, int(S.high, 0, 12)); S.credits = int(S.credits, 0, 999999); if (!S.call) S.call = callsign();
 export let kept = true; export const save = () => { kept = write(key(slot), JSON.stringify(S)); };
 // ask the browser not to clear the save when it tidies up (Firefox would show a question, so not there)
 export const guard = () => { if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); };

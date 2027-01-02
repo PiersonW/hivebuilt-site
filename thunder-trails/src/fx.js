@@ -1,6 +1,6 @@
 // Smoke, fire, sparks, tracers, vapour and ribbons. Puffs move on the graphics card; we only write each one once.
 import * as THREE from 'three';
-import { clamp } from './util.js?v=ae666b9'; import { G, HEAD } from './shade.js?v=ae666b9';
+import { clamp } from './util.js?v=11a8529'; import { G, HEAD } from './shade.js?v=11a8529';
 const V = () => new THREE.Vector3(), R = (a = 1) => (Math.random() - .5) * 2 * a;
 export class Fx {
   constructor(scene, max = 5200) {

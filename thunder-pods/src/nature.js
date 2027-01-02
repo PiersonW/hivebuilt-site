@@ -1,7 +1,7 @@
 // What makes the island an island (sea, palms, jungle, a wreck, a smoking volcano) and the glacier a glacier
 // (snowfall, icicles, glowing crystals, snowy firs).
 import * as THREE from 'three';
-import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at, cyl, tube } from './util.js?v=09dbfff'; import { patch, G, HEAD, SKY } from './shade.js?v=09dbfff'; import { Dressing, bushShape, bushMaterial, propMaterial } from './course.js?v=09dbfff';
+import { clamp, lerp, ss, noise, noise3, rng, TAU, merge, paint, at, cyl, tube } from './util.js?v=8d477d8'; import { patch, G, HEAD, SKY } from './shade.js?v=8d477d8'; import { Dressing, bushShape, bushMaterial, propMaterial } from './course.js?v=8d477d8';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), col = (h, s, l) => new THREE.Color().setHSL(h, s, l);
 
 function palmShape(seed, fronds) {

@@ -1,5 +1,5 @@
 // Everything on the glass: place, how far to go, speed, bars, map and name tags.
-import * as THREE from 'three'; import { clamp } from './util.js?v=af11144'; import { MPH } from './sim.js?v=af11144';
+import * as THREE from 'three'; import { clamp } from './util.js?v=111ebaa'; import { MPH } from './sim.js?v=111ebaa';
 const $ = (q) => document.querySelector(q); export const time = (t) => { if (!t && t !== 0) return '–'; t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); }, nth = (n) => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const miles = (m) => `${(Math.max(0, m) / 3 / 1609).toFixed(1)} mi`; const V = new THREE.Vector3();
 export class Hud {

@@ -1,12 +1,12 @@
 // How the jets move. The player's jet is really steered; computer racers follow safe lines with their own nerve and speed.
-import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=af11144'; import { HOVER } from './track.js?v=af11144';
+import { clamp, lerp, damp, ss, noise, rng, wrap } from './util.js?v=111ebaa'; import { HOVER } from './track.js?v=111ebaa';
 export const MPH = 2.237 / 3 * 1.35;                   // what the speedometer shows: three game units to a metre, a little proud of the truth
 export const UP = [['Engine', 'Top speed'], ['Impeller', 'Acceleration'], ['Sponsons', 'Tighter turns'], ['Nitro tanks', 'Longer boost, faster refill'], ['Hull plates', 'Takes harder hits'], ['Ram bumper', 'Pushes others, harder to push']], COST = [250, 500, 900, 1500, 2400];
 export const stats = (l) => ({ top: 110 + 9 * l[0], acc: 27 + 7 * l[1], turn: .92 + .075 * l[2], hold: 2.4 + .5 * l[3], fill: 11 - 1 * l[3], kick: 1.22 + .016 * l[3], hull: 100 + 28 * l[4], fix: 3 + 2 * l[4], mass: 1 + .32 * (l[5] || 0) + .06 * l[4] });
 // the three divisions (friend races and practice pick one of these)
 export const CLASSES = [{ id: 'amateur', name: 'Amateur', note: 'Slower racers. A good place to learn the river.', top: [98, 113], turn: .84, prize: 1, boost: .25, err: 1, mass: 1 }, { id: 'pro', name: 'Pro', note: 'Quick racers. Bring a few upgrades.', top: [122, 138], turn: 1.0, prize: 2.2, boost: .5, err: .5, mass: 1.4 }, { id: 'master', name: 'Master', note: 'The fastest riders there are.', top: [144, 163], turn: 1.17, prize: 4.5, boost: .8, err: .2, mass: 1.9 }];
 export const PRIZE = [500, 340, 240], CAP = [2, 4, 5];       // credits for the top 3, and how far upgrades go in each division
-// the ladder: four tournaments, three times over. Only a win moves you on
+// the ladder: four tournaments, three times over. Only a win moves you on, and missing the top 3 drops you back one
 const WHERE = ['Local', 'Regional', 'National', 'World'], ROAD = ['canyon', 'rockies', 'amazon', 'nile'], TOP = [[94, 107], [99, 113], [104, 119], [109, 124], [113, 127], [118, 132], [128, 143], [133, 149], [136, 153], [137, 153], [140, 157], [147, 165]];
 export const tour = (n) => { const div = n / 4 | 0, D = CLASSES[div], k = n / 11; return { step: n, div, name: `${WHERE[n % 4]} ${D.name} Tournament`, track: ROAD[n % 4], C: { ...D, top: TOP[n], turn: .84 + .33 * k, boost: .25 + .6 * k, err: 1 - .82 * k, mass: 1 + .95 * k } }; };
 // no two starts alike: some sleep at the lights, some leap, and each one picks its own way across before the first obstacles
